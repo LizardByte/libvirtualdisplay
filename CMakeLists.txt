@@ -7,7 +7,7 @@ project(libvirtualdisplay
         LANGUAGES CXX)
 
 set(LIBVIRTUALDISPLAY_PACKAGE_VERSION "${PROJECT_VERSION}" CACHE STRING "Version used for generated release packages")
-set(LIBVIRTUALDISPLAY_LINUX_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/linux" CACHE INTERNAL
+set(_LIBVIRTUALDISPLAY_LINUX_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/linux" CACHE INTERNAL
         "Path to libvirtualdisplay Linux driver and service assets")
 
 set(CMAKE_CXX_STANDARD 20)
@@ -90,7 +90,9 @@ unset(_libvirtualdisplay_license_text)
         string(TOLOWER "${CMAKE_SYSTEM_NAME}" _libvirtualdisplay_package_system)
         string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" _libvirtualdisplay_package_arch)
     endif()
-    set(CPACK_PACKAGE_FILE_NAME "${CPACK_PACKAGE_NAME}-${CPACK_PACKAGE_VERSION}-${_libvirtualdisplay_package_system}-${_libvirtualdisplay_package_arch}")
+    string(CONCAT CPACK_PACKAGE_FILE_NAME
+            "${CPACK_PACKAGE_NAME}-${CPACK_PACKAGE_VERSION}"
+            "-${_libvirtualdisplay_package_system}-${_libvirtualdisplay_package_arch}")
     unset(_libvirtualdisplay_package_arch)
     unset(_libvirtualdisplay_package_system)
     include(CPack)

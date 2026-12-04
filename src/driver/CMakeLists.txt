@@ -28,7 +28,7 @@ endif()
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_executable(vibeshine_vkms_peercred
-            "${LIBVIRTUALDISPLAY_LINUX_ROOT}/vkms_peercred.cpp")
+            "${_LIBVIRTUALDISPLAY_LINUX_ROOT}/vkms_peercred.cpp")
     set_target_properties(vibeshine_vkms_peercred PROPERTIES
             OUTPUT_NAME vibeshine-vkms-peercred)
     target_compile_features(vibeshine_vkms_peercred PRIVATE cxx_std_20)
@@ -47,7 +47,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND BUILD_VIBESHINE_KWIN_GPU_BRIDGE AND
     pkg_check_modules(LIBVIRTUALDISPLAY_KWIN_GBM REQUIRED IMPORTED_TARGET gbm)
 
     add_library(vibeshine_kwin_gpu SHARED
-            "${LIBVIRTUALDISPLAY_LINUX_ROOT}/kwin_gpu_interposer.cpp")
+            "${_LIBVIRTUALDISPLAY_LINUX_ROOT}/kwin_gpu_interposer.cpp")
     set_target_properties(vibeshine_kwin_gpu PROPERTIES
             OUTPUT_NAME vibeshine-kwin-gpu)
     target_compile_features(vibeshine_kwin_gpu PRIVATE cxx_std_20)
@@ -89,10 +89,10 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND BUILD_VIBESHINE_KWIN_GPU_BRIDGE AND
             "Systemd user-unit directory for the Vibeshine KWin GPU bridge drop-in")
     set(VIBESHINE_KWIN_GPU_LIBRARY_NAME "libvibeshine-kwin-gpu.so")
     configure_file(
-            "${LIBVIRTUALDISPLAY_LINUX_ROOT}/packaging/vibeshine-kwin-gpu.conf.in"
+            "${_LIBVIRTUALDISPLAY_LINUX_ROOT}/packaging/vibeshine-kwin-gpu.conf.in"
             "${CMAKE_CURRENT_BINARY_DIR}/vibeshine-kwin-gpu.conf" @ONLY)
     configure_file(
-            "${LIBVIRTUALDISPLAY_LINUX_ROOT}/packaging/vibeshine-login-kwin-gpu.conf.in"
+            "${_LIBVIRTUALDISPLAY_LINUX_ROOT}/packaging/vibeshine-login-kwin-gpu.conf.in"
             "${CMAKE_CURRENT_BINARY_DIR}/vibeshine-login-kwin-gpu.conf" @ONLY)
 
     install(TARGETS vibeshine_kwin_gpu
@@ -116,7 +116,9 @@ else()
 endif()
 option(BUILD_VIRTUALDISPLAY_TOOLS "Build virtualdisplay CLI and broker executables" ${_libvirtualdisplay_tool_default})
 option(BUILD_VIRTUALDISPLAY_PROBE "Build virtual display driver probe executable" ${_libvirtualdisplay_tool_default})
-option(BUILD_VIRTUALDISPLAY_VULKAN_LAYER "Build the Vulkan implicit layer that exposes HDR surface formats on virtual displays" ${_libvirtualdisplay_tool_default})
+option(BUILD_VIRTUALDISPLAY_VULKAN_LAYER
+        "Build the Vulkan implicit layer that exposes HDR surface formats on virtual displays"
+        ${_libvirtualdisplay_tool_default})
 unset(_libvirtualdisplay_tool_default)
 
 # Host tool that renders the committed driver INF from its template by substituting the
@@ -142,24 +144,32 @@ if(CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME OR BUILD_SUNSHINE_VIRTUAL_DISPLAY_DR
 
     set(_libvirtualdisplay_driver_version_source "${LIBVIRTUALDISPLAY_PACKAGE_VERSION}")
     string(REGEX REPLACE "^v" "" _libvirtualdisplay_driver_version_source "${_libvirtualdisplay_driver_version_source}")
-    string(REGEX REPLACE "[-+].*$" "" _libvirtualdisplay_driver_version_source "${_libvirtualdisplay_driver_version_source}")
-    string(REGEX MATCH "^([0-9]+)\\.([0-9]+)\\.([0-9]+)(\\.([0-9]+))?$" _libvirtualdisplay_driver_version_match "${_libvirtualdisplay_driver_version_source}")
+    string(REGEX REPLACE "[-+].*$" "" _libvirtualdisplay_driver_version_source
+            "${_libvirtualdisplay_driver_version_source}")
+    string(REGEX MATCH "^([0-9]+)\\.([0-9]+)\\.([0-9]+)(\\.([0-9]+))?$"
+            _libvirtualdisplay_driver_version_match "${_libvirtualdisplay_driver_version_source}")
     if(NOT _libvirtualdisplay_driver_version_match)
-        message(FATAL_ERROR "LIBVIRTUALDISPLAY_PACKAGE_VERSION must start with a numeric version usable for DriverVer, got '${LIBVIRTUALDISPLAY_PACKAGE_VERSION}'")
+        message(FATAL_ERROR
+                "LIBVIRTUALDISPLAY_PACKAGE_VERSION must start with a numeric version usable for DriverVer, "
+                "got '${LIBVIRTUALDISPLAY_PACKAGE_VERSION}'")
     endif()
     if("${CMAKE_MATCH_5}" STREQUAL "")
         set(_libvirtualdisplay_driver_version "${CMAKE_MATCH_1}.${CMAKE_MATCH_2}.${CMAKE_MATCH_3}.0")
     else()
         set(_libvirtualdisplay_driver_version "${CMAKE_MATCH_1}.${CMAKE_MATCH_2}.${CMAKE_MATCH_3}.${CMAKE_MATCH_5}")
     endif()
-    set(LIBVIRTUALDISPLAY_DRIVER_VERSION "${_libvirtualdisplay_driver_version}" CACHE STRING "Four-part Windows DriverVer version for SunshineVirtualDisplayDriver.inf" FORCE)
-    set(LIBVIRTUALDISPLAY_DRIVER_DATE "" CACHE STRING "Windows DriverVer date for SunshineVirtualDisplayDriver.inf, formatted MM/DD/YYYY")
+    set(LIBVIRTUALDISPLAY_DRIVER_VERSION "${_libvirtualdisplay_driver_version}" CACHE STRING
+            "Four-part Windows DriverVer version for SunshineVirtualDisplayDriver.inf" FORCE)
+    set(LIBVIRTUALDISPLAY_DRIVER_DATE "" CACHE STRING
+            "Windows DriverVer date for SunshineVirtualDisplayDriver.inf, formatted MM/DD/YYYY")
     if(NOT LIBVIRTUALDISPLAY_DRIVER_DATE)
         string(TIMESTAMP LIBVIRTUALDISPLAY_DRIVER_DATE "%m/%d/%Y" UTC)
-        set(LIBVIRTUALDISPLAY_DRIVER_DATE "${LIBVIRTUALDISPLAY_DRIVER_DATE}" CACHE STRING "Windows DriverVer date for SunshineVirtualDisplayDriver.inf, formatted MM/DD/YYYY" FORCE)
+        set(LIBVIRTUALDISPLAY_DRIVER_DATE "${LIBVIRTUALDISPLAY_DRIVER_DATE}" CACHE STRING
+                "Windows DriverVer date for SunshineVirtualDisplayDriver.inf, formatted MM/DD/YYYY" FORCE)
     endif()
     if(NOT LIBVIRTUALDISPLAY_DRIVER_DATE MATCHES "^[0-9][0-9]/[0-9][0-9]/[0-9][0-9][0-9][0-9]$")
-        message(FATAL_ERROR "LIBVIRTUALDISPLAY_DRIVER_DATE must be formatted MM/DD/YYYY, got '${LIBVIRTUALDISPLAY_DRIVER_DATE}'")
+        message(FATAL_ERROR
+                "LIBVIRTUALDISPLAY_DRIVER_DATE must be formatted MM/DD/YYYY, got '${LIBVIRTUALDISPLAY_DRIVER_DATE}'")
     endif()
 
     set(SUNSHINE_DRIVER_INF_GENERATED "${CMAKE_CURRENT_BINARY_DIR}/windows_driver/SunshineVirtualDisplayDriver.inf")
@@ -171,9 +181,11 @@ if(CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME OR BUILD_SUNSHINE_VIRTUAL_DISPLAY_DR
                 "${SUNSHINE_DRIVER_INF_TEMPLATE}"
                 "${SUNSHINE_DRIVER_INF_GENERATED}"
             DEPENDS gen_driver_inf "${SUNSHINE_DRIVER_INF_TEMPLATE}"
-            COMMENT "Generating SunshineVirtualDisplayDriver.inf with DriverVer ${LIBVIRTUALDISPLAY_DRIVER_DATE},${LIBVIRTUALDISPLAY_DRIVER_VERSION}"
+            COMMENT "Generating the versioned SunshineVirtualDisplayDriver.inf"
             VERBATIM)
-    add_custom_target(gen_driver_package_inf DEPENDS "${SUNSHINE_DRIVER_INF_GENERATED}")
+    add_custom_target(gen_driver_package_inf
+            DEPENDS "${SUNSHINE_DRIVER_INF_GENERATED}"
+            COMMENT "Prepare the driver package INF")
 endif()
 
 if(BUILD_SUNSHINE_VIRTUAL_DISPLAY_DRIVER)
@@ -221,13 +233,16 @@ if(WIN32 AND BUILD_VIRTUALDISPLAY_VULKAN_LAYER)
     add_custom_command(TARGET vk_layer_sunshine_hdr POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${CMAKE_CURRENT_SOURCE_DIR}/vulkan_layer/VkLayer_sunshine_hdr.json"
-            "$<TARGET_FILE_DIR:vk_layer_sunshine_hdr>/VkLayer_sunshine_hdr.json")
+            "$<TARGET_FILE_DIR:vk_layer_sunshine_hdr>/VkLayer_sunshine_hdr.json"
+        COMMENT "Copying the Vulkan HDR layer manifest")
     install(TARGETS vk_layer_sunshine_hdr RUNTIME DESTINATION vulkan-layer)
     install(FILES vulkan_layer/VkLayer_sunshine_hdr.json DESTINATION vulkan-layer)
     list(APPEND _libvirtualdisplay_tool_targets vk_layer_sunshine_hdr)
 endif()
 
 if(_libvirtualdisplay_tool_targets)
-    add_custom_target(virtualdisplay_tools DEPENDS ${_libvirtualdisplay_tool_targets})
+    add_custom_target(virtualdisplay_tools
+            DEPENDS ${_libvirtualdisplay_tool_targets}
+            COMMENT "Build the virtual display tools")
 endif()
 unset(_libvirtualdisplay_tool_targets)

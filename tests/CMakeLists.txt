@@ -2,7 +2,8 @@ include(GoogleTest)
 
 set(INSTALL_GTEST OFF)
 set(INSTALL_GMOCK OFF)
-set(gtest_force_shared_crt ON CACHE BOOL "Always use msvcrt.dll" FORCE)
+# GoogleTest defines this cache option with a lowercase name.
+set(gtest_force_shared_crt ON CACHE BOOL "Always use msvcrt.dll" FORCE)  # cmake-lint: disable=C0103
 set(LIBVIRTUALDISPLAY_GOOGLETEST_SOURCE_DIR "" CACHE PATH "Optional local googletest source directory")
 
 if(LIBVIRTUALDISPLAY_GOOGLETEST_SOURCE_DIR AND EXISTS "${LIBVIRTUALDISPLAY_GOOGLETEST_SOURCE_DIR}/CMakeLists.txt")
@@ -23,7 +24,7 @@ file(GLOB_RECURSE TEST_SOURCES CONFIGURE_DEPENDS
 add_executable(test_libvirtualdisplay ${TEST_SOURCES})
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_include_directories(test_libvirtualdisplay PRIVATE
-            "${LIBVIRTUALDISPLAY_LINUX_ROOT}/vibeshine-drm")
+            "${_LIBVIRTUALDISPLAY_LINUX_ROOT}/vibeshine-drm")
 endif()
 target_link_libraries(test_libvirtualdisplay
         PRIVATE
@@ -77,7 +78,8 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
                     Qt6::Core "${LIBVIRTUALDISPLAY_KWIN_LIBRARY}" Threads::Threads ${CMAKE_DL_LIBS})
             add_test(NAME linux_kwin_gpu_routing_native COMMAND test_kwin_gpu_routing_native)
             pkg_check_modules(LIBVIRTUALDISPLAY_TEST_EGL REQUIRED IMPORTED_TARGET egl epoxy)
-            add_executable(test_kwin_native_allocation "${PROJECT_SOURCE_DIR}/tests/linux/test-kwin-native-allocation.cpp")
+            add_executable(test_kwin_native_allocation
+                    "${PROJECT_SOURCE_DIR}/tests/linux/test-kwin-native-allocation.cpp")
             set_target_properties(test_kwin_native_allocation PROPERTIES ENABLE_EXPORTS ON)
             target_include_directories(test_kwin_native_allocation PRIVATE "${LIBVIRTUALDISPLAY_KWIN_INCLUDE_DIR}")
             target_compile_definitions(test_kwin_native_allocation PRIVATE ${_kwin_bridge_definitions})
@@ -93,16 +95,16 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         add_test(NAME linux_vkms_setup
                 COMMAND "${LIBVIRTUALDISPLAY_BASH_EXECUTABLE}"
                     "${PROJECT_SOURCE_DIR}/tests/linux/test-vibeshine-vkms.sh"
-                    "${LIBVIRTUALDISPLAY_LINUX_ROOT}/packaging/vibeshine-vkms")
+                    "${_LIBVIRTUALDISPLAY_LINUX_ROOT}/packaging/vibeshine-vkms")
         add_test(NAME linux_drm_install
                 COMMAND "${LIBVIRTUALDISPLAY_BASH_EXECUTABLE}"
                     "${PROJECT_SOURCE_DIR}/tests/linux/test-vibeshine-drm-install.sh"
-                    "${LIBVIRTUALDISPLAY_LINUX_ROOT}/packaging/vibeshine-drm-install.in")
+                    "${_LIBVIRTUALDISPLAY_LINUX_ROOT}/packaging/vibeshine-drm-install.in")
         add_test(NAME linux_drm_build_module
                 COMMAND "${LIBVIRTUALDISPLAY_BASH_EXECUTABLE}"
                     "${PROJECT_SOURCE_DIR}/tests/linux/test-vibeshine-drm-build-module.sh"
-                    "${LIBVIRTUALDISPLAY_LINUX_ROOT}/vibeshine-drm/build-module"
-                    "${LIBVIRTUALDISPLAY_LINUX_ROOT}/vibeshine-drm/dkms.conf.in")
+                    "${_LIBVIRTUALDISPLAY_LINUX_ROOT}/vibeshine-drm/build-module"
+                    "${_LIBVIRTUALDISPLAY_LINUX_ROOT}/vibeshine-drm/dkms.conf.in")
     endif()
 
     find_program(LIBVIRTUALDISPLAY_PYTHON_EXECUTABLE NAMES python3)
@@ -116,7 +118,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         add_test(NAME linux_drm_native_allocation
                 COMMAND "${LIBVIRTUALDISPLAY_PYTHON_EXECUTABLE}"
                     "${PROJECT_SOURCE_DIR}/tests/linux/test-native-dumb-allocation.py"
-                    "${LIBVIRTUALDISPLAY_LINUX_ROOT}/vibeshine-drm")
+                    "${_LIBVIRTUALDISPLAY_LINUX_ROOT}/vibeshine-drm")
         add_test(NAME linux_vkms_peercred
                 COMMAND "${LIBVIRTUALDISPLAY_PYTHON_EXECUTABLE}"
                     "${PROJECT_SOURCE_DIR}/tests/linux/test-vkms-peercred.py"
@@ -124,10 +126,10 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         add_test(NAME linux_drm_contract
                 COMMAND "${LIBVIRTUALDISPLAY_PYTHON_EXECUTABLE}"
                     "${PROJECT_SOURCE_DIR}/tests/linux/test-vibeshine-drm-contract.py"
-                    "${LIBVIRTUALDISPLAY_LINUX_ROOT}/vibeshine-drm")
+                    "${_LIBVIRTUALDISPLAY_LINUX_ROOT}/vibeshine-drm")
         add_test(NAME linux_kwin_gpu_bridge_contract
                 COMMAND "${LIBVIRTUALDISPLAY_PYTHON_EXECUTABLE}"
                     "${PROJECT_SOURCE_DIR}/tests/linux/test-kwin-gpu-bridge-contract.py"
-                    "${LIBVIRTUALDISPLAY_LINUX_ROOT}")
+                    "${_LIBVIRTUALDISPLAY_LINUX_ROOT}")
     endif()
 endif()

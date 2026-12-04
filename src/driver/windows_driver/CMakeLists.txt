@@ -4,7 +4,8 @@ endif()
 
 set(SUNSHINE_DRIVER_TARGET SunshineVirtualDisplayDriver)
 set(SUNSHINE_DRIVER_WDF_VERSION "2.25" CACHE STRING "UMDF version for the Sunshine virtual display driver" FORCE)
-set(SUNSHINE_DRIVER_IDDCX_VERSION "1.10" CACHE STRING "IddCx include/library version for the Sunshine virtual display driver" FORCE)
+set(SUNSHINE_DRIVER_IDDCX_VERSION "1.10" CACHE STRING
+        "IddCx include/library version for the Sunshine virtual display driver" FORCE)
 set(SUNSHINE_DRIVER_PLATFORM "${CMAKE_VS_PLATFORM_NAME}")
 if(SUNSHINE_DRIVER_INF_GENERATED)
     set(SUNSHINE_DRIVER_INF "${SUNSHINE_DRIVER_INF_GENERATED}")
@@ -24,46 +25,51 @@ if(SUNSHINE_DRIVER_PLATFORM MATCHES "^[Xx]64$|^[Aa][Mm][Dd]64$")
     set(SUNSHINE_DRIVER_WDK_ARCH "x64")
     set(SUNSHINE_DRIVER_INF2CAT_OS "10_X64")
 else()
-    message(FATAL_ERROR "Sunshine virtual display driver packaging currently supports only x64/amd64; got ${SUNSHINE_DRIVER_PLATFORM}")
+    message(FATAL_ERROR "Sunshine virtual display driver packaging currently supports only x64/amd64; "
+            "got ${SUNSHINE_DRIVER_PLATFORM}")
 endif()
 
-set(_SUNSHINE_DRIVER_DEFAULT_WDK_ROOT "C:/Program Files (x86)/Windows Kits/10")
+set(_sunshine_driver_default_wdk_root "C:/Program Files (x86)/Windows Kits/10")
 
+# Set result when the SDK under root contains the requested WDF and IddCx files for version.
 function(_sunshine_driver_sdk_is_usable result root version)
-    set(_usable FALSE)
+    set(usable FALSE)
     if(root AND version)
-        string(REGEX REPLACE "\\\\$" "" _root "${root}")
-        string(REGEX REPLACE "\\\\$" "" _version "${version}")
-        if(EXISTS "${_root}/Include/wdf/umdf/${SUNSHINE_DRIVER_WDF_VERSION}" AND
-                EXISTS "${_root}/Lib/wdf/umdf/${SUNSHINE_DRIVER_WDK_ARCH}/${SUNSHINE_DRIVER_WDF_VERSION}/WdfDriverStubUm.lib" AND
-                EXISTS "${_root}/Lib/${_version}/um/${SUNSHINE_DRIVER_WDK_ARCH}/iddcx/${SUNSHINE_DRIVER_IDDCX_VERSION}/IddCxStub.lib")
-            set(_usable TRUE)
+        string(REGEX REPLACE "\\\\$" "" sdk_root "${root}")
+        string(REGEX REPLACE "\\\\$" "" sdk_version "${version}")
+        set(wdf_lib "${sdk_root}/Lib/wdf/umdf/${SUNSHINE_DRIVER_WDK_ARCH}/${SUNSHINE_DRIVER_WDF_VERSION}")
+        set(iddcx_lib "${sdk_root}/Lib/${sdk_version}/um/${SUNSHINE_DRIVER_WDK_ARCH}/iddcx")
+        if(EXISTS "${sdk_root}/Include/wdf/umdf/${SUNSHINE_DRIVER_WDF_VERSION}" AND
+                EXISTS "${wdf_lib}/WdfDriverStubUm.lib" AND
+                EXISTS "${iddcx_lib}/${SUNSHINE_DRIVER_IDDCX_VERSION}/IddCxStub.lib")
+            set(usable TRUE)
         endif()
     endif()
-    set(${result} "${_usable}" PARENT_SCOPE)
+    set(${result} "${usable}" PARENT_SCOPE)
 endfunction()
 
+# Set result to the newest usable SDK version under root, or an empty string.
 function(_sunshine_driver_find_sdk_version result root)
-    set(_resolved_version "")
+    set(resolved_version "")
     if(root AND EXISTS "${root}/Lib")
-        file(GLOB _sdk_dirs LIST_DIRECTORIES true "${root}/Lib/[0-9]*")
-        set(_sdk_versions)
-        foreach(_sdk_dir IN LISTS _sdk_dirs)
-            get_filename_component(_sdk_version "${_sdk_dir}" NAME)
-            if(_sdk_version MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+$")
-                list(APPEND _sdk_versions "${_sdk_version}")
+        file(GLOB sdk_dirs LIST_DIRECTORIES true "${root}/Lib/[0-9]*")
+        set(sdk_versions)
+        foreach(sdk_dir IN LISTS sdk_dirs)
+            get_filename_component(sdk_version "${sdk_dir}" NAME)
+            if(sdk_version MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+$")
+                list(APPEND sdk_versions "${sdk_version}")
             endif()
         endforeach()
-        list(SORT _sdk_versions COMPARE NATURAL ORDER DESCENDING)
-        foreach(_sdk_version IN LISTS _sdk_versions)
-            _sunshine_driver_sdk_is_usable(_usable "${root}" "${_sdk_version}")
-            if(_usable)
-                set(_resolved_version "${_sdk_version}")
+        list(SORT sdk_versions COMPARE NATURAL ORDER DESCENDING)
+        foreach(sdk_version IN LISTS sdk_versions)
+            _sunshine_driver_sdk_is_usable(usable "${root}" "${sdk_version}")
+            if(usable)
+                set(resolved_version "${sdk_version}")
                 break()
             endif()
         endforeach()
     endif()
-    set(${result} "${_resolved_version}" PARENT_SCOPE)
+    set(${result} "${resolved_version}" PARENT_SCOPE)
 endfunction()
 
 set(_sunshine_driver_candidate_roots)
@@ -73,7 +79,7 @@ endif()
 if("$ENV{WindowsSdkDir}")
     list(APPEND _sunshine_driver_candidate_roots "$ENV{WindowsSdkDir}")
 endif()
-list(APPEND _sunshine_driver_candidate_roots "${_SUNSHINE_DRIVER_DEFAULT_WDK_ROOT}")
+list(APPEND _sunshine_driver_candidate_roots "${_sunshine_driver_default_wdk_root}")
 list(REMOVE_DUPLICATES _sunshine_driver_candidate_roots)
 
 set(_sunshine_driver_preferred_sdk_version "${CMAKE_VS_WINDOWS_TARGET_PLATFORM_VERSION}")
@@ -83,27 +89,31 @@ endif()
 string(REGEX REPLACE "\\\\$" "" _sunshine_driver_preferred_sdk_version "${_sunshine_driver_preferred_sdk_version}")
 
 set(SUNSHINE_DRIVER_SDK_VERSION "")
-foreach(_sunshine_driver_candidate_root IN LISTS _sunshine_driver_candidate_roots)
-    cmake_path(ABSOLUTE_PATH _sunshine_driver_candidate_root NORMALIZE OUTPUT_VARIABLE _sunshine_driver_candidate_root)
+foreach(sunshine_driver_candidate_root IN LISTS _sunshine_driver_candidate_roots)
+    cmake_path(ABSOLUTE_PATH sunshine_driver_candidate_root NORMALIZE OUTPUT_VARIABLE sunshine_driver_candidate_root)
     if(_sunshine_driver_preferred_sdk_version)
-        _sunshine_driver_sdk_is_usable(_sunshine_driver_preferred_usable "${_sunshine_driver_candidate_root}" "${_sunshine_driver_preferred_sdk_version}")
+        _sunshine_driver_sdk_is_usable(_sunshine_driver_preferred_usable
+                "${sunshine_driver_candidate_root}" "${_sunshine_driver_preferred_sdk_version}")
         if(_sunshine_driver_preferred_usable)
-            set(SUNSHINE_DRIVER_WDK_ROOT "${_sunshine_driver_candidate_root}" CACHE PATH "Windows Kits root used for the Sunshine virtual display driver" FORCE)
+            set(SUNSHINE_DRIVER_WDK_ROOT "${sunshine_driver_candidate_root}" CACHE PATH
+                    "Windows Kits root used for the Sunshine virtual display driver" FORCE)
             set(SUNSHINE_DRIVER_SDK_VERSION "${_sunshine_driver_preferred_sdk_version}")
             break()
         endif()
     endif()
 
-    _sunshine_driver_find_sdk_version(_sunshine_driver_resolved_sdk_version "${_sunshine_driver_candidate_root}")
+    _sunshine_driver_find_sdk_version(_sunshine_driver_resolved_sdk_version "${sunshine_driver_candidate_root}")
     if(_sunshine_driver_resolved_sdk_version)
-        set(SUNSHINE_DRIVER_WDK_ROOT "${_sunshine_driver_candidate_root}" CACHE PATH "Windows Kits root used for the Sunshine virtual display driver" FORCE)
+        set(SUNSHINE_DRIVER_WDK_ROOT "${sunshine_driver_candidate_root}" CACHE PATH
+                "Windows Kits root used for the Sunshine virtual display driver" FORCE)
         set(SUNSHINE_DRIVER_SDK_VERSION "${_sunshine_driver_resolved_sdk_version}")
         break()
     endif()
 endforeach()
 
 if(NOT SUNSHINE_DRIVER_SDK_VERSION)
-    message(FATAL_ERROR "Unable to find a WDK/SDK version with required WDF and IddCx files for ${SUNSHINE_DRIVER_TARGET}")
+    message(FATAL_ERROR "Unable to find a WDK/SDK version with required WDF and IddCx files "
+            "for ${SUNSHINE_DRIVER_TARGET}")
 endif()
 
 if(NOT SUNSHINE_DRIVER_WDK_ROOT)
@@ -111,17 +121,19 @@ if(NOT SUNSHINE_DRIVER_WDK_ROOT)
 endif()
 
 cmake_path(ABSOLUTE_PATH SUNSHINE_DRIVER_WDK_ROOT NORMALIZE OUTPUT_VARIABLE SUNSHINE_DRIVER_WDK_ROOT)
-set(_SUNSHINE_DRIVER_IDDCX_LIB "${SUNSHINE_DRIVER_WDK_ROOT}/Lib/${SUNSHINE_DRIVER_SDK_VERSION}/um/${SUNSHINE_DRIVER_WDK_ARCH}/iddcx/${SUNSHINE_DRIVER_IDDCX_VERSION}/IddCxStub.lib")
-if(NOT EXISTS "${_SUNSHINE_DRIVER_IDDCX_LIB}")
+set(_sunshine_driver_sdk_lib "${SUNSHINE_DRIVER_WDK_ROOT}/Lib/${SUNSHINE_DRIVER_SDK_VERSION}")
+set(_sunshine_driver_arch_lib "${_sunshine_driver_sdk_lib}/um/${SUNSHINE_DRIVER_WDK_ARCH}")
+set(_sunshine_driver_wdf_lib "${SUNSHINE_DRIVER_WDK_ROOT}/Lib/wdf/umdf/${SUNSHINE_DRIVER_WDK_ARCH}")
+set(_sunshine_driver_iddcx_lib "${_sunshine_driver_arch_lib}/iddcx/${SUNSHINE_DRIVER_IDDCX_VERSION}/IddCxStub.lib")
+if(NOT EXISTS "${_sunshine_driver_iddcx_lib}")
     message(FATAL_ERROR "Unable to find IddCxStub.lib under SUNSHINE_DRIVER_WDK_ROOT=${SUNSHINE_DRIVER_WDK_ROOT}")
 endif()
-unset(_SUNSHINE_DRIVER_DEFAULT_WDK_ROOT)
-unset(_SUNSHINE_DRIVER_IDDCX_LIB)
+unset(_sunshine_driver_default_wdk_root)
 unset(_sunshine_driver_candidate_roots)
 unset(_sunshine_driver_preferred_sdk_version)
 unset(_sunshine_driver_preferred_usable)
 unset(_sunshine_driver_resolved_sdk_version)
-unset(_sunshine_driver_candidate_root)
+unset(sunshine_driver_candidate_root)
 
 add_library(${SUNSHINE_DRIVER_TARGET} SHARED
         driver_main.cpp
@@ -155,8 +167,11 @@ add_custom_command(OUTPUT "${SUNSHINE_DRIVER_WPP_TMH}"
         driver_main.cpp
         DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/driver_main.cpp"
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        COMMENT "Generating WPP trace definitions for the Windows driver"
         VERBATIM)
-add_custom_target(${SUNSHINE_DRIVER_TARGET}WppTrace DEPENDS "${SUNSHINE_DRIVER_WPP_TMH}")
+add_custom_target(${SUNSHINE_DRIVER_TARGET}WppTrace
+        DEPENDS "${SUNSHINE_DRIVER_WPP_TMH}"
+        COMMENT "Prepare the driver trace header")
 add_dependencies(${SUNSHINE_DRIVER_TARGET} ${SUNSHINE_DRIVER_TARGET}WppTrace)
 
 target_link_libraries(${SUNSHINE_DRIVER_TARGET}
@@ -167,10 +182,14 @@ target_link_libraries(${SUNSHINE_DRIVER_TARGET}
         d3d11
         dxgi
         wtsapi32
-        "${SUNSHINE_DRIVER_WDK_ROOT}/Lib/${SUNSHINE_DRIVER_SDK_VERSION}/um/${SUNSHINE_DRIVER_WDK_ARCH}/iddcx/${SUNSHINE_DRIVER_IDDCX_VERSION}/IddCxStub.lib"
-        "${SUNSHINE_DRIVER_WDK_ROOT}/Lib/wdf/umdf/${SUNSHINE_DRIVER_WDK_ARCH}/${SUNSHINE_DRIVER_WDF_VERSION}/WdfDriverStubUm.lib"
-        "${SUNSHINE_DRIVER_WDK_ROOT}/Lib/${SUNSHINE_DRIVER_SDK_VERSION}/um/${SUNSHINE_DRIVER_WDK_ARCH}/wpprecorderum.lib"
-        "${SUNSHINE_DRIVER_WDK_ROOT}/Lib/${SUNSHINE_DRIVER_SDK_VERSION}/um/${SUNSHINE_DRIVER_WDK_ARCH}/ntdll.lib")
+        "${_sunshine_driver_iddcx_lib}"
+        "${_sunshine_driver_wdf_lib}/${SUNSHINE_DRIVER_WDF_VERSION}/WdfDriverStubUm.lib"
+        "${_sunshine_driver_arch_lib}/wpprecorderum.lib"
+        "${_sunshine_driver_arch_lib}/ntdll.lib")
+unset(_sunshine_driver_arch_lib)
+unset(_sunshine_driver_iddcx_lib)
+unset(_sunshine_driver_sdk_lib)
+unset(_sunshine_driver_wdf_lib)
 
 target_include_directories(${SUNSHINE_DRIVER_TARGET}
         PRIVATE
@@ -217,6 +236,7 @@ add_custom_command(OUTPUT "${SUNSHINE_DRIVER_PACKAGED_INF}" "${SUNSHINE_DRIVER_P
                 "$<TARGET_FILE:${SUNSHINE_DRIVER_TARGET}>"
                 "${SUNSHINE_DRIVER_PACKAGED_DLL}"
         DEPENDS ${SUNSHINE_DRIVER_TARGET} "${SUNSHINE_DRIVER_INF}"
+        COMMENT "Copying the INF and DLL into the driver package"
         VERBATIM)
 
 find_program(SUNSHINE_DRIVER_INF2CAT
@@ -234,8 +254,11 @@ set(SUNSHINE_DRIVER_PACKAGED_CAT "${SUNSHINE_DRIVER_PACKAGE_DIR}/sunshinevirtual
 add_custom_command(OUTPUT "${SUNSHINE_DRIVER_PACKAGED_CAT}"
         COMMAND "${SUNSHINE_DRIVER_INF2CAT}" "/driver:${SUNSHINE_DRIVER_PACKAGE_DIR}" /os:${SUNSHINE_DRIVER_INF2CAT_OS}
         DEPENDS "${SUNSHINE_DRIVER_PACKAGED_INF}" "${SUNSHINE_DRIVER_PACKAGED_DLL}"
+        COMMENT "Generating the Windows driver catalog"
         VERBATIM)
-add_custom_target(${SUNSHINE_DRIVER_TARGET}PackageFiles ALL DEPENDS "${SUNSHINE_DRIVER_PACKAGED_CAT}")
+add_custom_target(${SUNSHINE_DRIVER_TARGET}PackageFiles ALL
+        DEPENDS "${SUNSHINE_DRIVER_PACKAGED_CAT}"
+        COMMENT "Build the Windows driver package files")
 
 install(TARGETS ${SUNSHINE_DRIVER_TARGET} RUNTIME DESTINATION driver)
 install(FILES "$<TARGET_PDB_FILE:${SUNSHINE_DRIVER_TARGET}>" DESTINATION driver OPTIONAL)
