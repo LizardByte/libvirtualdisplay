@@ -40,7 +40,7 @@ def cta_data_blocks(cta: bytes) -> list[tuple[int, bytes]]:
         length = header & 0x1F
         end = offset + 1 + length
         require(end <= cta[2], "CTA data block extends beyond the data-block collection")
-        blocks.append((header >> 5, cta[offset + 1 : end]))
+        blocks.append((header >> 5, cta[offset + 1:end]))
         offset = end
     require(offset == cta[2], "CTA data-block collection was not parsed exactly")
     return blocks
@@ -49,7 +49,7 @@ def cta_data_blocks(cta: bytes) -> list[tuple[int, bytes]]:
 def validate_edid(edid: bytes) -> None:
     require(len(edid) == 256, f"expected a 256-byte EDID, got {len(edid)} bytes")
     for index in range(2):
-        block = edid[index * 128 : (index + 1) * 128]
+        block = edid[index * 128:(index + 1) * 128]
         require(sum(block) & 0xFF == 0, f"EDID block {index} checksum is invalid")
 
     require(decode_manufacturer(edid) == "VBS", "EDID manufacturer is not VBS")
@@ -1014,11 +1014,16 @@ def main() -> int:
     enabled = enabled[:enabled.index("CONFIGFS_ATTR(device_, enabled)")]
     require("configfs_depend_item_unlocked(&vkms_subsys, item)" in enabled,
             "enabled device lacks configfs removal dependency")
-    require(re.search(r"ret = vkms_destroy\(dev->config\);\s*if \(ret\)\s*return ret;\s*configfs_undepend_item_unlocked\(item\);", enabled) is not None,
+    destroy_dependency_pattern = (
+        r"ret = vkms_destroy\(dev->config\);\s*if \(ret\)\s*return ret;\s*"
+        r"configfs_undepend_item_unlocked\(item\);"
+    )
+    require(re.search(destroy_dependency_pattern, enabled) is not None,
             "failed device destruction releases configfs dependency")
     destroy = driver[driver.index("int vkms_destroy("):]
     destroy = destroy[:destroy.index("static void __exit")]
-    require(re.search(r"if \(vkms_shutdown_release\(vkmsdev\)\)\s*return -EBUSY;.*?devres_release_group", destroy, re.DOTALL) is not None,
+    shutdown_release_pattern = r"if \(vkms_shutdown_release\(vkmsdev\)\)\s*return -EBUSY;.*?devres_release_group"
+    require(re.search(shutdown_release_pattern, destroy, re.DOTALL) is not None,
             "failed shutdown must preserve device resources")
     require("DRM_IOCTL_DEF_DRV(VIBESHINE_GET_FRAME_LEASED" in driver,
             "leased frame export is not registered")
@@ -1038,7 +1043,8 @@ def main() -> int:
             "shutdown waits without first closing capture admission")
     require("capture_stopping, false" not in driver,
             "shutdown reopens capture admission while draining old guards")
-    subprocess.run([sys.executable, str(Path(__file__).with_name("test-frame-fd-transaction.py")), str(driver_root)], check=True)
+    frame_fd_test = Path(__file__).with_name("test-frame-fd-transaction.py")
+    subprocess.run([sys.executable, str(frame_fd_test), str(driver_root)], check=True)
     validate_source_contract(driver_root)
     validate_reboot_notifier(driver_root)
     validate_uapi_layout(driver_root)
