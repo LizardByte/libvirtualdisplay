@@ -58,7 +58,10 @@ printf '/* test source */\n' >"$TEST_SOURCE/vkms_drv.c"
 printf 'all:\n' >"$TEST_MODULES/$TEST_KERNEL/build/Makefile"
 cp -- "$TEST_SCRIPT_DIR/../../linux/vibeshine-drm/build-module" "$TEST_SOURCE/build-module"
 chmod 0755 "$TEST_SOURCE/build-module"
-printf '#!/usr/bin/env bash\nprintf "signed:%%s\\n" "$1" >>"$4"\n' >"$TEST_MODULES/$TEST_KERNEL/build/scripts/sign-file"
+cat >"$TEST_MODULES/$TEST_KERNEL/build/scripts/sign-file" <<'EOF'
+#!/usr/bin/env bash
+printf "signed:%s\n" "$1" >>"$4"
+EOF
 chmod 0755 "$TEST_MODULES/$TEST_KERNEL/build/scripts/sign-file"
 
 configure_install_paths \
@@ -499,7 +502,7 @@ test_secure_boot_and_enforcement_detection() (
     fail "unenforced module signatures were reported as enforced"
   fi
 
-  EFI_MOK_VARIABLES_ROOT="$TEST_ROOT/trust-mok-variables"
+  local EFI_MOK_VARIABLES_ROOT="$TEST_ROOT/trust-mok-variables"
   mkdir -p -- "$EFI_MOK_VARIABLES_ROOT"
   printf '\x00' >"$EFI_MOK_VARIABLES_ROOT/MokListTrustedRT"
   if mok_list_is_trusted; then

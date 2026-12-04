@@ -60,6 +60,8 @@ relative_call=$(sed -n '4p' "$MAKE_CALLS")
 
 grep -Fq 'BUILD_EXCLUSIVE_KERNEL_MIN="6.16"' "$DKMS_CONFIG_UNDER_TEST" ||
   fail "DKMS configuration omitted the supported kernel floor"
+# Match the literal variables that DKMS expands during a module build.
+# shellcheck disable=SC2016
 grep -Fq 'build-module ${kernelver} ${dkms_tree}/${PACKAGE_NAME}/${PACKAGE_VERSION}/build' \
   "$DKMS_CONFIG_UNDER_TEST" || fail "DKMS build command omitted the explicit module source path"
 
