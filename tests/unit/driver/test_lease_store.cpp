@@ -1,9 +1,9 @@
-#include <gtest/gtest.h>
 #include "virtual_display/driver/display_identity.h"
 #include "virtual_display/driver/lease_store.h"
 
 #include <algorithm>
 #include <cstring>
+#include <gtest/gtest.h>
 #include <limits>
 #include <string>
 #include <string_view>
@@ -15,11 +15,11 @@ namespace {
     return vdd::kMinOpaqueLeaseId | suffix;
   }
 
-  template <std::size_t N>
+  template<std::size_t N>
   void set_display_name(char (&destination)[N], const std::string_view name) {
     static_assert(N > 0);
     std::fill(std::begin(destination), std::end(destination), '\0');
-    const auto bytes_to_copy = (std::min)(name.size(), N - 1u);
+    const auto bytes_to_copy = (std::min) (name.size(), N - 1u);
     std::memcpy(destination, name.data(), bytes_to_copy);
   }
 
@@ -672,7 +672,7 @@ TEST(VirtualDisplayDriverLeaseStore, AppliesDisplayManifestAsPermanentState) {
   manifest.profile_count = 1;
   auto &profile = manifest.profiles[0];
   profile.flags = vdd::kDisplayManifestProfileFlagRetainIdentity |
-    vdd::kDisplayManifestProfileFlagPermanentIdentity;
+                  vdd::kDisplayManifestProfileFlagPermanentIdentity;
   profile.connector_index = 2;
   profile.display_id = 0x7000000000000100ull;
   profile.container_id = vdd::container_guid_from_display_id(profile.display_id);

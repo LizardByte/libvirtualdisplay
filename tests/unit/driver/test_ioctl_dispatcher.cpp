@@ -1,7 +1,7 @@
-#include <gtest/gtest.h>
 #include "virtual_display/driver/ioctl_dispatcher.h"
 
 #include <algorithm>
+#include <gtest/gtest.h>
 #include <string_view>
 #include <vector>
 
@@ -16,7 +16,7 @@ namespace {
   void set_display_name(char (&destination)[N], const std::string_view value) {
     static_assert(N > 0);
     std::fill_n(destination, N, '\0');
-    std::copy_n(value.data(), (std::min)(value.size(), N - 1), destination);
+    std::copy_n(value.data(), (std::min) (value.size(), N - 1), destination);
   }
 
   class FakeBackend: public vdd::DisplayDriverBackend {
@@ -180,13 +180,14 @@ TEST(VirtualDisplayDriverIoctlDispatcher, OwnedCreateAndReclaimRoundTripWithoutB
   vdd::CreateTemporaryDisplayResult created {};
   ASSERT_EQ(
     harness.dispatcher.dispatch(
-      vdd::kIoctlCreateTemporaryDisplayOwned,
-      &owned,
-      sizeof(owned),
-      &created,
-      sizeof(created),
-      now
-    ).status,
+                        vdd::kIoctlCreateTemporaryDisplayOwned,
+                        &owned,
+                        sizeof(owned),
+                        &created,
+                        sizeof(created),
+                        now
+    )
+      .status,
     vdd::IoctlStatus::Success
   );
   ASSERT_EQ(harness.backend.arrived.size(), 1u);
@@ -217,13 +218,14 @@ TEST(VirtualDisplayDriverIoctlDispatcher, OwnedCreateAndReclaimRoundTripWithoutB
   reclaim.owner_capability = owner_capability(9);
   EXPECT_EQ(
     harness.dispatcher.dispatch(
-      vdd::kIoctlReclaimTemporaryDisplay,
-      &reclaim,
-      sizeof(reclaim),
-      &reclaimed,
-      sizeof(reclaimed),
-      now + std::chrono::seconds(2)
-    ).status,
+                        vdd::kIoctlReclaimTemporaryDisplay,
+                        &reclaim,
+                        sizeof(reclaim),
+                        &reclaimed,
+                        sizeof(reclaimed),
+                        now + std::chrono::seconds(2)
+    )
+      .status,
     vdd::IoctlStatus::NotFound
   );
 }
@@ -560,13 +562,14 @@ TEST(VirtualDisplayDriverIoctlDispatcher, QueryDisplayStateReturnsActiveIdentiti
   vdd::PermanentDisplayCountResult permanent_output {};
   ASSERT_EQ(
     harness.dispatcher.dispatch(
-      vdd::kIoctlSetPermanentDisplayCount,
-      &permanent,
-      sizeof(permanent),
-      &permanent_output,
-      sizeof(permanent_output),
-      std::chrono::steady_clock::now()
-    ).status,
+                        vdd::kIoctlSetPermanentDisplayCount,
+                        &permanent,
+                        sizeof(permanent),
+                        &permanent_output,
+                        sizeof(permanent_output),
+                        std::chrono::steady_clock::now()
+    )
+      .status,
     vdd::IoctlStatus::Success
   );
 
@@ -575,13 +578,14 @@ TEST(VirtualDisplayDriverIoctlDispatcher, QueryDisplayStateReturnsActiveIdentiti
   vdd::CreateTemporaryDisplayResult created {};
   ASSERT_EQ(
     harness.dispatcher.dispatch(
-      vdd::kIoctlCreateTemporaryDisplay,
-      &temporary,
-      sizeof(temporary),
-      &created,
-      sizeof(created),
-      std::chrono::steady_clock::now()
-    ).status,
+                        vdd::kIoctlCreateTemporaryDisplay,
+                        &temporary,
+                        sizeof(temporary),
+                        &created,
+                        sizeof(created),
+                        std::chrono::steady_clock::now()
+    )
+      .status,
     vdd::IoctlStatus::Success
   );
 
@@ -613,7 +617,7 @@ TEST(VirtualDisplayDriverIoctlDispatcher, SetAndQueryDisplayManifestUseManifestA
   manifest.max_profile_count = 4;
   auto &profile = manifest.profiles[0];
   profile.flags = vdd::kDisplayManifestProfileFlagRetainIdentity |
-    vdd::kDisplayManifestProfileFlagPermanentIdentity;
+                  vdd::kDisplayManifestProfileFlagPermanentIdentity;
   profile.connector_index = 2;
   profile.display_id = 0x7000000000000100ull;
   profile.container_id = vdd::container_guid_from_display_id(profile.display_id);

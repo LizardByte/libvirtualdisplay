@@ -165,7 +165,8 @@ struct vkms_config_connector {
  * @idx: Index of the cursor
  * @possible_crtc: &struct vkms_config_crtc pointer used as cursor
  */
-#define vkms_config_plane_for_each_possible_crtc(plane_cfg, idx, possible_crtc) \
+#define vkms_config_plane_for_each_possible_crtc(plane_cfg, idx, \
+						 possible_crtc)  \
 	xa_for_each(&(plane_cfg)->possible_crtcs, idx, (possible_crtc))
 
 /**
@@ -175,7 +176,8 @@ struct vkms_config_connector {
  * @idx: Index of the cursor
  * @possible_crtc: &struct vkms_config_crtc pointer used as cursor
  */
-#define vkms_config_encoder_for_each_possible_crtc(encoder_cfg, idx, possible_crtc) \
+#define vkms_config_encoder_for_each_possible_crtc(encoder_cfg, idx, \
+						   possible_crtc)    \
 	xa_for_each(&(encoder_cfg)->possible_crtcs, idx, (possible_crtc))
 
 /**
@@ -185,8 +187,10 @@ struct vkms_config_connector {
  * @idx: Index of the cursor
  * @possible_encoder: &struct vkms_config_encoder pointer used as cursor
  */
-#define vkms_config_connector_for_each_possible_encoder(connector_cfg, idx, possible_encoder) \
-	xa_for_each(&(connector_cfg)->possible_encoders, idx, (possible_encoder))
+#define vkms_config_connector_for_each_possible_encoder(connector_cfg, idx, \
+							possible_encoder)   \
+	xa_for_each(&(connector_cfg)->possible_encoders, idx,               \
+		    (possible_encoder))
 
 /**
  * vkms_config_create() - Create a new VKMS configuration
@@ -211,7 +215,7 @@ struct vkms_config *vkms_config_create(const char *dev_name);
 struct vkms_config *vkms_config_default_create(bool enable_cursor,
 					       bool enable_writeback,
 					       bool enable_overlay,
-						bool enable_plane_pipeline);
+					       bool enable_plane_pipeline);
 
 /**
  * vkms_config_get() - Hold a VKMS configuration reference
@@ -329,8 +333,8 @@ vkms_config_plane_set_default_pipeline(struct vkms_config_plane *plane_cfg,
  * @plane_cfg: Plane to attach
  * @crtc_cfg: CRTC to attach @plane_cfg to
  */
-int __must_check vkms_config_plane_attach_crtc(struct vkms_config_plane *plane_cfg,
-					       struct vkms_config_crtc *crtc_cfg);
+int __must_check vkms_config_plane_attach_crtc(
+	struct vkms_config_plane *plane_cfg, struct vkms_config_crtc *crtc_cfg);
 
 /**
  * vkms_config_plane_detach_crtc - Detach a plane from a CRTC
@@ -391,8 +395,9 @@ vkms_config_crtc_set_writeback(struct vkms_config_crtc *crtc_cfg,
  * Returns:
  * The primary plane or NULL if none is assigned yet.
  */
-struct vkms_config_plane *vkms_config_crtc_primary_plane(const struct vkms_config *config,
-							 struct vkms_config_crtc *crtc_cfg);
+struct vkms_config_plane *
+vkms_config_crtc_primary_plane(const struct vkms_config *config,
+			       struct vkms_config_crtc *crtc_cfg);
 
 /**
  * vkms_config_crtc_cursor_plane() - Return the cursor plane for a CRTC
@@ -405,8 +410,9 @@ struct vkms_config_plane *vkms_config_crtc_primary_plane(const struct vkms_confi
  * Returns:
  * The cursor plane or NULL if none is assigned yet.
  */
-struct vkms_config_plane *vkms_config_crtc_cursor_plane(const struct vkms_config *config,
-							struct vkms_config_crtc *crtc_cfg);
+struct vkms_config_plane *
+vkms_config_crtc_cursor_plane(const struct vkms_config *config,
+			      struct vkms_config_crtc *crtc_cfg);
 
 /**
  * vkms_config_create_encoder() - Add a new encoder configuration
@@ -416,7 +422,8 @@ struct vkms_config_plane *vkms_config_crtc_cursor_plane(const struct vkms_config
  * The new encoder configuration or an error. Call vkms_config_destroy_encoder()
  * to free the returned encoder configuration.
  */
-struct vkms_config_encoder *vkms_config_create_encoder(struct vkms_config *config);
+struct vkms_config_encoder *
+vkms_config_create_encoder(struct vkms_config *config);
 
 /**
  * vkms_config_destroy_encoder() - Remove and free a encoder configuration
@@ -431,8 +438,9 @@ void vkms_config_destroy_encoder(struct vkms_config *config,
  * @encoder_cfg: Encoder to attach
  * @crtc_cfg: CRTC to attach @encoder_cfg to
  */
-int __must_check vkms_config_encoder_attach_crtc(struct vkms_config_encoder *encoder_cfg,
-						 struct vkms_config_crtc *crtc_cfg);
+int __must_check
+vkms_config_encoder_attach_crtc(struct vkms_config_encoder *encoder_cfg,
+				struct vkms_config_crtc *crtc_cfg);
 
 /**
  * vkms_config_encoder_detach_crtc - Detach a encoder from a CRTC
@@ -450,7 +458,8 @@ void vkms_config_encoder_detach_crtc(struct vkms_config_encoder *encoder_cfg,
  * The new connector configuration or an error. Call
  * vkms_config_destroy_connector() to free the returned connector configuration.
  */
-struct vkms_config_connector *vkms_config_create_connector(struct vkms_config *config);
+struct vkms_config_connector *
+vkms_config_create_connector(struct vkms_config *config);
 
 /**
  * vkms_config_destroy_connector() - Remove and free a connector configuration
@@ -463,16 +472,18 @@ void vkms_config_destroy_connector(struct vkms_config_connector *connector_cfg);
  * @connector_cfg: Connector to attach
  * @encoder_cfg: Encoder to attach @connector_cfg to
  */
-int __must_check vkms_config_connector_attach_encoder(struct vkms_config_connector *connector_cfg,
-						      struct vkms_config_encoder *encoder_cfg);
+int __must_check vkms_config_connector_attach_encoder(
+	struct vkms_config_connector *connector_cfg,
+	struct vkms_config_encoder *encoder_cfg);
 
 /**
  * vkms_config_connector_detach_encoder - Detach a connector from an encoder
  * @connector_cfg: Connector to detach
  * @encoder_cfg: Encoder to detach @connector_cfg from
  */
-void vkms_config_connector_detach_encoder(struct vkms_config_connector *connector_cfg,
-					  struct vkms_config_encoder *encoder_cfg);
+void vkms_config_connector_detach_encoder(
+	struct vkms_config_connector *connector_cfg,
+	struct vkms_config_encoder *encoder_cfg);
 
 /**
  * vkms_config_connector_get_status() - Return the status of the connector

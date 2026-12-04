@@ -57,8 +57,8 @@ static bool vkms_crtc_handle_vblank(struct drm_crtc *crtc)
 		timestamp_ns = ktime_to_ns(vblank_time);
 		if (!timestamp_ns)
 			timestamp_ns = ktime_get_ns();
-		vibeshine_drm_present_timing_complete(&present_state->present_timing,
-						    true, timestamp_ns);
+		vibeshine_drm_present_timing_complete(
+			&present_state->present_timing, true, timestamp_ns);
 		output->pending_present_state = NULL;
 	}
 
@@ -75,8 +75,9 @@ static bool vkms_crtc_handle_vblank(struct drm_crtc *crtc)
 		if (!state->crc_pending)
 			state->frame_start = frame;
 		else
-			DRM_DEBUG_DRIVER("crc worker falling behind, frame_start: %llu, frame_end: %llu\n",
-					 state->frame_start, frame);
+			DRM_DEBUG_DRIVER(
+				"crc worker falling behind, frame_start: %llu, frame_end: %llu\n",
+				state->frame_start, frame);
 		state->frame_end = frame;
 		state->crc_pending = true;
 		spin_unlock_irqrestore(&output->composer_lock, flags);
@@ -98,8 +99,8 @@ static bool vkms_crtc_handle_vblank_timeout(struct drm_crtc *crtc)
 
 static enum hrtimer_restart vkms_vrr_vblank_simulate(struct hrtimer *timer)
 {
-	struct vkms_output *output = container_of(timer, struct vkms_output,
-						  vrr_hrtimer);
+	struct vkms_output *output =
+		container_of(timer, struct vkms_output, vrr_hrtimer);
 
 	vkms_crtc_handle_vblank(&output->crtc);
 	return HRTIMER_NORESTART;
@@ -129,8 +130,8 @@ static void vkms_schedule_vrr_vblank(struct drm_crtc *crtc)
 
 static enum hrtimer_restart vkms_vblank_simulate(struct hrtimer *timer)
 {
-	struct vkms_output *output = container_of(timer, struct vkms_output,
-						  vblank_hrtimer);
+	struct vkms_output *output =
+		container_of(timer, struct vkms_output, vblank_hrtimer);
 	unsigned long flags;
 	bool restart;
 	u64 ret_overrun;
@@ -141,8 +142,8 @@ static enum hrtimer_restart vkms_vblank_simulate(struct hrtimer *timer)
 		spin_unlock_irqrestore(&output->vblank_timer_lock, flags);
 		return HRTIMER_NORESTART;
 	}
-	ret_overrun = hrtimer_forward_now(&output->vblank_hrtimer,
-					  output->period_ns);
+	ret_overrun =
+		hrtimer_forward_now(&output->vblank_hrtimer, output->period_ns);
 	spin_unlock_irqrestore(&output->vblank_timer_lock, flags);
 	if (ret_overrun != 1)
 		DRM_DEBUG_DRIVER("vblank timer overrun\n");
@@ -169,7 +170,8 @@ static int vkms_enable_vblank(struct drm_crtc *crtc)
 	spin_lock_irqsave(&output->vblank_timer_lock, flags);
 	output->period_ns = ktime_set(0, vblank->framedur_ns);
 	output->vblank_timer_enabled = true;
-	hrtimer_start(&output->vblank_hrtimer, output->period_ns, HRTIMER_MODE_REL);
+	hrtimer_start(&output->vblank_hrtimer, output->period_ns,
+		      HRTIMER_MODE_REL);
 	spin_unlock_irqrestore(&output->vblank_timer_lock, flags);
 
 	return 0;
@@ -241,8 +243,7 @@ static u32 vkms_crtc_get_vblank_counter(struct drm_crtc *crtc)
 }
 
 static bool vkms_crtc_get_vblank_timestamp(struct drm_crtc *crtc,
-					   int *max_error,
-					   ktime_t *vblank_time,
+					   int *max_error, ktime_t *vblank_time,
 					   bool in_vblank_irq)
 {
 	struct vkms_output *output = drm_crtc_to_vkms_output(crtc);
@@ -292,22 +293,22 @@ periodic:
 }
 
 static const struct drm_crtc_funcs vkms_crtc_funcs = {
-	.set_config             = drm_atomic_helper_set_config,
-	.page_flip              = drm_atomic_helper_page_flip,
-	.reset                  = vkms_atomic_crtc_reset,
+	.set_config = drm_atomic_helper_set_config,
+	.page_flip = drm_atomic_helper_page_flip,
+	.reset = vkms_atomic_crtc_reset,
 	.atomic_duplicate_state = vkms_atomic_crtc_duplicate_state,
-	.atomic_destroy_state   = vkms_atomic_crtc_destroy_state,
-	.get_vblank_counter     = vkms_crtc_get_vblank_counter,
-	.enable_vblank          = vkms_enable_vblank,
-	.disable_vblank         = vkms_disable_vblank,
-	.get_vblank_timestamp   = vkms_crtc_get_vblank_timestamp,
+	.atomic_destroy_state = vkms_atomic_crtc_destroy_state,
+	.get_vblank_counter = vkms_crtc_get_vblank_counter,
+	.enable_vblank = vkms_enable_vblank,
+	.disable_vblank = vkms_disable_vblank,
+	.get_vblank_timestamp = vkms_crtc_get_vblank_timestamp,
 };
 
 static int vkms_crtc_atomic_check(struct drm_crtc *crtc,
 				  struct drm_atomic_commit *state)
 {
-	struct drm_crtc_state *crtc_state = drm_atomic_get_new_crtc_state(state,
-									  crtc);
+	struct drm_crtc_state *crtc_state =
+		drm_atomic_get_new_crtc_state(state, crtc);
 	struct vkms_crtc_state *vkms_state = to_vkms_crtc_state(crtc_state);
 	struct drm_plane *plane;
 	struct drm_plane_state *plane_state;
@@ -321,7 +322,8 @@ static int vkms_crtc_atomic_check(struct drm_crtc *crtc,
 		return ret;
 
 	drm_for_each_plane_mask(plane, crtc->dev, crtc_state->plane_mask) {
-		plane_state = drm_atomic_get_new_plane_state(crtc_state->state, plane);
+		plane_state = drm_atomic_get_new_plane_state(crtc_state->state,
+							     plane);
 		WARN_ON(!plane_state);
 
 		if (!plane_state->visible)
@@ -337,7 +339,8 @@ static int vkms_crtc_atomic_check(struct drm_crtc *crtc,
 
 	i = 0;
 	drm_for_each_plane_mask(plane, crtc->dev, crtc_state->plane_mask) {
-		plane_state = drm_atomic_get_new_plane_state(crtc_state->state, plane);
+		plane_state = drm_atomic_get_new_plane_state(crtc_state->state,
+							     plane);
 
 		if (!plane_state->visible)
 			continue;
@@ -384,20 +387,23 @@ static void vkms_crtc_atomic_flush(struct drm_crtc *crtc,
 
 		if (drm_crtc_vblank_get(crtc) != 0) {
 			/* No scheduled vblank: timestamp the immediate completion. */
-			vibeshine_drm_present_timing_complete(&vkms_state->present_timing,
-							    true, ktime_get_ns());
+			vibeshine_drm_present_timing_complete(
+				&vkms_state->present_timing, true,
+				ktime_get_ns());
 			drm_crtc_send_vblank_event(crtc, crtc->state->event);
 		} else {
 			/* Only track an event wired to this commit's flip completion. */
 			if (vkms_state->base.commit &&
 			    crtc->state->event->base.completion ==
-			    &vkms_state->base.commit->flip_done) {
+				    &vkms_state->base.commit->flip_done) {
 				/* hw_done follows publication, serializing this slot. */
-				WARN_ON_ONCE(vkms_output->pending_present_state);
+				WARN_ON_ONCE(
+					vkms_output->pending_present_state);
 				vkms_output->pending_present_state = vkms_state;
 			} else {
-				vibeshine_drm_present_timing_complete(&vkms_state->present_timing,
-								    true, ktime_get_ns());
+				vibeshine_drm_present_timing_complete(
+					&vkms_state->present_timing, true,
+					ktime_get_ns());
 			}
 			drm_crtc_arm_vblank_event(crtc, crtc->state->event);
 #if VIBESHINE_DRM_HAS_VBLANK_HELPER
@@ -410,8 +416,8 @@ static void vkms_crtc_atomic_flush(struct drm_crtc *crtc,
 		crtc->state->event = NULL;
 	} else {
 		/* Unsynchronized/no-event commits complete at the state update. */
-		vibeshine_drm_present_timing_complete(&vkms_state->present_timing,
-						    true, ktime_get_ns());
+		vibeshine_drm_present_timing_complete(
+			&vkms_state->present_timing, true, ktime_get_ns());
 	}
 
 	vkms_output->composer_state = to_vkms_crtc_state(crtc->state);
@@ -448,8 +454,9 @@ static void vkms_crtc_atomic_enable(struct drm_crtc *crtc,
 
 	/* drm_crtc_vblank_on() starts the timer after the initial atomic flush. */
 	if (crtc->state->vrr_enabled) {
-		atomic64_set(&drm_crtc_to_vkms_output(crtc)->vrr_vblank_timestamp_ns,
-			     ktime_get_ns());
+		atomic64_set(
+			&drm_crtc_to_vkms_output(crtc)->vrr_vblank_timestamp_ns,
+			ktime_get_ns());
 		vkms_disable_vblank(crtc);
 		hrtimer_cancel(&drm_crtc_to_vkms_output(crtc)->vblank_hrtimer);
 	}
@@ -477,15 +484,15 @@ static void vkms_crtc_atomic_disable(struct drm_crtc *crtc,
 }
 
 static const struct drm_crtc_helper_funcs vkms_crtc_helper_funcs = {
-	.atomic_check	= vkms_crtc_atomic_check,
-	.atomic_begin	= vkms_crtc_atomic_begin,
-	.atomic_flush	= vkms_crtc_atomic_flush,
-	.atomic_enable	= vkms_crtc_atomic_enable,
-	.atomic_disable	= vkms_crtc_atomic_disable,
+	.atomic_check = vkms_crtc_atomic_check,
+	.atomic_begin = vkms_crtc_atomic_begin,
+	.atomic_flush = vkms_crtc_atomic_flush,
+	.atomic_enable = vkms_crtc_atomic_enable,
+	.atomic_disable = vkms_crtc_atomic_disable,
 };
 
 u64 vkms_crtc_take_present_timestamp(struct vkms_output *output,
-				   struct drm_crtc_state *crtc_state)
+				     struct drm_crtc_state *crtc_state)
 {
 	struct vkms_crtc_state *vkms_state;
 	u64 timestamp_ns;
@@ -497,8 +504,8 @@ u64 vkms_crtc_take_present_timestamp(struct vkms_output *output,
 	/* Also detach on timeout, before the atomic state can be destroyed. */
 	if (output->pending_present_state == vkms_state)
 		output->pending_present_state = NULL;
-	timestamp_ns = vibeshine_drm_present_timing_finish(&vkms_state->present_timing,
-							 ktime_get_ns());
+	timestamp_ns = vibeshine_drm_present_timing_finish(
+		&vkms_state->present_timing, ktime_get_ns());
 	spin_unlock_irq(&output->lock);
 	return timestamp_ns;
 }
@@ -539,7 +546,8 @@ static void vkms_vblank_timer_cleanup(struct drm_device *dev, void *data)
 #endif
 }
 
-struct vkms_output *vkms_crtc_init(struct drm_device *dev, struct drm_plane *primary,
+struct vkms_output *vkms_crtc_init(struct drm_device *dev,
+				   struct drm_plane *primary,
 				   struct drm_plane *cursor)
 {
 	struct vkms_output *vkms_out;
@@ -554,7 +562,8 @@ struct vkms_output *vkms_crtc_init(struct drm_device *dev, struct drm_plane *pri
 		return vkms_out;
 	}
 	vkms_out->present_trace = kvcalloc(VIBESHINE_DRM_TRACE_HISTORY_SIZE,
-					    sizeof(*vkms_out->present_trace), GFP_KERNEL);
+					   sizeof(*vkms_out->present_trace),
+					   GFP_KERNEL);
 	if (!vkms_out->present_trace)
 		return ERR_PTR(-ENOMEM);
 	ret = drmm_add_action_or_reset(dev, vkms_present_trace_cleanup,
@@ -587,7 +596,8 @@ struct vkms_output *vkms_crtc_init(struct drm_device *dev, struct drm_plane *pri
 	hrtimer_setup(&vkms_out->vrr_hrtimer, &vkms_vrr_vblank_simulate,
 		      CLOCK_MONOTONIC, HRTIMER_MODE_ABS);
 #endif
-	ret = drmm_add_action_or_reset(dev, vkms_vblank_timer_cleanup, vkms_out);
+	ret = drmm_add_action_or_reset(dev, vkms_vblank_timer_cleanup,
+				       vkms_out);
 	if (ret)
 		return ERR_PTR(ret);
 	atomic64_set(&vkms_out->synthetic_vblank_counter, 0);
@@ -604,7 +614,8 @@ struct vkms_output *vkms_crtc_init(struct drm_device *dev, struct drm_plane *pri
 	if (ret)
 		return ERR_PTR(ret);
 
-	vkms_out->composer_workq = drmm_alloc_ordered_workqueue(dev, "vkms_composer", 0);
+	vkms_out->composer_workq =
+		drmm_alloc_ordered_workqueue(dev, "vkms_composer", 0);
 	if (IS_ERR(vkms_out->composer_workq))
 		return ERR_CAST(vkms_out->composer_workq);
 

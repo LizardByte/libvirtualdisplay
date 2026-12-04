@@ -103,7 +103,7 @@ struct vkms_configfs_connector {
 	struct vkms_config_connector *config;
 };
 
-#define device_item_to_vkms_configfs_device(item) \
+#define device_item_to_vkms_configfs_device(item)                          \
 	container_of(to_config_group((item)), struct vkms_configfs_device, \
 		     group)
 
@@ -113,26 +113,26 @@ struct vkms_configfs_connector {
 #define plane_item_to_vkms_configfs_plane(item) \
 	container_of(to_config_group((item)), struct vkms_configfs_plane, group)
 
-#define plane_possible_crtcs_item_to_vkms_configfs_plane(item) \
+#define plane_possible_crtcs_item_to_vkms_configfs_plane(item)            \
 	container_of(to_config_group((item)), struct vkms_configfs_plane, \
 		     possible_crtcs_group)
 
 #define crtc_item_to_vkms_configfs_crtc(item) \
 	container_of(to_config_group((item)), struct vkms_configfs_crtc, group)
 
-#define encoder_item_to_vkms_configfs_encoder(item) \
+#define encoder_item_to_vkms_configfs_encoder(item)                         \
 	container_of(to_config_group((item)), struct vkms_configfs_encoder, \
 		     group)
 
-#define encoder_possible_crtcs_item_to_vkms_configfs_encoder(item) \
+#define encoder_possible_crtcs_item_to_vkms_configfs_encoder(item)          \
 	container_of(to_config_group((item)), struct vkms_configfs_encoder, \
 		     possible_crtcs_group)
 
-#define connector_item_to_vkms_configfs_connector(item) \
+#define connector_item_to_vkms_configfs_connector(item)                       \
 	container_of(to_config_group((item)), struct vkms_configfs_connector, \
 		     group)
 
-#define connector_possible_encoders_item_to_vkms_configfs_connector(item) \
+#define connector_possible_encoders_item_to_vkms_configfs_connector(item)     \
 	container_of(to_config_group((item)), struct vkms_configfs_connector, \
 		     possible_encoders_group)
 
@@ -194,13 +194,13 @@ static void crtc_release(struct config_item *item)
 }
 
 static struct configfs_item_operations crtc_item_operations = {
-	.release	= &crtc_release,
+	.release = &crtc_release,
 };
 
 static const struct config_item_type crtc_item_type = {
-	.ct_attrs	= crtc_item_attrs,
-	.ct_item_ops	= &crtc_item_operations,
-	.ct_owner	= THIS_MODULE,
+	.ct_attrs = crtc_item_attrs,
+	.ct_item_ops = &crtc_item_operations,
+	.ct_owner = THIS_MODULE,
 };
 
 static struct config_group *make_crtc_group(struct config_group *group,
@@ -229,19 +229,20 @@ static struct config_group *make_crtc_group(struct config_group *group,
 			return ERR_PTR(ret);
 		}
 
-		config_group_init_type_name(&crtc->group, name, &crtc_item_type);
+		config_group_init_type_name(&crtc->group, name,
+					    &crtc_item_type);
 	}
 
 	return &crtc->group;
 }
 
 static struct configfs_group_operations crtcs_group_operations = {
-	.make_group	= &make_crtc_group,
+	.make_group = &make_crtc_group,
 };
 
 static const struct config_item_type crtc_group_type = {
-	.ct_group_ops	= &crtcs_group_operations,
-	.ct_owner	= THIS_MODULE,
+	.ct_group_ops = &crtcs_group_operations,
+	.ct_owner = THIS_MODULE,
 };
 
 static int plane_possible_crtcs_allow_link(struct config_item *src,
@@ -261,7 +262,8 @@ static int plane_possible_crtcs_allow_link(struct config_item *src,
 		if (plane->dev->enabled)
 			return -EBUSY;
 
-		ret = vkms_config_plane_attach_crtc(plane->config, crtc->config);
+		ret = vkms_config_plane_attach_crtc(plane->config,
+						    crtc->config);
 	}
 
 	return ret;
@@ -281,13 +283,13 @@ static void plane_possible_crtcs_drop_link(struct config_item *src,
 }
 
 static struct configfs_item_operations plane_possible_crtcs_item_operations = {
-	.allow_link	= plane_possible_crtcs_allow_link,
-	.drop_link	= plane_possible_crtcs_drop_link,
+	.allow_link = plane_possible_crtcs_allow_link,
+	.drop_link = plane_possible_crtcs_drop_link,
 };
 
 static const struct config_item_type plane_possible_crtcs_group_type = {
-	.ct_item_ops	= &plane_possible_crtcs_item_operations,
-	.ct_owner	= THIS_MODULE,
+	.ct_item_ops = &plane_possible_crtcs_item_operations,
+	.ct_owner = THIS_MODULE,
 };
 
 static ssize_t plane_type_show(struct config_item *item, char *page)
@@ -350,13 +352,13 @@ static void plane_release(struct config_item *item)
 }
 
 static struct configfs_item_operations plane_item_operations = {
-	.release	= &plane_release,
+	.release = &plane_release,
 };
 
 static const struct config_item_type plane_item_type = {
-	.ct_attrs	= plane_item_attrs,
-	.ct_item_ops	= &plane_item_operations,
-	.ct_owner	= THIS_MODULE,
+	.ct_attrs = plane_item_attrs,
+	.ct_item_ops = &plane_item_operations,
+	.ct_owner = THIS_MODULE,
 };
 
 static struct config_group *make_plane_group(struct config_group *group,
@@ -385,7 +387,8 @@ static struct config_group *make_plane_group(struct config_group *group,
 			return ERR_PTR(ret);
 		}
 
-		config_group_init_type_name(&plane->group, name, &plane_item_type);
+		config_group_init_type_name(&plane->group, name,
+					    &plane_item_type);
 
 		config_group_init_type_name(&plane->possible_crtcs_group,
 					    "possible_crtcs",
@@ -398,12 +401,12 @@ static struct config_group *make_plane_group(struct config_group *group,
 }
 
 static struct configfs_group_operations planes_group_operations = {
-	.make_group	= &make_plane_group,
+	.make_group = &make_plane_group,
 };
 
 static const struct config_item_type plane_group_type = {
-	.ct_group_ops	= &planes_group_operations,
-	.ct_owner	= THIS_MODULE,
+	.ct_group_ops = &planes_group_operations,
+	.ct_owner = THIS_MODULE,
 };
 
 static int encoder_possible_crtcs_allow_link(struct config_item *src,
@@ -423,7 +426,8 @@ static int encoder_possible_crtcs_allow_link(struct config_item *src,
 		if (encoder->dev->enabled)
 			return -EBUSY;
 
-		ret = vkms_config_encoder_attach_crtc(encoder->config, crtc->config);
+		ret = vkms_config_encoder_attach_crtc(encoder->config,
+						      crtc->config);
 	}
 
 	return ret;
@@ -443,13 +447,13 @@ static void encoder_possible_crtcs_drop_link(struct config_item *src,
 }
 
 static struct configfs_item_operations encoder_possible_crtcs_item_operations = {
-	.allow_link	= encoder_possible_crtcs_allow_link,
-	.drop_link	= encoder_possible_crtcs_drop_link,
+	.allow_link = encoder_possible_crtcs_allow_link,
+	.drop_link = encoder_possible_crtcs_drop_link,
 };
 
 static const struct config_item_type encoder_possible_crtcs_group_type = {
-	.ct_item_ops	= &encoder_possible_crtcs_item_operations,
-	.ct_owner	= THIS_MODULE,
+	.ct_item_ops = &encoder_possible_crtcs_item_operations,
+	.ct_owner = THIS_MODULE,
 };
 
 static void encoder_release(struct config_item *item)
@@ -461,18 +465,19 @@ static void encoder_release(struct config_item *item)
 	lock = &encoder->dev->lock;
 
 	scoped_guard(mutex, lock) {
-		vkms_config_destroy_encoder(encoder->dev->config, encoder->config);
+		vkms_config_destroy_encoder(encoder->dev->config,
+					    encoder->config);
 		kfree(encoder);
 	}
 }
 
 static struct configfs_item_operations encoder_item_operations = {
-	.release	= &encoder_release,
+	.release = &encoder_release,
 };
 
 static const struct config_item_type encoder_item_type = {
-	.ct_item_ops	= &encoder_item_operations,
-	.ct_owner	= THIS_MODULE,
+	.ct_item_ops = &encoder_item_operations,
+	.ct_owner = THIS_MODULE,
 };
 
 static struct config_group *make_encoder_group(struct config_group *group,
@@ -515,12 +520,12 @@ static struct config_group *make_encoder_group(struct config_group *group,
 }
 
 static struct configfs_group_operations encoders_group_operations = {
-	.make_group	= &make_encoder_group,
+	.make_group = &make_encoder_group,
 };
 
 static const struct config_item_type encoder_group_type = {
-	.ct_group_ops	= &encoders_group_operations,
-	.ct_owner	= THIS_MODULE,
+	.ct_group_ops = &encoders_group_operations,
+	.ct_owner = THIS_MODULE,
 };
 
 static ssize_t connector_status_show(struct config_item *item, char *page)
@@ -556,8 +561,10 @@ static ssize_t connector_status_store(struct config_item *item,
 		vkms_config_connector_set_status(connector->config, status);
 
 		if (connector->dev->enabled) {
-			vkms_connector_set_status(connector->config->connector, status);
-			vkms_trigger_connector_hotplug(connector->dev->config->dev);
+			vkms_connector_set_status(connector->config->connector,
+						  status);
+			vkms_trigger_connector_hotplug(
+				connector->dev->config->dev);
 		}
 	}
 
@@ -585,7 +592,8 @@ static ssize_t connector_drm_name_show(struct config_item *item, char *page)
 
 CONFIGFS_ATTR_RO(connector_, drm_name);
 
-static ssize_t connector_requested_mode_show(struct config_item *item, char *page)
+static ssize_t connector_requested_mode_show(struct config_item *item,
+					     char *page)
 {
 	struct vkms_configfs_connector *connector;
 	struct vibeshine_drm_requested_mode mode;
@@ -613,8 +621,10 @@ static ssize_t connector_requested_mode_store(struct config_item *item,
 	scoped_guard(mutex, &connector->dev->lock) {
 		connector->config->requested_mode = mode;
 		if (connector->dev->enabled) {
-			vkms_connector_set_requested_mode(connector->config->connector, &mode);
-			vkms_trigger_connector_hotplug(connector->dev->config->dev);
+			vkms_connector_set_requested_mode(
+				connector->config->connector, &mode);
+			vkms_trigger_connector_hotplug(
+				connector->dev->config->dev);
 		}
 	}
 	return count;
@@ -644,13 +654,13 @@ static void connector_release(struct config_item *item)
 }
 
 static struct configfs_item_operations connector_item_operations = {
-	.release	= &connector_release,
+	.release = &connector_release,
 };
 
 static const struct config_item_type connector_item_type = {
-	.ct_attrs	= connector_item_attrs,
-	.ct_item_ops	= &connector_item_operations,
-	.ct_owner	= THIS_MODULE,
+	.ct_attrs = connector_item_attrs,
+	.ct_item_ops = &connector_item_operations,
+	.ct_owner = THIS_MODULE,
 };
 
 static int connector_possible_encoders_allow_link(struct config_item *src,
@@ -663,7 +673,8 @@ static int connector_possible_encoders_allow_link(struct config_item *src,
 	if (target->ci_type != &encoder_item_type)
 		return -EINVAL;
 
-	connector = connector_possible_encoders_item_to_vkms_configfs_connector(src);
+	connector = connector_possible_encoders_item_to_vkms_configfs_connector(
+		src);
 	encoder = encoder_item_to_vkms_configfs_encoder(target);
 
 	scoped_guard(mutex, &connector->dev->lock) {
@@ -683,7 +694,8 @@ static void connector_possible_encoders_drop_link(struct config_item *src,
 	struct vkms_configfs_connector *connector;
 	struct vkms_configfs_encoder *encoder;
 
-	connector = connector_possible_encoders_item_to_vkms_configfs_connector(src);
+	connector = connector_possible_encoders_item_to_vkms_configfs_connector(
+		src);
 	encoder = encoder_item_to_vkms_configfs_encoder(target);
 
 	scoped_guard(mutex, &connector->dev->lock) {
@@ -692,14 +704,15 @@ static void connector_possible_encoders_drop_link(struct config_item *src,
 	}
 }
 
-static struct configfs_item_operations connector_possible_encoders_item_operations = {
-	.allow_link	= connector_possible_encoders_allow_link,
-	.drop_link	= connector_possible_encoders_drop_link,
-};
+static struct configfs_item_operations
+	connector_possible_encoders_item_operations = {
+		.allow_link = connector_possible_encoders_allow_link,
+		.drop_link = connector_possible_encoders_drop_link,
+	};
 
 static const struct config_item_type connector_possible_encoders_group_type = {
-	.ct_item_ops	= &connector_possible_encoders_item_operations,
-	.ct_owner	= THIS_MODULE,
+	.ct_item_ops = &connector_possible_encoders_item_operations,
+	.ct_owner = THIS_MODULE,
 };
 
 static struct config_group *make_connector_group(struct config_group *group,
@@ -731,9 +744,10 @@ static struct config_group *make_connector_group(struct config_group *group,
 		config_group_init_type_name(&connector->group, name,
 					    &connector_item_type);
 
-		config_group_init_type_name(&connector->possible_encoders_group,
-					    "possible_encoders",
-					    &connector_possible_encoders_group_type);
+		config_group_init_type_name(
+			&connector->possible_encoders_group,
+			"possible_encoders",
+			&connector_possible_encoders_group_type);
 		configfs_add_default_group(&connector->possible_encoders_group,
 					   &connector->group);
 	}
@@ -742,12 +756,12 @@ static struct config_group *make_connector_group(struct config_group *group,
 }
 
 static struct configfs_group_operations connectors_group_operations = {
-	.make_group	= &make_connector_group,
+	.make_group = &make_connector_group,
 };
 
 static const struct config_item_type connector_group_type = {
-	.ct_group_ops	= &connectors_group_operations,
-	.ct_owner	= THIS_MODULE,
+	.ct_group_ops = &connectors_group_operations,
+	.ct_owner = THIS_MODULE,
 };
 
 static ssize_t device_enabled_show(struct config_item *item, char *page)
@@ -823,13 +837,13 @@ static void device_release(struct config_item *item)
 }
 
 static struct configfs_item_operations device_item_operations = {
-	.release	= &device_release,
+	.release = &device_release,
 };
 
 static const struct config_item_type device_item_type = {
-	.ct_attrs	= device_item_attrs,
-	.ct_item_ops	= &device_item_operations,
-	.ct_owner	= THIS_MODULE,
+	.ct_attrs = device_item_attrs,
+	.ct_item_ops = &device_item_operations,
+	.ct_owner = THIS_MODULE,
 };
 
 static struct config_group *make_device_group(struct config_group *group,
@@ -879,8 +893,8 @@ static struct configfs_group_operations device_group_ops = {
 };
 
 static const struct config_item_type device_group_type = {
-	.ct_group_ops	= &device_group_ops,
-	.ct_owner	= THIS_MODULE,
+	.ct_group_ops = &device_group_ops,
+	.ct_owner = THIS_MODULE,
 };
 
 static struct configfs_subsystem vkms_subsys = {

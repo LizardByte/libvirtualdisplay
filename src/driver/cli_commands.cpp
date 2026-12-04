@@ -1,12 +1,12 @@
 #include "virtual_display/driver/cli_commands.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cerrno>
 #include <charconv>
 #include <cmath>
-#include <cctype>
-#include <cstring>
 #include <cstdlib>
+#include <cstring>
 #include <iostream>
 #include <limits>
 #include <sstream>
@@ -53,9 +53,7 @@ namespace virtual_display::driver {
     }
 
     const double millihz = refresh <= 1000.0 ? refresh * 1000.0 : refresh;
-    if (!std::isfinite(millihz) ||
-        millihz < 1.0 ||
-        millihz > static_cast<double>((std::numeric_limits<std::uint32_t>::max)())) {
+    if (!std::isfinite(millihz) || millihz < 1.0 || millihz > static_cast<double>((std::numeric_limits<std::uint32_t>::max)())) {
       return false;
     }
 
@@ -267,7 +265,7 @@ namespace virtual_display::driver {
     std::memcpy(
       request.display_name,
       options.name.data(),
-      (std::min)(options.name.size(), static_cast<std::size_t>(kDisplayNameChars - 1))
+      (std::min) (options.name.size(), static_cast<std::size_t>(kDisplayNameChars - 1))
     );
     return request;
   }
@@ -383,14 +381,7 @@ namespace virtual_display::driver {
     };
 
     if (args[0] == "broker") {
-      if (args.size() == 2 &&
-          (args[1] == "protocol" ||
-           args[1] == "query-state" ||
-           args[1] == "query-manifest" ||
-           args[1] == "helper-diagnose" ||
-           args[1] == "helper-apply-extended-topology" ||
-           args[1] == "helper-apply-manifest-topology" ||
-           args[1] == "helper-query-color-profiles")) {
+      if (args.size() == 2 && (args[1] == "protocol" || args[1] == "query-state" || args[1] == "query-manifest" || args[1] == "helper-diagnose" || args[1] == "helper-apply-extended-topology" || args[1] == "helper-apply-manifest-topology" || args[1] == "helper-query-color-profiles")) {
         return query_route(args[1]);
       }
       if (args.size() >= 5 && args[1] == "helper-associate-color-profile") {
@@ -435,20 +426,19 @@ namespace virtual_display::driver {
   }
 
   std::string cli_usage_text() {
-    return
-      "virtualdisplay commands:\n"
-      "  driver install [--inf PATH]\n"
-      "  vulkan-layer install [--json PATH] | uninstall | status\n"
-      "  broker install|start|stop|status|uninstall\n"
-      "  broker protocol|query-state|query-manifest|helper-diagnose|helper-apply-extended-topology|helper-apply-manifest-topology|helper-query-color-profiles\n"
-      "  broker helper-associate-color-profile <source_luid high:low> <source_id> <profile> [--advanced-color] [--default]\n"
-      "  broker helper-stress-capture-remove [iterations width height refresh_hz]\n"
-      "  status\n"
-      "  display query\n"
-      "  spawn [--width N] [--height N] [--physical-width-mm N] [--physical-height-mm N] [--refresh HZ] [--name TEXT]\n"
-      "  permanent query\n"
-      "  permanent set --count N [--width N] [--height N] [--physical-width-mm N] [--physical-height-mm N] [--refresh HZ] [--name TEXT]\n"
-      "  permanent profile set --slot N [--width N] [--height N] [--physical-width-mm N] [--physical-height-mm N] [--refresh HZ] [--name TEXT] [--layout none|apply|persist] [--x N] [--y N] [--hdr 0|1]\n"
-      "  permanent off\n";
+    return "virtualdisplay commands:\n"
+           "  driver install [--inf PATH]\n"
+           "  vulkan-layer install [--json PATH] | uninstall | status\n"
+           "  broker install|start|stop|status|uninstall\n"
+           "  broker protocol|query-state|query-manifest|helper-diagnose|helper-apply-extended-topology|helper-apply-manifest-topology|helper-query-color-profiles\n"
+           "  broker helper-associate-color-profile <source_luid high:low> <source_id> <profile> [--advanced-color] [--default]\n"
+           "  broker helper-stress-capture-remove [iterations width height refresh_hz]\n"
+           "  status\n"
+           "  display query\n"
+           "  spawn [--width N] [--height N] [--physical-width-mm N] [--physical-height-mm N] [--refresh HZ] [--name TEXT]\n"
+           "  permanent query\n"
+           "  permanent set --count N [--width N] [--height N] [--physical-width-mm N] [--physical-height-mm N] [--refresh HZ] [--name TEXT]\n"
+           "  permanent profile set --slot N [--width N] [--height N] [--physical-width-mm N] [--physical-height-mm N] [--refresh HZ] [--name TEXT] [--layout none|apply|persist] [--x N] [--y N] [--hdr 0|1]\n"
+           "  permanent off\n";
   }
 }  // namespace virtual_display::driver

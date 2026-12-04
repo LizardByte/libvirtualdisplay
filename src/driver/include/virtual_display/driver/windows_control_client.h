@@ -5,11 +5,10 @@
 
 #ifdef _WIN32
 
-#include <Windows.h>
-
-#include <memory>
-#include <string>
-#include <vector>
+  #include <memory>
+  #include <string>
+  #include <vector>
+  #include <Windows.h>
 
 namespace virtual_display::driver {
   class WindowsControlTransport final: public ControlTransport {

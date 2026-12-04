@@ -15,64 +15,9 @@ namespace virtual_display::driver {
       std::uint32_t refresh_rate_millihz;
     };
 
-    constexpr std::array<ModeSpec, 48> kDefaultWindowsDriverModes {{
-      {800, 600, 30'000},
-      {800, 600, 60'000},
-      {800, 600, 72'000},
-      {800, 600, 90'000},
-      {800, 600, 120'000},
-      {800, 600, 144'000},
-      {800, 600, 240'000},
-      {1280, 720, 30'000},
-      {1280, 720, 60'000},
-      {1280, 720, 72'000},
-      {1280, 720, 90'000},
-      {1280, 720, 120'000},
-      {1280, 720, 144'000},
-      {1366, 768, 30'000},
-      {1366, 768, 60'000},
-      {1366, 768, 72'000},
-      {1366, 768, 90'000},
-      {1366, 768, 120'000},
-      {1366, 768, 144'000},
-      {1366, 768, 240'000},
-      {1920, 1080, 30'000},
-      {1920, 1080, 60'000},
-      {1920, 1080, 72'000},
-      {1920, 1080, 90'000},
-      {1920, 1080, 120'000},
-      {1920, 1080, 144'000},
-      {1920, 1080, 240'000},
-      {2560, 1440, 30'000},
-      {2560, 1440, 60'000},
-      {2560, 1440, 72'000},
-      {2560, 1440, 90'000},
-      {2560, 1440, 120'000},
-      {2560, 1440, 144'000},
-      {2560, 1440, 240'000},
-      {3840, 2160, 30'000},
-      {3840, 2160, 60'000},
-      {3840, 2160, 72'000},
-      {3840, 2160, 90'000},
-      {3840, 2160, 120'000},
-      {3840, 2160, 144'000},
-      {3840, 2160, 240'000},
-      {5120, 1440, 30'000},
-      {5120, 1440, 60'000},
-      {5120, 1440, 120'000},
-      {5120, 1440, 144'000},
-      {5120, 1440, 175'000},
-      {5120, 1440, 240'000},
-      {5120, 1440, 480'000}
-    }};
+    constexpr std::array<ModeSpec, 48> kDefaultWindowsDriverModes {{{800, 600, 30'000}, {800, 600, 60'000}, {800, 600, 72'000}, {800, 600, 90'000}, {800, 600, 120'000}, {800, 600, 144'000}, {800, 600, 240'000}, {1280, 720, 30'000}, {1280, 720, 60'000}, {1280, 720, 72'000}, {1280, 720, 90'000}, {1280, 720, 120'000}, {1280, 720, 144'000}, {1366, 768, 30'000}, {1366, 768, 60'000}, {1366, 768, 72'000}, {1366, 768, 90'000}, {1366, 768, 120'000}, {1366, 768, 144'000}, {1366, 768, 240'000}, {1920, 1080, 30'000}, {1920, 1080, 60'000}, {1920, 1080, 72'000}, {1920, 1080, 90'000}, {1920, 1080, 120'000}, {1920, 1080, 144'000}, {1920, 1080, 240'000}, {2560, 1440, 30'000}, {2560, 1440, 60'000}, {2560, 1440, 72'000}, {2560, 1440, 90'000}, {2560, 1440, 120'000}, {2560, 1440, 144'000}, {2560, 1440, 240'000}, {3840, 2160, 30'000}, {3840, 2160, 60'000}, {3840, 2160, 72'000}, {3840, 2160, 90'000}, {3840, 2160, 120'000}, {3840, 2160, 144'000}, {3840, 2160, 240'000}, {5120, 1440, 30'000}, {5120, 1440, 60'000}, {5120, 1440, 120'000}, {5120, 1440, 144'000}, {5120, 1440, 175'000}, {5120, 1440, 240'000}, {5120, 1440, 480'000}}};
 
-    constexpr std::array<std::uint32_t, 5> kPreferredModeScalePercent {{
-      100,
-      50,
-      75,
-      125,
-      150
-    }};
+    constexpr std::array<std::uint32_t, 5> kPreferredModeScalePercent {{100, 50, 75, 125, 150}};
 
     WindowsDriverModeShape mode_shape_from_spec(const ModeSpec &spec) {
       return active_windows_driver_mode_shape(spec.width, spec.height, spec.refresh_rate_millihz);
@@ -90,9 +35,7 @@ namespace virtual_display::driver {
         static_cast<std::uint64_t>(base.height) * scale_percent / 100ull
       );
 
-      if (width < kMinWidth || width > kMaxWidth ||
-          height < kMinHeight || height > kMaxHeight ||
-          refresh_rate_millihz < kMinRefreshRateMilliHz) {
+      if (width < kMinWidth || width > kMaxWidth || height < kMinHeight || height > kMaxHeight || refresh_rate_millihz < kMinRefreshRateMilliHz) {
         return std::nullopt;
       }
 
@@ -112,7 +55,7 @@ namespace virtual_display::driver {
       // near-identical fractional one is what stops a "60 Hz" request from
       // landing on 59.94. Callers that genuinely want the fractional timing
       // select it by preferred index or by its exact vSyncFreq rational.
-      for (const auto scale_percent: kPreferredModeScalePercent) {
+      for (const auto scale_percent : kPreferredModeScalePercent) {
         if (const auto scaled = scaled_mode_shape(preferred, scale_percent, preferred.refresh_rate_millihz)) {
           const auto index = append_unique_windows_driver_mode(modes, *scaled);
           if (scale_percent == 100) {
@@ -121,7 +64,7 @@ namespace virtual_display::driver {
           }
         }
 
-        for (const auto multiplier: {2ull, 4ull}) {
+        for (const auto multiplier : {2ull, 4ull}) {
           const auto multiplied_refresh_rate_millihz = clamp_windows_driver_u32(
             static_cast<std::uint64_t>(preferred.refresh_rate_millihz) * multiplier
           );
@@ -150,9 +93,7 @@ namespace virtual_display::driver {
     std::array<std::byte, kEdidSize> key {};
     std::copy(edid.begin(), edid.end(), key.begin());
     auto &entry = entries_[key];
-    if (entry.references != 0 &&
-        (entry.mode.preferred != mode ||
-         entry.mode.requested_resolution_only != requested_resolution_only)) {
+    if (entry.references != 0 && (entry.mode.preferred != mode || entry.mode.requested_resolution_only != requested_resolution_only)) {
       return false;
     }
     entry.mode = {mode, requested_resolution_only};
@@ -202,7 +143,7 @@ namespace virtual_display::driver {
 
   std::uint32_t clamp_windows_driver_u32(const std::uint64_t value) {
     return static_cast<std::uint32_t>(
-      (std::min<std::uint64_t>)(value, (std::numeric_limits<std::uint32_t>::max)())
+      (std::min<std::uint64_t>) (value, (std::numeric_limits<std::uint32_t>::max)())
     );
   }
 
@@ -218,7 +159,7 @@ namespace virtual_display::driver {
       height,
       static_cast<std::uint64_t>(width) *
         static_cast<std::uint64_t>(height) *
-        static_cast<std::uint64_t>((std::max)(refresh_rate_millihz, 1u)) /
+        static_cast<std::uint64_t>((std::max) (refresh_rate_millihz, 1u)) /
         1000ull,
       refresh_rate_millihz
     };
@@ -230,9 +171,7 @@ namespace virtual_display::driver {
   ) {
     for (std::size_t index = 0; index < modes.size(); ++index) {
       const auto &mode = modes[index];
-      if (mode.width == candidate.width &&
-          mode.height == candidate.height &&
-          mode.refresh_rate_millihz == candidate.refresh_rate_millihz) {
+      if (mode.width == candidate.width && mode.height == candidate.height && mode.refresh_rate_millihz == candidate.refresh_rate_millihz) {
         return static_cast<std::uint32_t>(index);
       }
     }
@@ -257,17 +196,14 @@ namespace virtual_display::driver {
     const std::optional<WindowsDriverModeShape> &preferred,
     const bool requested_resolution_only
   ) {
-    if (requested_resolution_only &&
-        (!preferred || preferred->width < kMinWidth || preferred->width > kMaxWidth ||
-         preferred->height < kMinHeight || preferred->height > kMaxHeight ||
-         preferred->refresh_rate_millihz < kMinRefreshRateMilliHz)) {
+    if (requested_resolution_only && (!preferred || preferred->width < kMinWidth || preferred->width > kMaxWidth || preferred->height < kMinHeight || preferred->height > kMaxHeight || preferred->refresh_rate_millihz < kMinRefreshRateMilliHz)) {
       return build_windows_driver_mode_shapes(std::nullopt);
     }
 
     std::vector<WindowsDriverModeShape> modes;
     modes.reserve(kDefaultWindowsDriverModes.size() + (preferred ? kPreferredModeScalePercent.size() * 3u : 0u));
 
-    for (const auto &spec: kDefaultWindowsDriverModes) {
+    for (const auto &spec : kDefaultWindowsDriverModes) {
       modes.push_back(mode_shape_from_spec(spec));
     }
 
@@ -304,7 +240,7 @@ namespace virtual_display::driver {
     std::uint64_t numerator,
     std::uint32_t denominator
   ) {
-    denominator = (std::max)(denominator, 1u);
+    denominator = (std::max) (denominator, 1u);
     if (numerator == 0) {
       return {0, 1};
     }
@@ -317,12 +253,12 @@ namespace virtual_display::driver {
   }
 
   WindowsDriverSignalFrequencies windows_driver_signal_frequencies(const WindowsDriverModeShape &shape) {
-    const auto total_height = (std::max)(shape.total_height, shape.height);
+    const auto total_height = (std::max) (shape.total_height, shape.height);
     return {
-      make_windows_driver_frequency_rational((std::max)(shape.refresh_rate_millihz, 1u), 1000),
+      make_windows_driver_frequency_rational((std::max) (shape.refresh_rate_millihz, 1u), 1000),
       make_windows_driver_frequency_rational(
-        static_cast<std::uint64_t>((std::max)(shape.refresh_rate_millihz, 1u)) *
-          static_cast<std::uint64_t>((std::max)(total_height, 1u)),
+        static_cast<std::uint64_t>((std::max) (shape.refresh_rate_millihz, 1u)) *
+          static_cast<std::uint64_t>((std::max) (total_height, 1u)),
         1000
       )
     };

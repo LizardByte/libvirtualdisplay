@@ -16,15 +16,15 @@ struct vibeshine_drm_requested_mode {
 static inline int vibeshine_drm_requested_mode_valid(
 	const struct vibeshine_drm_requested_mode *mode)
 {
-	return mode->width >= 64 && mode->width <= 8192 &&
-	       mode->height >= 64 && mode->height <= 8192 &&
+	return mode->width >= 64 && mode->width <= 8192 && mode->height >= 64 &&
+	       mode->height <= 8192 &&
 	       mode->refresh_millihz >= VIBESHINE_DRM_MIN_REFRESH_MILLIHZ &&
 	       mode->refresh_millihz <= VIBESHINE_DRM_MAX_REFRESH_MILLIHZ;
 }
 
-static inline int vibeshine_drm_doubled_mode(
-	const struct vibeshine_drm_requested_mode *mode,
-	struct vibeshine_drm_requested_mode *doubled)
+static inline int
+vibeshine_drm_doubled_mode(const struct vibeshine_drm_requested_mode *mode,
+			   struct vibeshine_drm_requested_mode *doubled)
 {
 	if (!vibeshine_drm_requested_mode_valid(mode) ||
 	    mode->refresh_millihz > VIBESHINE_DRM_MAX_REFRESH_MILLIHZ / 2)

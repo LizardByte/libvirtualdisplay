@@ -1,9 +1,8 @@
-#include <gtest/gtest.h>
-
 #include "virtual_display/driver/frame_ring_lifetime.h"
 
 #include <cstring>
 #include <future>
+#include <gtest/gtest.h>
 #include <limits>
 
 namespace vdd = virtual_display::driver;
@@ -11,8 +10,13 @@ namespace vdd = virtual_display::driver;
 namespace {
   class Resources final: public vdd::FrameRingResources {
   public:
-    explicit Resources(std::shared_ptr<int> destroyed): destroyed_ {std::move(destroyed)} {}
-    ~Resources() override { ++*destroyed_; }
+    explicit Resources(std::shared_ptr<int> destroyed):
+        destroyed_ {std::move(destroyed)} {}
+
+    ~Resources() override {
+      ++*destroyed_;
+    }
+
   private:
     std::shared_ptr<int> destroyed_;
   };
@@ -52,7 +56,7 @@ namespace {
       return owner;
     }
   };
-}
+}  // namespace
 
 TEST_F(FrameRingLifetimeTest, RetainsResourcesOnlyForTheCurrentLiveOwner) {
   auto destroyed = std::make_shared<int>(0);
@@ -69,7 +73,7 @@ TEST_F(FrameRingLifetimeTest, RetainsResourcesOnlyForTheCurrentLiveOwner) {
   EXPECT_FALSE(snapshot.can_publish());
   EXPECT_FALSE(rings.snapshot(owner.display.display_id, owner.display_generation, now).resources);
   resources.reset();
-  EXPECT_EQ(*destroyed, 0); // in-flight GPU work still owns its snapshot
+  EXPECT_EQ(*destroyed, 0);  // in-flight GPU work still owns its snapshot
   snapshot = {};
   EXPECT_EQ(*destroyed, 1);
 }
@@ -81,12 +85,24 @@ TEST_F(FrameRingLifetimeTest, RejectsGuessedIdentityCapabilityAndGenerationWitho
   for (int mutation = 0; mutation < 6; ++mutation) {
     auto wrong = owner;
     switch (mutation) {
-      case 0: ++wrong.display.lease_id; break;
-      case 1: ++wrong.display.display_id; break;
-      case 2: wrong.capability.bytes[31] ^= 1; break;
-      case 3: wrong.display_generation = 0; break;
-      case 4: ++wrong.display_generation; break;
-      case 5: wrong.display.api_namespace = {}; break;
+      case 0:
+        ++wrong.display.lease_id;
+        break;
+      case 1:
+        ++wrong.display.display_id;
+        break;
+      case 2:
+        wrong.capability.bytes[31] ^= 1;
+        break;
+      case 3:
+        wrong.display_generation = 0;
+        break;
+      case 4:
+        ++wrong.display_generation;
+        break;
+      case 5:
+        wrong.display.api_namespace = {};
+        break;
     }
     EXPECT_EQ(rings.register_ring(wrong, resources, now).status, vdd::FrameRingRegistrationStatus::OwnerUnavailable);
     EXPECT_EQ(resources.use_count(), 1);
@@ -114,9 +130,8 @@ TEST_F(FrameRingLifetimeTest, PendingDepartureAndExpiryStopNewPublication) {
   auto inflight = rings.snapshot(200, owner.display_generation, now);
   ASSERT_TRUE(inflight.resources);
   EXPECT_FALSE(rings.snapshot(200, owner.display_generation, now + std::chrono::seconds {30}).resources);
-  EXPECT_EQ(rings.register_ring(owner, resources, now + std::chrono::seconds {30}).status,
-            vdd::FrameRingRegistrationStatus::OwnerUnavailable);
-  EXPECT_EQ(resources.use_count(), 2); // caller + existing in-flight work
+  EXPECT_EQ(rings.register_ring(owner, resources, now + std::chrono::seconds {30}).status, vdd::FrameRingRegistrationStatus::OwnerUnavailable);
+  EXPECT_EQ(resources.use_count(), 2);  // caller + existing in-flight work
   ASSERT_EQ(store.mark_temporary_display_pending_departure(owner.display).error, vdd::StoreError::None);
   EXPECT_EQ(rings.register_ring(owner, resources, now).status, vdd::FrameRingRegistrationStatus::OwnerUnavailable);
 }
@@ -188,14 +203,14 @@ TEST_F(FrameRingLifetimeTest, AbortedSlotCleanupCannotRestoreConsumerKeyAfterRet
     released_key = key;
     return true;
   }));
-  EXPECT_EQ(released_key, 1u); // live ring keeps the acquired key
+  EXPECT_EQ(released_key, 1u);  // live ring keeps the acquired key
 
   ASSERT_TRUE(rings.retire_ring(200, owner.display_generation, registered.ring_generation));
   EXPECT_TRUE(vdd::release_unpublished_slot(snapshot, 1, [&](const std::uint64_t key) {
     released_key = key;
     return true;
   }));
-  EXPECT_EQ(released_key, 0u); // retired ring returns the slot to producer ownership
+  EXPECT_EQ(released_key, 0u);  // retired ring returns the slot to producer ownership
   EXPECT_FALSE(snapshot.can_publish());
 }
 

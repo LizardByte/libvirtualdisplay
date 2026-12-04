@@ -16,7 +16,7 @@ struct vkms_frame_fds {
 };
 
 static inline int vkms_frame_reserve_fd(struct vkms_frame_fds *fds,
-				      struct file *file)
+					struct file *file)
 {
 	int number;
 
@@ -30,7 +30,8 @@ static inline int vkms_frame_reserve_fd(struct vkms_frame_fds *fds,
 	return number;
 }
 
-static inline void vkms_frame_finish_fds(struct vkms_frame_fds *fds, bool install)
+static inline void vkms_frame_finish_fds(struct vkms_frame_fds *fds,
+					 bool install)
 {
 	unsigned int index;
 

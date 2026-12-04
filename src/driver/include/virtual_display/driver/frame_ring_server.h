@@ -10,7 +10,10 @@ namespace virtual_display::driver {
     std::uint64_t process_id {};
     std::uint64_t process_start {};
     friend bool operator==(const FrameRequestPeer &, const FrameRequestPeer &) = default;
-    bool valid() const { return process_id != 0 && process_start != 0; }
+
+    bool valid() const {
+      return process_id != 0 && process_start != 0;
+    }
   };
 
   class FrameResourceImporter {
@@ -20,10 +23,19 @@ namespace virtual_display::driver {
     // objects and their device/geometry/header, and return only owned resources.
     // Partial failure destroys local duplicates; source handles stay caller-owned.
     virtual std::shared_ptr<FrameRingResources> import(
-      const FrameRequestPeer &peer, const FrameRingRegisterRequest &request) = 0;
+      const FrameRequestPeer &peer,
+      const FrameRingRegisterRequest &request
+    ) = 0;
   };
 
-  enum class FrameWireStatus { Success, InvalidInput, Unauthorized, ImportFailed, StaleGeneration };
+  enum class FrameWireStatus {
+    Success,
+    InvalidInput,
+    Unauthorized,
+    ImportFailed,
+    StaleGeneration
+  };
+
   struct FrameWireResult {
     FrameWireStatus status {FrameWireStatus::InvalidInput};
     FrameRingReply reply {};
@@ -37,22 +49,29 @@ namespace virtual_display::driver {
   public:
     FrameRingServer(const DisplayStore &store, FrameRingLifetime &rings, FrameResourceImporter &importer);
     ~FrameRingServer();
-    FrameWireResult register_ring(const FrameRequestPeer &peer, const FrameRingRegisterRequest &request,
-                                  std::chrono::steady_clock::time_point now);
-    FrameWireResult register_ring(const FrameRequestPeer &peer, const FrameRingRegisterRequest &request,
-                                  std::chrono::steady_clock::time_point now, FrameResourceImporter &importer);
+    FrameWireResult register_ring(const FrameRequestPeer &peer, const FrameRingRegisterRequest &request, std::chrono::steady_clock::time_point now);
+    FrameWireResult register_ring(const FrameRequestPeer &peer, const FrameRingRegisterRequest &request, std::chrono::steady_clock::time_point now, FrameResourceImporter &importer);
     std::optional<FrameTransportTarget> query_target(
-      const FrameRequestPeer &peer, const FrameTransportTargetRequest &request,
+      const FrameRequestPeer &peer,
+      const FrameTransportTargetRequest &request,
       std::chrono::steady_clock::time_point now
     ) const;
-    FrameWireStatus clear_ring(const FrameRequestPeer &peer, const FrameRingClearRequest &request,
-                               std::chrono::steady_clock::time_point now);
+    FrameWireStatus clear_ring(const FrameRequestPeer &peer, const FrameRingClearRequest &request, std::chrono::steady_clock::time_point now);
     std::size_t reap(std::chrono::steady_clock::time_point now);
     // Retires resources and preserves live-lease cancellation tombstones.
     void reset();
-    std::size_t size() const { return entries_.size(); }
+
+    std::size_t size() const {
+      return entries_.size();
+    }
+
   private:
-    struct Entry { FrameRequestPeer peer; FrameRingRegisterRequest request; FrameRingReply reply; };
+    struct Entry {
+      FrameRequestPeer peer;
+      FrameRingRegisterRequest request;
+      FrameRingReply reply;
+    };
+
     // Entry survives clear as a high-water tombstone until lease/display expiry.
     // client_cookie must increase within one authenticated process and lease.
     const DisplayStore &store_;
@@ -60,4 +79,4 @@ namespace virtual_display::driver {
     FrameResourceImporter &importer_;
     std::map<std::uint64_t, Entry> entries_;
   };
-}
+}  // namespace virtual_display::driver

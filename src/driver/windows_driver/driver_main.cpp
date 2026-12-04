@@ -1,16 +1,18 @@
 #ifndef NOMINMAX
-#  define NOMINMAX
+  #define NOMINMAX
 #endif
 
-#include "virtual_display/driver/ioctl_dispatcher.h"
-#include "virtual_display/driver/hdr_capabilities.h"
-#include "virtual_display/driver/lease_store.h"
 #include "virtual_display/driver/frame_ring_server.h"
-#include "virtual_display/driver/windows_frame_importer.h"
+#include "virtual_display/driver/hdr_capabilities.h"
+#include "virtual_display/driver/ioctl_dispatcher.h"
+#include "virtual_display/driver/lease_store.h"
 #include "virtual_display/driver/windows_control_protocol.h"
 #include "virtual_display/driver/windows_driver_modes.h"
 #include "virtual_display/driver/windows_driver_state.h"
+#include "virtual_display/driver/windows_frame_importer.h"
 
+// Win32 types precede the SDK headers, and IddCx uses declarations from WDF.
+// clang-format off
 #include <Windows.h>
 #include <avrt.h>
 #include <d3d11.h>
@@ -21,6 +23,7 @@
 #include <wdf.h>
 #include <IddCx.h>
 #include <wrl/client.h>
+// clang-format on
 
 #include <algorithm>
 #include <array>
@@ -58,9 +61,10 @@ TRACELOGGING_DEFINE_PROVIDER(
     SunshineVirtualDisplayDriverWpp, \
     (b0dcb744, 045b, 463b, 9c2f, 6a3c897d3458), \
     WPP_DEFINE_BIT(TRACE_DRIVER) \
-    WPP_DEFINE_BIT(TRACE_DEVICE) \
-    WPP_DEFINE_BIT(TRACE_SWAPCHAIN) \
-    WPP_DEFINE_BIT(TRACE_CURSOR))
+      WPP_DEFINE_BIT(TRACE_DEVICE) \
+        WPP_DEFINE_BIT(TRACE_SWAPCHAIN) \
+          WPP_DEFINE_BIT(TRACE_CURSOR) \
+  )
 
 #define WPP_LEVEL_FLAGS_LOGGER(level, flags) WPP_LEVEL_LOGGER(flags)
 #define WPP_LEVEL_FLAGS_ENABLED(level, flags) \
@@ -109,7 +113,8 @@ namespace {
   class CursorProcessor;
   class SwapChainProcessor;
   using FrameRingSnapshotProvider = std::function<vdd::FrameRingSnapshot(
-    std::uint64_t, std::uint64_t
+    std::uint64_t,
+    std::uint64_t
   )>;
 
   struct AdapterContext {
@@ -171,20 +176,25 @@ namespace {
   class RegistryKey {
   public:
     RegistryKey() = default;
+
     explicit RegistryKey(WDFKEY key):
         key_ {key} {
     }
+
     RegistryKey(const RegistryKey &) = delete;
     RegistryKey &operator=(const RegistryKey &) = delete;
+
     RegistryKey(RegistryKey &&other) noexcept:
         key_ {std::exchange(other.key_, nullptr)} {
     }
+
     RegistryKey &operator=(RegistryKey &&other) noexcept {
       if (this != &other) {
         reset(std::exchange(other.key_, nullptr));
       }
       return *this;
     }
+
     ~RegistryKey() {
       reset();
     }
@@ -212,20 +222,25 @@ namespace {
   class NativeRegistryKey {
   public:
     NativeRegistryKey() = default;
+
     explicit NativeRegistryKey(HKEY key):
         key_ {key} {
     }
+
     NativeRegistryKey(const NativeRegistryKey &) = delete;
     NativeRegistryKey &operator=(const NativeRegistryKey &) = delete;
+
     NativeRegistryKey(NativeRegistryKey &&other) noexcept:
         key_ {std::exchange(other.key_, nullptr)} {
     }
+
     NativeRegistryKey &operator=(NativeRegistryKey &&other) noexcept {
       if (this != &other) {
         reset(std::exchange(other.key_, nullptr));
       }
       return *this;
     }
+
     ~NativeRegistryKey() {
       reset();
     }
@@ -294,8 +309,7 @@ namespace {
       &value_length,
       &value_type
     );
-    if (!NT_SUCCESS(status) || value_type != REG_BINARY || value_length < vdd::kTemporaryDisplayProfilesHeaderBytes ||
-        value_length > blob.size()) {
+    if (!NT_SUCCESS(status) || value_type != REG_BINARY || value_length < vdd::kTemporaryDisplayProfilesHeaderBytes || value_length > blob.size()) {
       return profiles;
     }
 
@@ -309,7 +323,7 @@ namespace {
     return vdd::temporary_connector_reservations(profiles);
   }
 
-  template <typename T>
+  template<typename T>
   void write_registry_value_if_success(
     WDFKEY key,
     const wchar_t *value_name,
@@ -579,13 +593,7 @@ namespace {
 
     NativeRegistryKey per_monitor_settings_key;
     const auto per_monitor_settings_path = *sid + L"\\Control Panel\\Desktop\\PerMonitorSettings";
-    if (RegOpenKeyExW(
-          HKEY_USERS,
-          per_monitor_settings_path.c_str(),
-          0,
-          KEY_ENUMERATE_SUB_KEYS,
-          per_monitor_settings_key.put()
-        ) != ERROR_SUCCESS) {
+    if (RegOpenKeyExW(HKEY_USERS, per_monitor_settings_path.c_str(), 0, KEY_ENUMERATE_SUB_KEYS, per_monitor_settings_key.put()) != ERROR_SUCCESS) {
       return std::nullopt;
     }
 
@@ -608,13 +616,7 @@ namespace {
 
     NativeRegistryKey per_monitor_settings_key;
     const auto per_monitor_settings_path = *sid + L"\\Control Panel\\Desktop\\PerMonitorSettings";
-    if (RegOpenKeyExW(
-          HKEY_USERS,
-          per_monitor_settings_path.c_str(),
-          0,
-          KEY_ENUMERATE_SUB_KEYS,
-          per_monitor_settings_key.put()
-        ) != ERROR_SUCCESS) {
+    if (RegOpenKeyExW(HKEY_USERS, per_monitor_settings_path.c_str(), 0, KEY_ENUMERATE_SUB_KEYS, per_monitor_settings_key.put()) != ERROR_SUCCESS) {
       return false;
     }
 
@@ -652,19 +654,11 @@ namespace {
       // change. Slots that are absent, default (DpiValue == 0), or already
       // equal are safe to (re)seed with the retained value.
       DWORD existing_value {};
-      if (read_registry_dword(settings_key.get(), L"DpiValue", existing_value) &&
-          existing_value != 0 && existing_value != dpi_value) {
+      if (read_registry_dword(settings_key.get(), L"DpiValue", existing_value) && existing_value != 0 && existing_value != dpi_value) {
         continue;
       }
 
-      if (RegSetValueExW(
-            settings_key.get(),
-            L"DpiValue",
-            0,
-            REG_DWORD,
-            reinterpret_cast<const BYTE *>(&dpi_value),
-            sizeof(dpi_value)
-          ) == ERROR_SUCCESS) {
+      if (RegSetValueExW(settings_key.get(), L"DpiValue", 0, REG_DWORD, reinterpret_cast<const BYTE *>(&dpi_value), sizeof(dpi_value)) == ERROR_SUCCESS) {
         ++applied_count;
       }
     }
@@ -759,8 +753,7 @@ namespace {
       }
 
       std::wstring container_id;
-      if (!read_registry_string(instance_key.get(), L"ContainerID", container_id) ||
-          !equals_ci(container_id, expected_container_id)) {
+      if (!read_registry_string(instance_key.get(), L"ContainerID", container_id) || !equals_ci(container_id, expected_container_id)) {
         continue;
       }
 
@@ -809,10 +802,7 @@ namespace {
 
       std::wstring candidate_driver;
       std::wstring candidate_container;
-      if (read_registry_string(instance_key.get(), L"Driver", candidate_driver) &&
-          read_registry_string(instance_key.get(), L"ContainerID", candidate_container) &&
-          equals_ci(candidate_driver, driver_value) &&
-          equals_ci(candidate_container, container_id)) {
+      if (read_registry_string(instance_key.get(), L"Driver", candidate_driver) && read_registry_string(instance_key.get(), L"ContainerID", candidate_container) && equals_ci(candidate_driver, driver_value) && equals_ci(candidate_container, container_id)) {
         return true;
       }
     }
@@ -845,17 +835,7 @@ namespace {
 
     NativeRegistryKey current_profile_key;
     const auto current_user_path = *sid + L"\\" + *current_profile_path;
-    if (RegCreateKeyExW(
-          HKEY_USERS,
-          current_user_path.c_str(),
-          0,
-          nullptr,
-          REG_OPTION_NON_VOLATILE,
-          KEY_QUERY_VALUE | KEY_SET_VALUE,
-          nullptr,
-          current_profile_key.put(),
-          nullptr
-        ) != ERROR_SUCCESS) {
+    if (RegCreateKeyExW(HKEY_USERS, current_user_path.c_str(), 0, nullptr, REG_OPTION_NON_VOLATILE, KEY_QUERY_VALUE | KEY_SET_VALUE, nullptr, current_profile_key.put(), nullptr) != ERROR_SUCCESS) {
       return;
     }
 
@@ -893,8 +873,7 @@ namespace {
       }
 
       const auto candidate_driver = current_driver->substr(0, current_slash + 1) + profile_key_name;
-      if (equals_ci(candidate_driver, *current_driver) ||
-          !monitor_driver_value_matches_identity(candidate_driver, hardware_id, container_id)) {
+      if (equals_ci(candidate_driver, *current_driver) || !monitor_driver_value_matches_identity(candidate_driver, hardware_id, container_id)) {
         continue;
       }
 
@@ -920,14 +899,7 @@ namespace {
         sizeof(use_per_user)
       );
 
-      if (RegSetValueExW(
-            current_profile_key.get(),
-            L"ICMProfileAC",
-            0,
-            source_profile_type,
-            reinterpret_cast<const BYTE *>(source_profile.data()),
-            static_cast<DWORD>(source_profile.size())
-          ) == ERROR_SUCCESS) {
+      if (RegSetValueExW(current_profile_key.get(), L"ICMProfileAC", 0, source_profile_type, reinterpret_cast<const BYTE *>(source_profile.data()), static_cast<DWORD>(source_profile.size())) == ERROR_SUCCESS) {
         TraceLoggingWrite(
           g_trace_provider,
           "HdrProfileAssociationRetained",
@@ -945,8 +917,8 @@ namespace {
     const auto *context = GetHdrProfileRetentionWorkItemContext(work_item);
     if (context) {
       const auto retained_dpi_value = context->has_retained_dpi_value ?
-        std::optional<DWORD> {context->retained_dpi_value} :
-        std::nullopt;
+                                        std::optional<DWORD> {context->retained_dpi_value} :
+                                        std::nullopt;
       for (std::uint32_t attempt = 0; attempt < 20; ++attempt) {
         (void) retain_temporary_display_dpi_settings(context->descriptor, retained_dpi_value);
         migrate_hdr_profile_association_for_monitor(context->descriptor, context->target_id);
@@ -1038,8 +1010,8 @@ namespace {
       profile.manufacturer_id[2]
     };
     options.product_code = profile.product_code > 0xffffu ?
-      0xffffu :
-      static_cast<std::uint16_t>(profile.product_code);
+                             0xffffu :
+                             static_cast<std::uint16_t>(profile.product_code);
     options.serial_number = profile.serial_number;
     options.width = mode.width;
     options.height = mode.height;
@@ -1065,9 +1037,7 @@ namespace {
   }
 
   std::optional<ModeShape> mode_shape_from_description(const IDDCX_MONITOR_DESCRIPTION &description) {
-    if (description.Type != IDDCX_MONITOR_DESCRIPTION_TYPE_EDID ||
-        !description.pData ||
-        description.DataSize < vdd::kEdidSize) {
+    if (description.Type != IDDCX_MONITOR_DESCRIPTION_TYPE_EDID || !description.pData || description.DataSize < vdd::kEdidSize) {
       return std::nullopt;
     }
 
@@ -1088,8 +1058,8 @@ namespace {
     };
 
     const auto total_pixels =
-      static_cast<std::uint64_t>((std::max)(shape.total_width, 1u)) *
-      static_cast<std::uint64_t>((std::max)(shape.total_height, 1u));
+      static_cast<std::uint64_t>((std::max) (shape.total_width, 1u)) *
+      static_cast<std::uint64_t>((std::max) (shape.total_height, 1u));
     const auto derived_refresh_millihz =
       total_pixels == 0 ? 0 : (shape.pixel_rate * 1000ull) / total_pixels;
     shape.refresh_rate_millihz = vdd::clamp_windows_driver_u32(derived_refresh_millihz);
@@ -1111,9 +1081,7 @@ namespace {
   std::optional<std::array<std::byte, vdd::kEdidSize>> monitor_description_key(
     const IDDCX_MONITOR_DESCRIPTION &description
   ) {
-    if (description.Type != IDDCX_MONITOR_DESCRIPTION_TYPE_EDID ||
-        !description.pData ||
-        description.DataSize < vdd::kEdidSize) {
+    if (description.Type != IDDCX_MONITOR_DESCRIPTION_TYPE_EDID || !description.pData || description.DataSize < vdd::kEdidSize) {
       return std::nullopt;
     }
 
@@ -1131,7 +1099,9 @@ namespace {
 
     std::lock_guard lock {g_monitor_description_modes_mutex};
     return g_monitor_description_modes.register_mode(
-      descriptor.edid, mode, descriptor.requested_resolution_only
+      descriptor.edid,
+      mode,
+      descriptor.requested_resolution_only
     );
   }
 
@@ -1211,8 +1181,8 @@ namespace {
     signal.pixelRate = shape.pixel_rate;
     signal.activeSize.cx = shape.width;
     signal.activeSize.cy = shape.height;
-    signal.totalSize.cx = (std::max)(shape.total_width, shape.width);
-    signal.totalSize.cy = (std::max)(shape.total_height, shape.height);
+    signal.totalSize.cx = (std::max) (shape.total_width, shape.width);
+    signal.totalSize.cy = (std::max) (shape.total_height, shape.height);
     const auto frequencies = vdd::windows_driver_signal_frequencies(shape);
     signal.vSyncFreq = {frequencies.vertical.numerator, frequencies.vertical.denominator};
     signal.hSyncFreq = {frequencies.horizontal.numerator, frequencies.horizontal.denominator};
@@ -1329,7 +1299,8 @@ namespace {
 
     const auto [modes, preferred_index] = vdd::build_windows_driver_mode_shapes(
       requested_shape && requested_shape->requested_resolution_only ?
-        std::optional {requested_shape->preferred} : std::nullopt,
+        std::optional {requested_shape->preferred} :
+        std::nullopt,
       requested_shape && requested_shape->requested_resolution_only
     );
     output->DefaultMonitorModeBufferOutputCount = static_cast<UINT>(modes.size());
@@ -1503,20 +1474,25 @@ namespace {
   class UniqueHandle {
   public:
     UniqueHandle() = default;
+
     explicit UniqueHandle(HANDLE handle):
         handle_ {handle} {
     }
+
     UniqueHandle(const UniqueHandle &) = delete;
     UniqueHandle &operator=(const UniqueHandle &) = delete;
+
     UniqueHandle(UniqueHandle &&other) noexcept:
         handle_ {std::exchange(other.handle_, nullptr)} {
     }
+
     UniqueHandle &operator=(UniqueHandle &&other) noexcept {
       if (this != &other) {
         reset(std::exchange(other.handle_, nullptr));
       }
       return *this;
     }
+
     ~UniqueHandle() {
       reset();
     }
@@ -1543,22 +1519,27 @@ namespace {
   class WdfObjectReferenceGuard {
   public:
     WdfObjectReferenceGuard() = default;
+
     explicit WdfObjectReferenceGuard(WDFOBJECT object):
         object_ {object} {
       if (object_) {
         WdfObjectReference(object_);
       }
     }
+
     static WdfObjectReferenceGuard adopt(WDFOBJECT object) {
       WdfObjectReferenceGuard guard;
       guard.object_ = object;
       return guard;
     }
+
     WdfObjectReferenceGuard(const WdfObjectReferenceGuard &) = delete;
     WdfObjectReferenceGuard &operator=(const WdfObjectReferenceGuard &) = delete;
+
     WdfObjectReferenceGuard(WdfObjectReferenceGuard &&other) noexcept:
         object_ {std::exchange(other.object_, nullptr)} {
     }
+
     WdfObjectReferenceGuard &operator=(WdfObjectReferenceGuard &&other) noexcept {
       if (this != &other) {
         reset();
@@ -1566,6 +1547,7 @@ namespace {
       }
       return *this;
     }
+
     ~WdfObjectReferenceGuard() {
       reset();
     }
@@ -1665,10 +1647,8 @@ namespace {
         return true;
       }
 
-      const auto wait_ms = static_cast<DWORD>((std::min<std::int64_t>)(
-        (std::max<std::int64_t>)(timeout.count(), 0),
-        MAXDWORD
-      ));
+      const auto wait_ms = static_cast<DWORD>((std::min<std::int64_t>) ((std::max<std::int64_t>) (timeout.count(), 0),
+                                                                        MAXDWORD));
       const DWORD wait_result = WaitForSingleObject(worker_.native_handle(), wait_ms);
       if (wait_result == WAIT_OBJECT_0) {
         worker_.join();
@@ -1861,30 +1841,36 @@ namespace {
     const std::uint64_t display_id,
     const std::uint64_t display_generation
   ) {
-    if (!snapshot.can_publish() || !snapshot.resources || !device ||
-        snapshot.display_generation != display_generation || !snapshot.ring_generation) return {};
+    if (!snapshot.can_publish() || !snapshot.resources || !device || snapshot.display_generation != display_generation || !snapshot.ring_generation) {
+      return {};
+    }
     const auto imported = std::dynamic_pointer_cast<vdd::WindowsImportedFrameRing>(snapshot.resources);
-    if (!imported) return {};
+    if (!imported) {
+      return {};
+    }
     const auto &request = imported->request();
-    if (request.display_id != display_id || request.display_generation != display_generation ||
-        request.adapter_luid != vdd::from_windows_luid(render_adapter_luid)) return {};
+    if (request.display_id != display_id || request.display_generation != display_generation || request.adapter_luid != vdd::from_windows_luid(render_adapter_luid)) {
+      return {};
+    }
     Microsoft::WRL::ComPtr<IDXGIDevice> dxgi;
     Microsoft::WRL::ComPtr<IDXGIAdapter> adapter;
     DXGI_ADAPTER_DESC adapter_desc {};
-    if (FAILED(device->QueryInterface(IID_PPV_ARGS(&dxgi))) || FAILED(dxgi->GetAdapter(&adapter)) ||
-        FAILED(adapter->GetDesc(&adapter_desc)) || adapter_desc.AdapterLuid.LowPart != render_adapter_luid.LowPart ||
-        adapter_desc.AdapterLuid.HighPart != render_adapter_luid.HighPart) return {};
+    if (FAILED(device->QueryInterface(IID_PPV_ARGS(&dxgi))) || FAILED(dxgi->GetAdapter(&adapter)) || FAILED(adapter->GetDesc(&adapter_desc)) || adapter_desc.AdapterLuid.LowPart != render_adapter_luid.LowPart || adapter_desc.AdapterLuid.HighPart != render_adapter_luid.HighPart) {
+      return {};
+    }
 
     auto result = std::make_shared<FrameRingProducerResources>();
     result->snapshot = snapshot;
     result->imported = imported;
     for (std::size_t slot = 0; slot < vdd::kFrameRingSlotCount; ++slot) {
-      if (FAILED(device->OpenSharedResource1(imported->texture_handle(slot), IID_PPV_ARGS(&result->textures[slot]))) ||
-          FAILED(result->textures[slot].As(&result->mutexes[slot]))) return {};
+      if (FAILED(device->OpenSharedResource1(imported->texture_handle(slot), IID_PPV_ARGS(&result->textures[slot]))) || FAILED(result->textures[slot].As(&result->mutexes[slot]))) {
+        return {};
+      }
       D3D11_TEXTURE2D_DESC desc {};
       result->textures[slot]->GetDesc(&desc);
-      if (desc.Width != request.width || desc.Height != request.height || desc.Format != request.format ||
-          desc.MipLevels != 1 || desc.ArraySize != 1 || desc.SampleDesc.Count != 1 || desc.SampleDesc.Quality != 0) return {};
+      if (desc.Width != request.width || desc.Height != request.height || desc.Format != request.format || desc.MipLevels != 1 || desc.ArraySize != 1 || desc.SampleDesc.Count != 1 || desc.SampleDesc.Quality != 0) {
+        return {};
+      }
     }
     return result;
   }
@@ -1900,30 +1886,37 @@ namespace {
     }
     const auto &request = ring.imported->request();
     Microsoft::WRL::ComPtr<ID3D11Texture2D> source;
-    if (FAILED(surface->QueryInterface(IID_PPV_ARGS(&source)))) return FramePublishResult::Failed;
+    if (FAILED(surface->QueryInterface(IID_PPV_ARGS(&source)))) {
+      return FramePublishResult::Failed;
+    }
     D3D11_TEXTURE2D_DESC source_desc {};
     source->GetDesc(&source_desc);
-    if (source_desc.Width != request.width || source_desc.Height != request.height ||
-        source_desc.Format != request.format || source_desc.MipLevels != 1 || source_desc.ArraySize != 1 ||
-        source_desc.SampleDesc.Count != 1 || source_desc.SampleDesc.Quality != 0) {
+    if (source_desc.Width != request.width || source_desc.Height != request.height || source_desc.Format != request.format || source_desc.MipLevels != 1 || source_desc.ArraySize != 1 || source_desc.SampleDesc.Count != 1 || source_desc.SampleDesc.Quality != 0) {
       return FramePublishResult::ModeMismatch;
     }
     Microsoft::WRL::ComPtr<ID3D11Device> source_device;
     source->GetDevice(&source_device);
     Microsoft::WRL::ComPtr<IUnknown> source_identity, target_identity;
-    if (!source_device || FAILED(source_device.As(&source_identity)) || FAILED(device->QueryInterface(IID_PPV_ARGS(&target_identity))) ||
-        source_identity.Get() != target_identity.Get()) return FramePublishResult::Failed;
+    if (!source_device || FAILED(source_device.As(&source_identity)) || FAILED(device->QueryInterface(IID_PPV_ARGS(&target_identity))) || source_identity.Get() != target_identity.Get()) {
+      return FramePublishResult::Failed;
+    }
 
     for (std::size_t slot = 0; slot < vdd::kFrameRingSlotCount; ++slot) {
-      if (!ring.snapshot.can_publish()) return FramePublishResult::PublishedOrDropped;
+      if (!ring.snapshot.can_publish()) {
+        return FramePublishResult::PublishedOrDropped;
+      }
       auto acquired_key = std::uint64_t {0};
       HRESULT acquire = ring.mutexes[slot]->AcquireSync(0, 0);
       if (acquire == WAIT_TIMEOUT) {
         acquire = ring.mutexes[slot]->AcquireSync(1, 0);
         acquired_key = 1;
       }
-      if (acquire == WAIT_TIMEOUT) continue;
-      if (acquire != S_OK) return FramePublishResult::Failed;
+      if (acquire == WAIT_TIMEOUT) {
+        continue;
+      }
+      if (acquire != S_OK) {
+        return FramePublishResult::Failed;
+      }
       const auto release_unpublished = [&]() {
         return vdd::release_unpublished_slot(ring.snapshot, acquired_key, [&](const std::uint64_t key) {
           return ring.mutexes[slot]->ReleaseSync(key) == S_OK;
@@ -1970,7 +1963,9 @@ namespace {
       metadata.acquired_qpc = static_cast<std::uint64_t>(captured_qpc.QuadPart);
       metadata.reserved = 0;
       MemoryBarrier();
-      if (ring.mutexes[slot]->ReleaseSync(1) != S_OK) return FramePublishResult::Failed;
+      if (ring.mutexes[slot]->ReleaseSync(1) != S_OK) {
+        return FramePublishResult::Failed;
+      }
       (void) SetEvent(ring.imported->event_handle());
       return FramePublishResult::PublishedOrDropped;
     }
@@ -1982,9 +1977,7 @@ namespace {
 
   class SwapChainProcessor {
   public:
-    SwapChainProcessor(IDDCX_SWAPCHAIN swapchain, HANDLE next_surface_available,
-                       const std::uint64_t display_id, const std::uint64_t display_generation,
-                       FrameRingSnapshotProvider frame_ring_snapshot_provider):
+    SwapChainProcessor(IDDCX_SWAPCHAIN swapchain, HANDLE next_surface_available, const std::uint64_t display_id, const std::uint64_t display_generation, FrameRingSnapshotProvider frame_ring_snapshot_provider):
         swapchain_ {swapchain},
         next_surface_available_ {next_surface_available},
         display_id_ {display_id},
@@ -2055,10 +2048,8 @@ namespace {
         return true;
       }
 
-      const auto wait_ms = static_cast<DWORD>((std::min<std::int64_t>)(
-        (std::max<std::int64_t>)(timeout.count(), 0),
-        MAXDWORD
-      ));
+      const auto wait_ms = static_cast<DWORD>((std::min<std::int64_t>) ((std::max<std::int64_t>) (timeout.count(), 0),
+                                                                        MAXDWORD));
       const DWORD wait_result = WaitForSingleObject(worker_.native_handle(), wait_ms);
       if (wait_result == WAIT_OBJECT_0) {
         worker_.join();
@@ -2093,10 +2084,13 @@ namespace {
     Microsoft::WRL::ComPtr<ID3D11Device1> frame_import_device(const LUID &requested_luid) {
 #if defined(VDD_ENABLE_FRAME_TRANSPORT)
       std::lock_guard lock {device_mutex_};
-      if (!device_ready_ || requested_luid.LowPart != render_adapter_luid_.LowPart ||
-          requested_luid.HighPart != render_adapter_luid_.HighPart) return {};
+      if (!device_ready_ || requested_luid.LowPart != render_adapter_luid_.LowPart || requested_luid.HighPart != render_adapter_luid_.HighPart) {
+        return {};
+      }
       Microsoft::WRL::ComPtr<ID3D11Device1> result;
-      if (FAILED(device_.As(&result))) return {};
+      if (FAILED(device_.As(&result))) {
+        return {};
+      }
       return result;
 #else
       (void) requested_luid;
@@ -2172,8 +2166,8 @@ namespace {
       assignment_pending = false;
       std::unique_lock lock {assignment_mutex_};
       if (!assignment_changed_.wait_for(lock, kSwapchainProcessorTeardownTimeout, [this]() {
-        return assign_completed_;
-      })) {
+            return assign_completed_;
+          })) {
         assignment_pending = true;
         TraceLoggingWrite(g_trace_provider, "SwapChainDeleteDeferredForAssignCompletion");
         TraceEvents(TRACE_LEVEL_WARNING, TRACE_SWAPCHAIN, "SwapChainDeleteDeferredForAssignCompletion");
@@ -2292,9 +2286,9 @@ namespace {
         Microsoft::WRL::ComPtr<IDXGIAdapter> adapter;
         DXGI_ADAPTER_DESC desc {};
         const bool is_assigned_hardware_device = device_ && SUCCEEDED(device_.As(&dxgi)) &&
-          SUCCEEDED(dxgi->GetAdapter(&adapter)) && SUCCEEDED(adapter->GetDesc(&desc)) &&
-          desc.AdapterLuid.LowPart == render_adapter_luid.LowPart &&
-          desc.AdapterLuid.HighPart == render_adapter_luid.HighPart && device_context_;
+                                                 SUCCEEDED(dxgi->GetAdapter(&adapter)) && SUCCEEDED(adapter->GetDesc(&desc)) &&
+                                                 desc.AdapterLuid.LowPart == render_adapter_luid.LowPart &&
+                                                 desc.AdapterLuid.HighPart == render_adapter_luid.HighPart && device_context_;
         std::lock_guard lock {device_mutex_};
         render_adapter_luid_ = is_assigned_hardware_device ? render_adapter_luid : LUID {};
         device_ready_ = is_assigned_hardware_device;
@@ -2432,18 +2426,25 @@ namespace {
                 delete_swapchain();
                 return;
               }
-              if (!frame_ring_producer_ || frame_ring_producer_->snapshot.ring_generation != snapshot.ring_generation ||
-                  frame_ring_producer_->snapshot.display_generation != snapshot.display_generation) {
+              if (!frame_ring_producer_ || frame_ring_producer_->snapshot.ring_generation != snapshot.ring_generation || frame_ring_producer_->snapshot.display_generation != snapshot.display_generation) {
                 frame_ring_producer_ = open_frame_ring_for_producer(
-                  snapshot, producer_device.Get(), render_adapter_luid, display_id_, display_generation_
+                  snapshot,
+                  producer_device.Get(),
+                  render_adapter_luid,
+                  display_id_,
+                  display_generation_
                 );
               } else {
                 frame_ring_producer_->snapshot = snapshot;
                 frame_ring_producer_->imported = std::dynamic_pointer_cast<vdd::WindowsImportedFrameRing>(snapshot.resources);
               }
               const auto publish_result = frame_ring_producer_ ? publish_frame_to_ring(
-                *frame_ring_producer_, surface.Get(), device_.Get(), device_context_.Get()
-              ) : FramePublishResult::PublishedOrDropped;
+                                                                   *frame_ring_producer_,
+                                                                   surface.Get(),
+                                                                   device_.Get(),
+                                                                   device_context_.Get()
+                                                                 ) :
+                                                                 FramePublishResult::PublishedOrDropped;
               if (publish_result == FramePublishResult::ModeMismatch) {
                 // Keep servicing the IddCx swapchain, but retire this ring. The
                 // host's bounded first-frame/stall probe will reopen it against
@@ -2505,7 +2506,6 @@ namespace {
           }
         }
       }
-
     }
 
 #if defined(VDD_ENABLE_FRAME_TRANSPORT)
@@ -2518,13 +2518,13 @@ namespace {
         frame_surface_mode_.reset();
       }
       Microsoft::WRL::ComPtr<ID3D11Texture2D> texture;
-      if (!surface || FAILED(surface->QueryInterface(IID_PPV_ARGS(&texture)))) return;
+      if (!surface || FAILED(surface->QueryInterface(IID_PPV_ARGS(&texture)))) {
+        return;
+      }
       D3D11_TEXTURE2D_DESC desc {};
       texture->GetDesc(&desc);
       FrameTransportSurfaceMode mode {};
-      if (desc.Width < vdd::kMinWidth || desc.Width > vdd::kMaxWidth ||
-          desc.Height < vdd::kMinHeight || desc.Height > vdd::kMaxHeight ||
-          desc.MipLevels != 1 || desc.ArraySize != 1 || desc.SampleDesc.Count != 1 || desc.SampleDesc.Quality != 0) {
+      if (desc.Width < vdd::kMinWidth || desc.Width > vdd::kMaxWidth || desc.Height < vdd::kMinHeight || desc.Height > vdd::kMaxHeight || desc.MipLevels != 1 || desc.ArraySize != 1 || desc.SampleDesc.Count != 1 || desc.SampleDesc.Quality != 0) {
         return;
       }
       if (desc.Format == DXGI_FORMAT_B8G8R8A8_UNORM) {
@@ -2652,7 +2652,7 @@ namespace {
     std::vector<std::unique_ptr<SwapChainProcessor>> &processors,
     const DeferredSwapChainCleanup deferred_cleanup = DeferredSwapChainCleanup::CloseOwned
   ) {
-    for (auto &processor: processors) {
+    for (auto &processor : processors) {
       stop_swapchain_processor(processor, deferred_cleanup);
     }
     processors.clear();
@@ -2672,14 +2672,14 @@ namespace {
   }
 
   void abandon_swapchain_processors_for_shutdown(std::vector<std::unique_ptr<SwapChainProcessor>> &processors) {
-    for (auto &processor: processors) {
+    for (auto &processor : processors) {
       abandon_swapchain_processor_for_shutdown(processor);
     }
     processors.clear();
   }
 
   void request_stop_swapchain_processors(std::vector<std::unique_ptr<SwapChainProcessor>> &processors) {
-    for (auto &processor: processors) {
+    for (auto &processor : processors) {
       request_stop_swapchain_processor(processor);
     }
   }
@@ -2719,7 +2719,7 @@ namespace {
     const std::chrono::steady_clock::time_point deadline
   ) {
     bool all_stopped = true;
-    for (auto &processor: processors) {
+    for (auto &processor : processors) {
       if (!try_stop_swapchain_processor_for_monitor_departure(processor, deadline)) {
         all_stopped = false;
       }
@@ -2761,7 +2761,7 @@ namespace {
     const std::chrono::steady_clock::time_point deadline
   ) {
     bool all_stopped = true;
-    for (auto &processor: processors) {
+    for (auto &processor : processors) {
       if (!try_stop_swapchain_processor_for_unassign(processor, deadline)) {
         all_stopped = false;
       }
@@ -2784,7 +2784,7 @@ namespace {
     std::vector<std::unique_ptr<SwapChainProcessor>> &finished_processors
   ) {
     std::uint32_t cleaned = 0;
-    for (auto &processor: processors) {
+    for (auto &processor : processors) {
       if (processor && processor->has_stopped()) {
         finished_processors.push_back(std::move(processor));
         ++cleaned;
@@ -2824,8 +2824,9 @@ namespace {
 #if defined(VDD_ENABLE_FRAME_TRANSPORT)
       std::lock_guard lock {mutex_};
       const auto record = monitors_.find(display_id);
-      if (record == monitors_.end() || record->second.departing || record->second.permanent ||
-          record->second.descriptor.generation != display_generation || !record->second.swapchain_processor) return {};
+      if (record == monitors_.end() || record->second.departing || record->second.permanent || record->second.descriptor.generation != display_generation || !record->second.swapchain_processor) {
+        return {};
+      }
       return record->second.swapchain_processor->frame_import_device(adapter_luid);
 #else
       (void) display_id;
@@ -2836,15 +2837,19 @@ namespace {
     }
 
     std::optional<vdd::FrameTransportTarget> frame_transport_target(
-      const std::uint64_t display_id, const std::uint64_t display_generation
+      const std::uint64_t display_id,
+      const std::uint64_t display_generation
     ) {
 #if defined(VDD_ENABLE_FRAME_TRANSPORT)
       std::lock_guard lock {mutex_};
       const auto record = monitors_.find(display_id);
-      if (record == monitors_.end() || record->second.departing || record->second.permanent ||
-          record->second.descriptor.generation != display_generation || !record->second.swapchain_processor) return {};
+      if (record == monitors_.end() || record->second.departing || record->second.permanent || record->second.descriptor.generation != display_generation || !record->second.swapchain_processor) {
+        return {};
+      }
       const auto mode = record->second.swapchain_processor->frame_transport_surface_mode();
-      if (!mode) return {};
+      if (!mode) {
+        return {};
+      }
       vdd::FrameTransportTarget target {};
       target.lease_id = record->second.descriptor.lease_id;
       target.display_id = display_id;
@@ -2882,8 +2887,8 @@ namespace {
       IDDCX_ADAPTER_CAPS caps {};
       caps.Size = sizeof(caps);
       caps.Flags = has_hdr_iddcx_ddi() && hdr_capabilities.fp16_swapchain ?
-        IDDCX_ADAPTER_FLAGS_CAN_PROCESS_FP16 :
-        IDDCX_ADAPTER_FLAGS_NONE;
+                     IDDCX_ADAPTER_FLAGS_CAN_PROCESS_FP16 :
+                     IDDCX_ADAPTER_FLAGS_NONE;
       caps.MaxMonitorsSupported = kMaxPermanentDisplays + kMaxTemporaryDisplays;
       caps.EndPointDiagnostics.Size = sizeof(caps.EndPointDiagnostics);
       // The virtual sink does not render an endpoint image or apply the OS
@@ -2891,8 +2896,8 @@ namespace {
       // SetGammaRamp callback registered for FP16/HDR diagnostics, but do not
       // advertise software gamma support until the frame path applies it.
       caps.EndPointDiagnostics.GammaSupport = hdr_capabilities.endpoint_gamma_transform ?
-        IDDCX_FEATURE_IMPLEMENTATION_SOFTWARE :
-        IDDCX_FEATURE_IMPLEMENTATION_NONE;
+                                                IDDCX_FEATURE_IMPLEMENTATION_SOFTWARE :
+                                                IDDCX_FEATURE_IMPLEMENTATION_NONE;
       caps.EndPointDiagnostics.TransmissionType = IDDCX_TRANSMISSION_TYPE_WIRED_OTHER;
       caps.EndPointDiagnostics.pEndPointFriendlyName = const_cast<PWSTR>(L"Sunshine Virtual Display Adapter");
       caps.EndPointDiagnostics.pEndPointManufacturerName = const_cast<PWSTR>(L"Sunshine");
@@ -3003,16 +3008,16 @@ namespace {
       {
         std::lock_guard lock {mutex_};
         active_permanent_descriptors.reserve(monitors_.size());
-        for (const auto &[display_id, record]: monitors_) {
+        for (const auto &[display_id, record] : monitors_) {
           if (record.permanent) {
             active_permanent_descriptors.push_back(record.descriptor);
           }
         }
       }
 
-      for (const auto &descriptor: active_permanent_descriptors) {
+      for (const auto &descriptor : active_permanent_descriptors) {
         if (depart_display(descriptor.display_id) != vdd::BackendError::None) {
-          for (const auto &restore_descriptor: active_permanent_descriptors) {
+          for (const auto &restore_descriptor : active_permanent_descriptors) {
             (void) arrive_display(restore_descriptor, true);
           }
           return vdd::BackendError::Failed;
@@ -3024,10 +3029,10 @@ namespace {
         const auto descriptor = make_permanent_descriptor(manifest.profiles[index]);
         const auto result = arrive_display(descriptor, true);
         if (result.error != vdd::BackendError::None) {
-          for (const auto display_id: added) {
+          for (const auto display_id : added) {
             (void) depart_display(display_id);
           }
-          for (const auto &restore_descriptor: active_permanent_descriptors) {
+          for (const auto &restore_descriptor : active_permanent_descriptors) {
             (void) arrive_display(restore_descriptor, true);
           }
           return vdd::BackendError::Failed;
@@ -3059,6 +3064,7 @@ namespace {
       struct RenderAdapterState {
         vdd::BackendError result {vdd::BackendError::Failed};
       };
+
       auto state = std::make_shared<RenderAdapterState>();
       {
         std::lock_guard lock {mutex_};
@@ -3159,9 +3165,11 @@ namespace {
       if (adapter && (preferred_render_adapter.HighPart != 0 || preferred_render_adapter.LowPart != 0)) {
         auto *adapter_object = reinterpret_cast<WDFOBJECT>(adapter);
         WdfObjectReference(adapter_object);
+
         struct RenderAdapterState {
           vdd::BackendError result {vdd::BackendError::Failed};
         };
+
         auto state = std::make_shared<RenderAdapterState>();
         {
           std::lock_guard lock {mutex_};
@@ -3188,8 +3196,7 @@ namespace {
           render_adapter_thread.native_handle(),
           static_cast<DWORD>(kRenderAdapterTimeout.count())
         );
-        if (wait_result == WAIT_OBJECT_0 ||
-            WaitForSingleObject(render_adapter_thread.native_handle(), 0) == WAIT_OBJECT_0) {
+        if (wait_result == WAIT_OBJECT_0 || WaitForSingleObject(render_adapter_thread.native_handle(), 0) == WAIT_OBJECT_0) {
           render_adapter_thread.join();
         } else {
           TraceLoggingWrite(
@@ -3257,9 +3264,7 @@ namespace {
       {
         std::unique_lock lock {mutex_};
         shutting_down_ = true;
-        if (monitor_arrivals_in_flight_ > 0 ||
-            monitor_departures_in_flight_ > 0 ||
-            render_adapter_calls_in_flight_ > 0) {
+        if (monitor_arrivals_in_flight_ > 0 || monitor_departures_in_flight_ > 0 || render_adapter_calls_in_flight_ > 0) {
           departure_cv_.wait_for(lock, kMonitorDepartureTimeout, [&]() {
             return monitor_arrivals_in_flight_ == 0 &&
                    monitor_departures_in_flight_ == 0 &&
@@ -3267,9 +3272,7 @@ namespace {
           });
         }
 
-        if (monitor_arrivals_in_flight_ > 0 ||
-            monitor_departures_in_flight_ > 0 ||
-            render_adapter_calls_in_flight_ > 0) {
+        if (monitor_arrivals_in_flight_ > 0 || monitor_departures_in_flight_ > 0 || render_adapter_calls_in_flight_ > 0) {
           TraceLoggingWrite(
             g_trace_provider,
             "BackendShutdownDeferredForInFlightLifecycle",
@@ -3286,7 +3289,7 @@ namespace {
       {
         std::lock_guard lock {mutex_};
         display_ids.reserve(monitors_.size());
-        for (const auto &[display_id, record]: monitors_) {
+        for (const auto &[display_id, record] : monitors_) {
           if (!record.departing) {
             display_ids.push_back(display_id);
           }
@@ -3294,7 +3297,7 @@ namespace {
       }
 
       std::vector<std::uint64_t> failed_departures;
-      for (const auto display_id: display_ids) {
+      for (const auto display_id : display_ids) {
         if (depart_display(display_id) != vdd::BackendError::None) {
           failed_departures.push_back(display_id);
         }
@@ -3302,7 +3305,7 @@ namespace {
 
       if (!failed_departures.empty()) {
         std::lock_guard lock {mutex_};
-        for (const auto display_id: failed_departures) {
+        for (const auto display_id : failed_departures) {
           const auto monitor = monitors_.find(display_id);
           if (monitor == monitors_.end()) {
             continue;
@@ -3346,7 +3349,7 @@ namespace {
       std::vector<std::pair<std::uint64_t, std::uint64_t>> orphaned_late_arrivals;
       {
         std::lock_guard lock {mutex_};
-        for (auto &[display_id, record]: monitors_) {
+        for (auto &[display_id, record] : monitors_) {
           if (record.orphaned_late_arrival && !record.departing) {
             orphaned_late_arrivals.emplace_back(display_id, record.descriptor.generation);
           }
@@ -3371,7 +3374,7 @@ namespace {
         }
       }
       finished_processors.clear();
-      for (const auto &[display_id, generation]: orphaned_late_arrivals) {
+      for (const auto &[display_id, generation] : orphaned_late_arrivals) {
         // Fenced on the orphan's own generation: this retry runs with neither
         // the controller nor the backend-call lock held, so an unfenced depart
         // here could retract a monitor a concurrent create just arrived.
@@ -3514,9 +3517,7 @@ namespace {
     };
 
     void clear_lifecycle_unhealthy_if_settled_locked() {
-      if (monitor_arrivals_in_flight_ == 0 &&
-          monitor_departures_in_flight_ == 0 &&
-          render_adapter_calls_in_flight_ == 0) {
+      if (monitor_arrivals_in_flight_ == 0 && monitor_departures_in_flight_ == 0 && render_adapter_calls_in_flight_ == 0) {
         lifecycle_unhealthy_ = false;
       }
     }
@@ -3592,9 +3593,7 @@ namespace {
               // descriptor's generation keeps a subsequent create's fresh
               // monitor (same display_id, new generation) out of reach of this
               // stale cleanup.
-              if (auto monitor = monitors_.find(requested_descriptor.display_id);
-                  monitor != monitors_.end() &&
-                  monitor->second.descriptor.generation == requested_descriptor.generation) {
+              if (auto monitor = monitors_.find(requested_descriptor.display_id); monitor != monitors_.end() && monitor->second.descriptor.generation == requested_descriptor.generation) {
                 monitor->second.orphaned_late_arrival = true;
               }
             }
@@ -3670,11 +3669,7 @@ namespace {
         {
           std::lock_guard lock {mutex_};
           const auto monitor = monitors_.find(descriptor.display_id);
-          if (monitor != monitors_.end() &&
-              !monitor->second.permanent &&
-              !monitor->second.arriving &&
-              !monitor->second.departing &&
-              monitor->second.descriptor.generation != descriptor.generation) {
+          if (monitor != monitors_.end() && !monitor->second.permanent && !monitor->second.arriving && !monitor->second.departing && monitor->second.descriptor.generation != descriptor.generation) {
             stale_generation = monitor->second.descriptor.generation;
           }
         }
@@ -3863,8 +3858,7 @@ namespace {
         std::optional<DWORD> retained_dpi_value;
         {
           std::lock_guard lock {mutex_};
-          if (const auto dpi = retained_dpi_values_by_display_id_.find(descriptor.display_id);
-              dpi != retained_dpi_values_by_display_id_.end()) {
+          if (const auto dpi = retained_dpi_values_by_display_id_.find(descriptor.display_id); dpi != retained_dpi_values_by_display_id_.end()) {
             retained_dpi_value = dpi->second;
           }
         }
@@ -3990,9 +3984,7 @@ namespace {
         if (monitor == monitors_.end()) {
           return vdd::BackendError::None;
         }
-        if (expected_generation != 0 &&
-            monitor->second.descriptor.generation != 0 &&
-            monitor->second.descriptor.generation != expected_generation) {
+        if (expected_generation != 0 && monitor->second.descriptor.generation != 0 && monitor->second.descriptor.generation != expected_generation) {
           // The request was issued for a superseded record lineage (the store
           // record was removed and recreated while the requester held no lock).
           // The monitor that is up belongs to the current lineage; retracting
@@ -4023,8 +4015,7 @@ namespace {
 
         monitor->second.departing = true;
         monitor_handle = monitor->second.monitor;
-        if (monitor->second.assign_callbacks_in_flight > 0 ||
-            monitor->second.unassign_callbacks_in_flight > 0) {
+        if (monitor->second.assign_callbacks_in_flight > 0 || monitor->second.unassign_callbacks_in_flight > 0) {
           // DisplayConfig can remove a just-activated path while IddCx is still
           // unwinding swapchain callbacks. Mark departure first, then wait only
           // for known in-flight callbacks to restore or settle processor
@@ -4042,8 +4033,7 @@ namespace {
         if (monitor == monitors_.end() || monitor->second.monitor != monitor_handle) {
           return vdd::BackendError::None;
         }
-        if (monitor->second.assign_callbacks_in_flight > 0 ||
-            monitor->second.unassign_callbacks_in_flight > 0) {
+        if (monitor->second.assign_callbacks_in_flight > 0 || monitor->second.unassign_callbacks_in_flight > 0) {
           monitor->second.departing = false;
           TraceLoggingWrite(
             g_trace_provider,
@@ -4063,15 +4053,13 @@ namespace {
       const bool cursor_processor_stopped = try_stop_cursor_processor_for_monitor_departure(cursor_processor_to_stop);
       if (!cursor_processor_stopped) {
         std::lock_guard lock {mutex_};
-        if (auto monitor = monitors_.find(display_id);
-            monitor != monitors_.end() &&
-            monitor->second.monitor == monitor_handle) {
+        if (auto monitor = monitors_.find(display_id); monitor != monitors_.end() && monitor->second.monitor == monitor_handle) {
           monitor->second.departing = false;
           monitor->second.cursor_processor = std::move(cursor_processor_to_stop);
           if (processor_to_stop) {
             monitor->second.swapchain_processor = std::move(processor_to_stop);
           }
-          for (auto &processor: retired_processors_to_stop) {
+          for (auto &processor : retired_processors_to_stop) {
             if (processor) {
               monitor->second.retired_swapchain_processors.push_back(std::move(processor));
             }
@@ -4109,14 +4097,12 @@ namespace {
       );
       if (!active_processor_stopped || !retired_processors_stopped) {
         std::lock_guard lock {mutex_};
-        if (auto monitor = monitors_.find(display_id);
-            monitor != monitors_.end() &&
-            monitor->second.monitor == monitor_handle) {
+        if (auto monitor = monitors_.find(display_id); monitor != monitors_.end() && monitor->second.monitor == monitor_handle) {
           monitor->second.departing = false;
           if (processor_to_stop) {
             monitor->second.swapchain_processor = std::move(processor_to_stop);
           }
-          for (auto &processor: retired_processors_to_stop) {
+          for (auto &processor : retired_processors_to_stop) {
             if (processor) {
               monitor->second.retired_swapchain_processors.push_back(std::move(processor));
             }
@@ -4175,8 +4161,11 @@ namespace {
       std::unique_ptr<SwapChainProcessor> processor;
       try {
         processor = std::make_unique<SwapChainProcessor>(
-          args->hSwapChain, args->hNextSurfaceAvailable, context->display_id,
-          context->display_generation, frame_ring_snapshot_provider_
+          args->hSwapChain,
+          args->hNextSurfaceAvailable,
+          context->display_id,
+          context->display_generation,
+          frame_ring_snapshot_provider_
         );
       } catch (...) {
         return STATUS_GRAPHICS_INDIRECT_DISPLAY_ABANDON_SWAPCHAIN;
@@ -4325,7 +4314,7 @@ namespace {
           if (processor_to_stop) {
             record->second.retired_swapchain_processors.push_back(std::move(processor_to_stop));
           }
-          for (auto &processor: retired_processors_to_stop) {
+          for (auto &processor : retired_processors_to_stop) {
             if (processor) {
               record->second.retired_swapchain_processors.push_back(std::move(processor));
             }
@@ -4508,13 +4497,13 @@ namespace {
         },
         dispatcher {controller}
 #if defined(VDD_ENABLE_FRAME_TRANSPORT)
-        , frame_ring_lifetime {controller.store()}
-        , frame_ring_server {controller.store(), frame_ring_lifetime, frame_importer}
+        ,
+        frame_ring_lifetime {controller.store()},
+        frame_ring_server {controller.store(), frame_ring_lifetime, frame_importer}
 #endif
     {
 #if defined(VDD_ENABLE_FRAME_TRANSPORT)
-      backend.set_frame_ring_snapshot_provider([this](const std::uint64_t display_id,
-                                                       const std::uint64_t generation) {
+      backend.set_frame_ring_snapshot_provider([this](const std::uint64_t display_id, const std::uint64_t generation) {
         return frame_ring_snapshot(display_id, generation);
       });
 #endif
@@ -4568,9 +4557,7 @@ namespace {
         return {vdd::IoctlStatus::BackendFailed, 0, {}};
       }
 #if defined(VDD_ENABLE_FRAME_TRANSPORT)
-      if (backend.lifecycle_unhealthy() &&
-          (io_control_code == vdd::kIoctlQueryFrameTransportTarget ||
-           io_control_code == vdd::kIoctlRegisterFrameRing)) {
+      if (backend.lifecycle_unhealthy() && (io_control_code == vdd::kIoctlQueryFrameTransportTarget || io_control_code == vdd::kIoctlRegisterFrameRing)) {
         return {vdd::IoctlStatus::BackendFailed, 0, {}};
       }
 #endif
@@ -4586,13 +4573,12 @@ namespace {
         return {vdd::IoctlStatus::BackendFailed, 0, {}};
       }
 #if defined(VDD_ENABLE_FRAME_TRANSPORT)
-      if (io_control_code == vdd::kIoctlQueryFrameTransportTarget ||
-          io_control_code == vdd::kIoctlRegisterFrameRing ||
-          io_control_code == vdd::kIoctlClearFrameRing) {
+      if (io_control_code == vdd::kIoctlQueryFrameTransportTarget || io_control_code == vdd::kIoctlRegisterFrameRing || io_control_code == vdd::kIoctlClearFrameRing) {
         const auto peer = vdd::capture_frame_request_peer(requestor_pid);
-        if (!peer) return {vdd::IoctlStatus::InvalidRequest, 0, {}};
-        return dispatch_frame_transport(io_control_code, input, input_buffer_length, output,
-                                        output_buffer_length, *peer, now);
+        if (!peer) {
+          return {vdd::IoctlStatus::InvalidRequest, 0, {}};
+        }
+        return dispatch_frame_transport(io_control_code, input, input_buffer_length, output, output_buffer_length, *peer, now);
       }
 #else
       (void) requestor_pid;
@@ -4624,16 +4610,23 @@ namespace {
 
 #if defined(VDD_ENABLE_FRAME_TRANSPORT)
     vdd::FrameRingSnapshot frame_ring_snapshot(
-      const std::uint64_t display_id, const std::uint64_t generation
+      const std::uint64_t display_id,
+      const std::uint64_t generation
     ) {
       std::unique_lock lock {controller_mutex, std::try_to_lock};
-      if (!lock.owns_lock()) return {};
+      if (!lock.owns_lock()) {
+        return {};
+      }
       return frame_ring_lifetime.snapshot(display_id, generation, lease_clock_now());
     }
 
     vdd::IoctlDispatchResult dispatch_frame_transport(
-      const ULONG code, const void *input, const std::size_t input_size, void *output,
-      const std::size_t output_size, const vdd::FrameRequestPeer &peer,
+      const ULONG code,
+      const void *input,
+      const std::size_t input_size,
+      void *output,
+      const std::size_t output_size,
+      const vdd::FrameRequestPeer &peer,
       const std::chrono::steady_clock::time_point now
     ) {
       if (code == vdd::kIoctlQueryFrameTransportTarget) {
@@ -4646,9 +4639,13 @@ namespace {
         vdd::FrameTransportTargetRequest request {};
         std::memcpy(&request, input, sizeof(request));
         auto target = frame_ring_server.query_target(peer, request, now);
-        if (!target) return {vdd::IoctlStatus::InvalidRequest, 0, {}};
+        if (!target) {
+          return {vdd::IoctlStatus::InvalidRequest, 0, {}};
+        }
         const auto active_mode = backend.frame_transport_target(target->display_id, target->display_generation);
-        if (!active_mode) return {vdd::IoctlStatus::BackendFailed, 0, {}};
+        if (!active_mode) {
+          return {vdd::IoctlStatus::BackendFailed, 0, {}};
+        }
         target->width = active_mode->width;
         target->height = active_mode->height;
         target->adapter_luid = active_mode->adapter_luid;
@@ -4674,27 +4671,32 @@ namespace {
         target_request.display_id = request.display_id;
         target_request.owner_capability = request.owner_capability;
         const auto authorized_target = frame_ring_server.query_target(peer, target_request, now);
-        if (!authorized_target) return {vdd::IoctlStatus::InvalidRequest, 0, {}};
+        if (!authorized_target) {
+          return {vdd::IoctlStatus::InvalidRequest, 0, {}};
+        }
         const auto active_mode = backend.frame_transport_target(
-          authorized_target->display_id, authorized_target->display_generation
+          authorized_target->display_id,
+          authorized_target->display_generation
         );
-        if (!active_mode || request.display_generation != active_mode->display_generation ||
-            request.width != active_mode->width || request.height != active_mode->height ||
-            request.adapter_luid != active_mode->adapter_luid || request.format != active_mode->format ||
-            request.color_space != active_mode->color_space) {
+        if (!active_mode || request.display_generation != active_mode->display_generation || request.width != active_mode->width || request.height != active_mode->height || request.adapter_luid != active_mode->adapter_luid || request.format != active_mode->format || request.color_space != active_mode->color_space) {
           return {vdd::IoctlStatus::NotFound, 0, {}};
         }
         const auto import_device = backend.frame_import_device_for(
-          request.display_id, request.display_generation, vdd::to_windows_luid(request.adapter_luid)
+          request.display_id,
+          request.display_generation,
+          vdd::to_windows_luid(request.adapter_luid)
         );
-        if (!import_device) return {vdd::IoctlStatus::BackendFailed, 0, {}};
+        if (!import_device) {
+          return {vdd::IoctlStatus::BackendFailed, 0, {}};
+        }
         vdd::WindowsFrameImporter importer {import_device.Get()};
         const auto result = frame_ring_server.register_ring(peer, request, now, importer);
         if (result.status != vdd::FrameWireStatus::Success) {
-          return {result.status == vdd::FrameWireStatus::InvalidInput ? vdd::IoctlStatus::InvalidRequest :
-                  result.status == vdd::FrameWireStatus::StaleGeneration ? vdd::IoctlStatus::NotFound :
-                  result.status == vdd::FrameWireStatus::ImportFailed ? vdd::IoctlStatus::BackendFailed :
-                  vdd::IoctlStatus::InvalidRequest, 0, {}};
+          return {result.status == vdd::FrameWireStatus::InvalidInput ? vdd::IoctlStatus::InvalidRequest : result.status == vdd::FrameWireStatus::StaleGeneration ? vdd::IoctlStatus::NotFound :
+                                                                                                         result.status == vdd::FrameWireStatus::ImportFailed      ? vdd::IoctlStatus::BackendFailed :
+                                                                                                                                                                    vdd::IoctlStatus::InvalidRequest,
+                  0,
+                  {}};
         }
         std::memcpy(output, &result.reply, sizeof(result.reply));
         return {vdd::IoctlStatus::Success, sizeof(result.reply), {}};
@@ -4703,14 +4705,17 @@ namespace {
         if (!input || input_size != sizeof(vdd::FrameRingClearRequest)) {
           return {vdd::IoctlStatus::InvalidInputBuffer, 0, {}};
         }
-        if (output_size != 0) return {vdd::IoctlStatus::InvalidOutputBuffer, 0, {}};
+        if (output_size != 0) {
+          return {vdd::IoctlStatus::InvalidOutputBuffer, 0, {}};
+        }
         vdd::FrameRingClearRequest request {};
         std::memcpy(&request, input, sizeof(request));
         const auto result = frame_ring_server.clear_ring(peer, request, now);
         if (result != vdd::FrameWireStatus::Success) {
-          return {result == vdd::FrameWireStatus::StaleGeneration ? vdd::IoctlStatus::NotFound :
-                  result == vdd::FrameWireStatus::ImportFailed ? vdd::IoctlStatus::BackendFailed :
-                  vdd::IoctlStatus::InvalidRequest, 0, {}};
+          return {result == vdd::FrameWireStatus::StaleGeneration ? vdd::IoctlStatus::NotFound : result == vdd::FrameWireStatus::ImportFailed ? vdd::IoctlStatus::BackendFailed :
+                                                                                                                                                vdd::IoctlStatus::InvalidRequest,
+                  0,
+                  {}};
         }
         return {vdd::IoctlStatus::Success, 0, {}};
       }
@@ -4865,8 +4870,8 @@ namespace {
     }
 
     return output ?
-      WdfRequestRetrieveOutputBuffer(request, length, buffer, nullptr) :
-      WdfRequestRetrieveInputBuffer(request, length, buffer, nullptr);
+             WdfRequestRetrieveOutputBuffer(request, length, buffer, nullptr) :
+             WdfRequestRetrieveInputBuffer(request, length, buffer, nullptr);
   }
 }  // namespace
 

@@ -1,22 +1,25 @@
 #if defined(__linux__)
 
-#include <gtest/gtest.h>
+  #include "virtual_display/driver/linux_control_client.h"
 
-#include "virtual_display/driver/linux_control_client.h"
-
-#include <chrono>
-#include <cstring>
-#include <string>
-#include <sys/socket.h>
-#include <sys/un.h>
-#include <thread>
-#include <unistd.h>
+  #include <chrono>
+  #include <cstring>
+  #include <gtest/gtest.h>
+  #include <string>
+  #include <sys/socket.h>
+  #include <sys/un.h>
+  #include <thread>
+  #include <unistd.h>
 
 namespace virtual_display::driver {
   TEST(LinuxControlClient, RejectsUnknownConnectorBeforeTransport) {
     LinuxControlClient client {"/tmp/libvirtualdisplay-unused.sock", std::chrono::milliseconds {10}};
     for (const auto &name : {
-           "Virtual-0", "Virtual-01", "Virtual-2147483648", "Virtual-8 extra", "Virtual-../8"
+           "Virtual-0",
+           "Virtual-01",
+           "Virtual-2147483648",
+           "Virtual-8 extra",
+           "Virtual-../8"
          }) {
       const auto result = client.query_connector(name);
       EXPECT_EQ(result.status, LinuxControlStatus::InvalidRequest) << name;

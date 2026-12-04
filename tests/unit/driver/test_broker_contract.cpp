@@ -1,10 +1,9 @@
-#include <gtest/gtest.h>
-
 #include "virtual_display/driver/broker_commands.h"
 #include "virtual_display/driver/display_identity.h"
 
 #include <algorithm>
 #include <cstring>
+#include <gtest/gtest.h>
 #include <string>
 
 namespace vdd = virtual_display::driver;
@@ -12,7 +11,7 @@ namespace vdd = virtual_display::driver;
 namespace {
   void set_display_name(char (&target)[vdd::kDisplayNameChars], const char *name) {
     std::fill(std::begin(target), std::end(target), '\0');
-    std::memcpy(target, name, (std::min)(std::strlen(name), static_cast<std::size_t>(vdd::kDisplayNameChars - 1)));
+    std::memcpy(target, name, (std::min) (std::strlen(name), static_cast<std::size_t>(vdd::kDisplayNameChars - 1)));
   }
 }  // namespace
 
@@ -74,9 +73,7 @@ TEST(VirtualDisplayBrokerContract, ParsesManifestProfileSetCommand) {
   EXPECT_STREQ(profile->display_name, "Profile Display");
 
   EXPECT_FALSE(vdd::parse_manifest_profile_set_command("manifest-profile-set 3 3840").has_value());
-  EXPECT_FALSE(vdd::parse_manifest_profile_set_command(
-    "manifest-profile-set 3 3840 2160 600 340 120000 0 2 west 40 Profile Display"
-  ).has_value());
+  EXPECT_FALSE(vdd::parse_manifest_profile_set_command("manifest-profile-set 3 3840 2160 600 340 120000 0 2 west 40 Profile Display").has_value());
 }
 
 TEST(VirtualDisplayBrokerContract, BuildsHelperArgumentsForClientSessionProbe) {
@@ -97,9 +94,7 @@ TEST(VirtualDisplayBrokerContract, BuildsHelperArgumentsForClientSessionProbe) {
   );
 
   EXPECT_FALSE(vdd::helper_arguments_for_broker_command("helper-stress-capture-remove 5 wide 1080 60").has_value());
-  EXPECT_FALSE(vdd::helper_arguments_for_broker_command(
-    "helper-associate-color-profile luid 44 advanced default profile.icc"
-  ).has_value());
+  EXPECT_FALSE(vdd::helper_arguments_for_broker_command("helper-associate-color-profile luid 44 advanced default profile.icc").has_value());
 }
 
 TEST(VirtualDisplayBrokerContract, FormatsPermanentStateForBrokerPayload) {

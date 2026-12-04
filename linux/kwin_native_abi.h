@@ -1,12 +1,11 @@
 #pragma once
 
-#include <dlfcn.h>
-#include <limits.h>
-
 #include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <dlfcn.h>
+#include <limits.h>
 
 namespace vibeshine::kwin {
   enum class native_abi_result {
@@ -26,10 +25,12 @@ namespace vibeshine::kwin {
   // symlink that has changed since load; realpath describes its current target,
   // not necessarily the mapped DSO. Do not report this as loaded identity.
   inline native_abi_probe probe_native_abi(
-    const char *symbol, const char *expected_library,
+    const char *symbol,
+    const char *expected_library,
     void *(*lookup)(void *, const char *) = dlsym,
     int (*address)(const void *, Dl_info *) = dladdr,
-    char *(*resolve)(const char *, char *) = realpath) {
+    char *(*resolve)(const char *, char *) = realpath
+  ) {
     native_abi_probe probe {native_abi_result::missing_allocator};
     const auto allocator = lookup(RTLD_NEXT, symbol);
     if (!allocator) {
@@ -51,12 +52,12 @@ namespace vibeshine::kwin {
     }
     std::snprintf(probe.resolved_library.data(), probe.resolved_library.size(), "%s", name + 1);
     probe.result = std::strcmp(name + 1, expected_library) == 0 ?
-      native_abi_result::compatible : native_abi_result::different_library;
+                     native_abi_result::compatible :
+                     native_abi_result::different_library;
     return probe;
   }
 
-  inline void report_native_abi_failure(FILE *output, const native_abi_probe &probe,
-                                       const char *expected_library) {
+  inline void report_native_abi_failure(FILE *output, const native_abi_probe &probe, const char *expected_library) {
     if (probe.result == native_abi_result::compatible) {
       return;
     }
@@ -75,11 +76,12 @@ namespace vibeshine::kwin {
         break;
     }
     std::fprintf(output,
-      "[vibeshine-kwin-gpu] native GPU bridge disabled: %s (built for %s; resolved current pathname %s; mapped library identity unverified). "
-      "Keeping native KMS allocation; virtual capture may fall back to CPU upload. "
-      "Install a bridge package rebuilt against the installed KWin, then log out and back in or reboot. "
-      "Restarting the streaming service alone does not reload the compositor bridge.\n",
-      reason, expected_library,
-      probe.resolved_library[0] ? probe.resolved_library.data() : "unknown");
+                 "[vibeshine-kwin-gpu] native GPU bridge disabled: %s (built for %s; resolved current pathname %s; mapped library identity unverified). "
+                 "Keeping native KMS allocation; virtual capture may fall back to CPU upload. "
+                 "Install a bridge package rebuilt against the installed KWin, then log out and back in or reboot. "
+                 "Restarting the streaming service alone does not reload the compositor bridge.\n",
+                 reason,
+                 expected_library,
+                 probe.resolved_library[0] ? probe.resolved_library.data() : "unknown");
   }
-}
+}  // namespace vibeshine::kwin

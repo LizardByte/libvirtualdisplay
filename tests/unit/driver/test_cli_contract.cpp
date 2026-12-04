@@ -1,10 +1,9 @@
-#include <gtest/gtest.h>
-
 #include "virtual_display/driver/broker_commands.h"
 #include "virtual_display/driver/cli_commands.h"
 #include "virtual_display/driver/windows_cli_utils.h"
 
 #include <filesystem>
+#include <gtest/gtest.h>
 #include <string>
 #include <vector>
 
@@ -172,58 +171,17 @@ TEST(VirtualDisplayCliContract, RoutesPublicDisplayCommandsThroughBrokerIpc) {
   EXPECT_EQ(permanent_off.command, "permanent-set 0 1920 1080 600 340 60000 Sunshine Display");
   EXPECT_TRUE(permanent_off.print_payload);
 
-  const auto spawn = vdd::cli_broker_route_for_args({
-    "spawn",
-    "--width",
-    "2560",
-    "--height",
-    "1440",
-    "--name",
-    "Desk Display"
-  });
+  const auto spawn = vdd::cli_broker_route_for_args({"spawn", "--width", "2560", "--height", "1440", "--name", "Desk Display"});
   EXPECT_EQ(spawn.action, vdd::CliBrokerRouteAction::RequireBrokerCommand);
   EXPECT_EQ(spawn.command, "permanent-set 1 2560 1440 600 340 60000 Desk Display");
   EXPECT_TRUE(spawn.print_payload);
 
-  const auto permanent_set = vdd::cli_broker_route_for_args({
-    "permanent",
-    "set",
-    "--count",
-    "2",
-    "--width",
-    "2560",
-    "--height",
-    "1440",
-    "--name",
-    "Desk Display"
-  });
+  const auto permanent_set = vdd::cli_broker_route_for_args({"permanent", "set", "--count", "2", "--width", "2560", "--height", "1440", "--name", "Desk Display"});
   EXPECT_EQ(permanent_set.action, vdd::CliBrokerRouteAction::RequireBrokerCommand);
   EXPECT_EQ(permanent_set.command, "permanent-set 2 2560 1440 600 340 60000 Desk Display");
   EXPECT_TRUE(permanent_set.print_payload);
 
-  const auto profile_set = vdd::cli_broker_route_for_args({
-    "permanent",
-    "profile",
-    "set",
-    "--slot",
-    "3",
-    "--width",
-    "3840",
-    "--height",
-    "2160",
-    "--refresh",
-    "120",
-    "--layout",
-    "persist",
-    "--x",
-    "-1920",
-    "--y",
-    "40",
-    "--hdr",
-    "0",
-    "--name",
-    "Profile Display"
-  });
+  const auto profile_set = vdd::cli_broker_route_for_args({"permanent", "profile", "set", "--slot", "3", "--width", "3840", "--height", "2160", "--refresh", "120", "--layout", "persist", "--x", "-1920", "--y", "40", "--hdr", "0", "--name", "Profile Display"});
   EXPECT_EQ(profile_set.action, vdd::CliBrokerRouteAction::RequireBrokerCommand);
   EXPECT_EQ(
     profile_set.command,
@@ -408,36 +366,14 @@ TEST(VirtualDisplayCliContract, RoutesBrokerHelperCommandsThroughBrokerIpc) {
   EXPECT_EQ(color_profiles.action, vdd::CliBrokerRouteAction::QueryBrokerCommand);
   EXPECT_EQ(color_profiles.command, "helper-query-color-profiles");
 
-  const auto helper = vdd::cli_broker_route_for_args({
-    "broker",
-    "helper-associate-color-profile",
-    "12:34",
-    "56",
-    "C:\\Profiles\\display profile.icc",
-    "--advanced-color",
-    "--default"
-  });
+  const auto helper = vdd::cli_broker_route_for_args({"broker", "helper-associate-color-profile", "12:34", "56", "C:\\Profiles\\display profile.icc", "--advanced-color", "--default"});
   EXPECT_EQ(helper.action, vdd::CliBrokerRouteAction::QueryBrokerCommand);
   EXPECT_EQ(helper.command, "helper-associate-color-profile 12:34 56 advanced default C:\\Profiles\\display profile.icc");
 
-  const auto stress_helper = vdd::cli_broker_route_for_args({
-    "broker",
-    "helper-stress-capture-remove",
-    "5",
-    "1920",
-    "1080",
-    "60"
-  });
+  const auto stress_helper = vdd::cli_broker_route_for_args({"broker", "helper-stress-capture-remove", "5", "1920", "1080", "60"});
   EXPECT_EQ(stress_helper.action, vdd::CliBrokerRouteAction::QueryBrokerCommand);
   EXPECT_EQ(stress_helper.command, "helper-stress-capture-remove 5 1920 1080 60");
 
-  const auto invalid_helper = vdd::cli_broker_route_for_args({
-    "broker",
-    "helper-stress-capture-remove",
-    "0",
-    "1920",
-    "1080",
-    "60"
-  });
+  const auto invalid_helper = vdd::cli_broker_route_for_args({"broker", "helper-stress-capture-remove", "0", "1920", "1080", "60"});
   EXPECT_EQ(invalid_helper.action, vdd::CliBrokerRouteAction::InvalidArguments);
 }

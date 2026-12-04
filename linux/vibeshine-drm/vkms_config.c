@@ -59,7 +59,8 @@ struct vkms_config *vkms_config_default_create(bool enable_cursor,
 
 	if (vkms_config_plane_attach_crtc(plane_cfg, crtc_cfg))
 		goto err_alloc;
-	vkms_config_plane_set_default_pipeline(plane_cfg, enable_plane_pipeline);
+	vkms_config_plane_set_default_pipeline(plane_cfg,
+					       enable_plane_pipeline);
 
 	if (enable_overlay) {
 		for (n = 0; n < NUM_OVERLAY_PLANES; n++) {
@@ -69,7 +70,8 @@ struct vkms_config *vkms_config_default_create(bool enable_cursor,
 
 			vkms_config_plane_set_type(plane_cfg,
 						   DRM_PLANE_TYPE_OVERLAY);
-			vkms_config_plane_set_default_pipeline(plane_cfg, enable_plane_pipeline);
+			vkms_config_plane_set_default_pipeline(
+				plane_cfg, enable_plane_pipeline);
 
 			if (vkms_config_plane_attach_crtc(plane_cfg, crtc_cfg))
 				goto err_alloc;
@@ -82,7 +84,8 @@ struct vkms_config *vkms_config_default_create(bool enable_cursor,
 			goto err_alloc;
 
 		vkms_config_plane_set_type(plane_cfg, DRM_PLANE_TYPE_CURSOR);
-		vkms_config_plane_set_default_pipeline(plane_cfg, enable_plane_pipeline);
+		vkms_config_plane_set_default_pipeline(plane_cfg,
+						       enable_plane_pipeline);
 
 		if (vkms_config_plane_attach_crtc(plane_cfg, crtc_cfg))
 			goto err_alloc;
@@ -130,10 +133,12 @@ void vkms_config_destroy(struct vkms_config *config)
 	list_for_each_entry_safe(crtc_cfg, crtc_tmp, &config->crtcs, link)
 		vkms_config_destroy_crtc(config, crtc_cfg);
 
-	list_for_each_entry_safe(encoder_cfg, encoder_tmp, &config->encoders, link)
+	list_for_each_entry_safe(encoder_cfg, encoder_tmp, &config->encoders,
+				 link)
 		vkms_config_destroy_encoder(config, encoder_cfg);
 
-	list_for_each_entry_safe(connector_cfg, connector_tmp, &config->connectors, link)
+	list_for_each_entry_safe(connector_cfg, connector_tmp,
+				 &config->connectors, link)
 		vkms_config_destroy_connector(connector_cfg);
 
 	kfree_const(config->dev_name);
@@ -147,7 +152,8 @@ static bool valid_plane_number(const struct vkms_config *config)
 
 	n_planes = list_count_nodes((struct list_head *)&config->planes);
 	if (n_planes <= 0 || n_planes >= 32) {
-		drm_info(dev, "The number of planes must be between 1 and 31\n");
+		drm_info(dev,
+			 "The number of planes must be between 1 and 31\n");
 		return false;
 	}
 
@@ -169,20 +175,23 @@ static bool valid_planes_for_crtc(const struct vkms_config *config,
 
 		type = vkms_config_plane_get_type(plane_cfg);
 
-		vkms_config_plane_for_each_possible_crtc(plane_cfg, idx, possible_crtc) {
+		vkms_config_plane_for_each_possible_crtc(plane_cfg, idx,
+							 possible_crtc) {
 			if (possible_crtc != crtc_cfg)
 				continue;
 
 			if (type == DRM_PLANE_TYPE_PRIMARY) {
 				if (has_primary_plane) {
-					drm_info(dev, "Multiple primary planes\n");
+					drm_info(dev,
+						 "Multiple primary planes\n");
 					return false;
 				}
 
 				has_primary_plane = true;
 			} else if (type == DRM_PLANE_TYPE_CURSOR) {
 				if (has_cursor_plane) {
-					drm_info(dev, "Multiple cursor planes\n");
+					drm_info(dev,
+						 "Multiple cursor planes\n");
 					return false;
 				}
 
@@ -206,7 +215,9 @@ static bool valid_plane_possible_crtcs(const struct vkms_config *config)
 
 	vkms_config_for_each_plane(config, plane_cfg) {
 		if (xa_empty(&plane_cfg->possible_crtcs)) {
-			drm_info(dev, "All planes must have at least one possible CRTC\n");
+			drm_info(
+				dev,
+				"All planes must have at least one possible CRTC\n");
 			return false;
 		}
 	}
@@ -235,7 +246,8 @@ static bool valid_encoder_number(const struct vkms_config *config)
 
 	n_encoders = list_count_nodes((struct list_head *)&config->encoders);
 	if (n_encoders <= 0 || n_encoders >= 32) {
-		drm_info(dev, "The number of encoders must be between 1 and 31\n");
+		drm_info(dev,
+			 "The number of encoders must be between 1 and 31\n");
 		return false;
 	}
 
@@ -250,7 +262,9 @@ static bool valid_encoder_possible_crtcs(const struct vkms_config *config)
 
 	vkms_config_for_each_encoder(config, encoder_cfg) {
 		if (xa_empty(&encoder_cfg->possible_crtcs)) {
-			drm_info(dev, "All encoders must have at least one possible CRTC\n");
+			drm_info(
+				dev,
+				"All encoders must have at least one possible CRTC\n");
 			return false;
 		}
 	}
@@ -262,15 +276,17 @@ static bool valid_encoder_possible_crtcs(const struct vkms_config *config)
 			struct vkms_config_crtc *possible_crtc;
 			unsigned long idx = 0;
 
-			vkms_config_encoder_for_each_possible_crtc(encoder_cfg,
-								   idx, possible_crtc) {
+			vkms_config_encoder_for_each_possible_crtc(
+				encoder_cfg, idx, possible_crtc) {
 				if (possible_crtc == crtc_cfg)
 					crtc_has_encoder = true;
 			}
 		}
 
 		if (!crtc_has_encoder) {
-			drm_info(dev, "All CRTCs must have at least one possible encoder\n");
+			drm_info(
+				dev,
+				"All CRTCs must have at least one possible encoder\n");
 			return false;
 		}
 	}
@@ -283,9 +299,11 @@ static bool valid_connector_number(const struct vkms_config *config)
 	struct drm_device *dev = config->dev ? &config->dev->drm : NULL;
 	size_t n_connectors;
 
-	n_connectors = list_count_nodes((struct list_head *)&config->connectors);
+	n_connectors =
+		list_count_nodes((struct list_head *)&config->connectors);
 	if (n_connectors <= 0 || n_connectors >= 32) {
-		drm_info(dev, "The number of connectors must be between 1 and 31\n");
+		drm_info(dev,
+			 "The number of connectors must be between 1 and 31\n");
 		return false;
 	}
 
@@ -299,8 +317,9 @@ static bool valid_connector_possible_encoders(const struct vkms_config *config)
 
 	vkms_config_for_each_connector(config, connector_cfg) {
 		if (xa_empty(&connector_cfg->possible_encoders)) {
-			drm_info(dev,
-				 "All connectors must have at least one possible encoder\n");
+			drm_info(
+				dev,
+				"All connectors must have at least one possible encoder\n");
 			return false;
 		}
 	}
@@ -366,8 +385,8 @@ void vkms_config_destroy_plane(struct vkms_config_plane *plane_cfg)
 	kfree(plane_cfg);
 }
 
-int __must_check vkms_config_plane_attach_crtc(struct vkms_config_plane *plane_cfg,
-					       struct vkms_config_crtc *crtc_cfg)
+int __must_check vkms_config_plane_attach_crtc(
+	struct vkms_config_plane *plane_cfg, struct vkms_config_crtc *crtc_cfg)
 {
 	struct vkms_config_crtc *possible_crtc;
 	unsigned long idx = 0;
@@ -376,7 +395,8 @@ int __must_check vkms_config_plane_attach_crtc(struct vkms_config_plane *plane_c
 	if (plane_cfg->config != crtc_cfg->config)
 		return -EINVAL;
 
-	vkms_config_plane_for_each_possible_crtc(plane_cfg, idx, possible_crtc) {
+	vkms_config_plane_for_each_possible_crtc(plane_cfg, idx,
+						 possible_crtc) {
 		if (possible_crtc == crtc_cfg)
 			return -EEXIST;
 	}
@@ -391,7 +411,8 @@ void vkms_config_plane_detach_crtc(struct vkms_config_plane *plane_cfg,
 	struct vkms_config_crtc *possible_crtc;
 	unsigned long idx = 0;
 
-	vkms_config_plane_for_each_possible_crtc(plane_cfg, idx, possible_crtc) {
+	vkms_config_plane_for_each_possible_crtc(plane_cfg, idx,
+						 possible_crtc) {
 		if (possible_crtc == crtc_cfg)
 			xa_erase(&plane_cfg->possible_crtcs, idx);
 	}
@@ -439,9 +460,10 @@ void vkms_config_destroy_crtc(struct vkms_config *config,
  * Returns:
  * The first plane found attached to @crtc_cfg with the type @type.
  */
-static struct vkms_config_plane *vkms_config_crtc_get_plane(const struct vkms_config *config,
-							    struct vkms_config_crtc *crtc_cfg,
-							    enum drm_plane_type type)
+static struct vkms_config_plane *
+vkms_config_crtc_get_plane(const struct vkms_config *config,
+			   struct vkms_config_crtc *crtc_cfg,
+			   enum drm_plane_type type)
 {
 	struct vkms_config_plane *plane_cfg;
 	struct vkms_config_crtc *possible_crtc;
@@ -451,7 +473,8 @@ static struct vkms_config_plane *vkms_config_crtc_get_plane(const struct vkms_co
 	vkms_config_for_each_plane(config, plane_cfg) {
 		current_type = vkms_config_plane_get_type(plane_cfg);
 
-		vkms_config_plane_for_each_possible_crtc(plane_cfg, idx, possible_crtc) {
+		vkms_config_plane_for_each_possible_crtc(plane_cfg, idx,
+							 possible_crtc) {
 			if (possible_crtc == crtc_cfg && current_type == type)
 				return plane_cfg;
 		}
@@ -460,19 +483,24 @@ static struct vkms_config_plane *vkms_config_crtc_get_plane(const struct vkms_co
 	return NULL;
 }
 
-struct vkms_config_plane *vkms_config_crtc_primary_plane(const struct vkms_config *config,
-							 struct vkms_config_crtc *crtc_cfg)
+struct vkms_config_plane *
+vkms_config_crtc_primary_plane(const struct vkms_config *config,
+			       struct vkms_config_crtc *crtc_cfg)
 {
-	return vkms_config_crtc_get_plane(config, crtc_cfg, DRM_PLANE_TYPE_PRIMARY);
+	return vkms_config_crtc_get_plane(config, crtc_cfg,
+					  DRM_PLANE_TYPE_PRIMARY);
 }
 
-struct vkms_config_plane *vkms_config_crtc_cursor_plane(const struct vkms_config *config,
-							struct vkms_config_crtc *crtc_cfg)
+struct vkms_config_plane *
+vkms_config_crtc_cursor_plane(const struct vkms_config *config,
+			      struct vkms_config_crtc *crtc_cfg)
 {
-	return vkms_config_crtc_get_plane(config, crtc_cfg, DRM_PLANE_TYPE_CURSOR);
+	return vkms_config_crtc_get_plane(config, crtc_cfg,
+					  DRM_PLANE_TYPE_CURSOR);
 }
 
-struct vkms_config_encoder *vkms_config_create_encoder(struct vkms_config *config)
+struct vkms_config_encoder *
+vkms_config_create_encoder(struct vkms_config *config)
 {
 	struct vkms_config_encoder *encoder_cfg;
 
@@ -494,15 +522,17 @@ void vkms_config_destroy_encoder(struct vkms_config *config,
 	struct vkms_config_connector *connector_cfg;
 
 	vkms_config_for_each_connector(config, connector_cfg)
-		vkms_config_connector_detach_encoder(connector_cfg, encoder_cfg);
+		vkms_config_connector_detach_encoder(connector_cfg,
+						     encoder_cfg);
 
 	xa_destroy(&encoder_cfg->possible_crtcs);
 	list_del(&encoder_cfg->link);
 	kfree(encoder_cfg);
 }
 
-int __must_check vkms_config_encoder_attach_crtc(struct vkms_config_encoder *encoder_cfg,
-						 struct vkms_config_crtc *crtc_cfg)
+int __must_check
+vkms_config_encoder_attach_crtc(struct vkms_config_encoder *encoder_cfg,
+				struct vkms_config_crtc *crtc_cfg)
 {
 	struct vkms_config_crtc *possible_crtc;
 	unsigned long idx = 0;
@@ -511,7 +541,8 @@ int __must_check vkms_config_encoder_attach_crtc(struct vkms_config_encoder *enc
 	if (encoder_cfg->config != crtc_cfg->config)
 		return -EINVAL;
 
-	vkms_config_encoder_for_each_possible_crtc(encoder_cfg, idx, possible_crtc) {
+	vkms_config_encoder_for_each_possible_crtc(encoder_cfg, idx,
+						   possible_crtc) {
 		if (possible_crtc == crtc_cfg)
 			return -EEXIST;
 	}
@@ -526,13 +557,15 @@ void vkms_config_encoder_detach_crtc(struct vkms_config_encoder *encoder_cfg,
 	struct vkms_config_crtc *possible_crtc;
 	unsigned long idx = 0;
 
-	vkms_config_encoder_for_each_possible_crtc(encoder_cfg, idx, possible_crtc) {
+	vkms_config_encoder_for_each_possible_crtc(encoder_cfg, idx,
+						   possible_crtc) {
 		if (possible_crtc == crtc_cfg)
 			xa_erase(&encoder_cfg->possible_crtcs, idx);
 	}
 }
 
-struct vkms_config_connector *vkms_config_create_connector(struct vkms_config *config)
+struct vkms_config_connector *
+vkms_config_create_connector(struct vkms_config *config)
 {
 	struct vkms_config_connector *connector_cfg;
 
@@ -556,8 +589,9 @@ void vkms_config_destroy_connector(struct vkms_config_connector *connector_cfg)
 	kfree(connector_cfg);
 }
 
-int __must_check vkms_config_connector_attach_encoder(struct vkms_config_connector *connector_cfg,
-						      struct vkms_config_encoder *encoder_cfg)
+int __must_check vkms_config_connector_attach_encoder(
+	struct vkms_config_connector *connector_cfg,
+	struct vkms_config_encoder *encoder_cfg)
 {
 	struct vkms_config_encoder *possible_encoder;
 	unsigned long idx = 0;
@@ -576,8 +610,9 @@ int __must_check vkms_config_connector_attach_encoder(struct vkms_config_connect
 			encoder_cfg, xa_limit_32b, GFP_KERNEL);
 }
 
-void vkms_config_connector_detach_encoder(struct vkms_config_connector *connector_cfg,
-					  struct vkms_config_encoder *encoder_cfg)
+void vkms_config_connector_detach_encoder(
+	struct vkms_config_connector *connector_cfg,
+	struct vkms_config_encoder *encoder_cfg)
 {
 	struct vkms_config_encoder *possible_encoder;
 	unsigned long idx = 0;

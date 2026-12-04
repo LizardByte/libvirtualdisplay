@@ -1,9 +1,8 @@
 #include "virtual_display/driver/windows_driver_modes.h"
 
-#include <gtest/gtest.h>
-
 #include <cstddef>
 #include <cstdint>
+#include <gtest/gtest.h>
 #include <limits>
 #include <span>
 #include <vector>
@@ -17,7 +16,7 @@ namespace {
     const std::uint32_t height,
     const std::uint32_t refresh_rate_millihz
   ) {
-    for (const auto &mode: modes) {
+    for (const auto &mode : modes) {
       if (mode.width == width && mode.height == height && mode.refresh_rate_millihz == refresh_rate_millihz) {
         return true;
       }
@@ -124,7 +123,7 @@ TEST(VirtualDisplayWindowsDriverModes, DoesNotDuplicateExistingRequestedMode) {
   const auto [modes, preferred_index] = vdd::build_windows_driver_mode_shapes(requested);
 
   std::uint32_t matches = 0;
-  for (const auto &mode: modes) {
+  for (const auto &mode : modes) {
     if (mode.width == 1920 && mode.height == 1080 && mode.refresh_rate_millihz == 60'000) {
       ++matches;
     }
@@ -268,7 +267,7 @@ TEST(VirtualDisplayWindowsDriverModes, SignalFrequenciesUseReducedVerticalAndHor
 }
 
 TEST(VirtualDisplayWindowsDriverModes, OptInCatalogKeepsOnlyRequestedDimensionsAndAllMatchingRates) {
-  for (const auto requested: {
+  for (const auto requested : {
          vdd::active_windows_driver_mode_shape(2420, 1668, 60'000),
          vdd::active_windows_driver_mode_shape(1920, 1080, 59'940),
          vdd::active_windows_driver_mode_shape(2560, 1440, 144'500),
@@ -284,14 +283,14 @@ TEST(VirtualDisplayWindowsDriverModes, OptInCatalogKeepsOnlyRequestedDimensionsA
     EXPECT_TRUE(has_mode(restricted, requested.width, requested.height, requested.refresh_rate_millihz * 4));
     ASSERT_LT(restricted.size(), full.size());
     std::size_t expected_count = 0;
-    for (const auto &mode: full) {
+    for (const auto &mode : full) {
       if (mode.width == requested.width && mode.height == requested.height) {
         ++expected_count;
         EXPECT_TRUE(has_mode(restricted, mode.width, mode.height, mode.refresh_rate_millihz));
       }
     }
     EXPECT_EQ(restricted.size(), expected_count);
-    for (const auto &mode: restricted) {
+    for (const auto &mode : restricted) {
       EXPECT_EQ(mode.width, requested.width);
       EXPECT_EQ(mode.height, requested.height);
     }
@@ -316,7 +315,7 @@ TEST(VirtualDisplayWindowsDriverModes, RestrictedTargetCatalogRetainsOwnedDescri
 
 TEST(VirtualDisplayWindowsDriverModes, RestrictedCatalogFallsBackSafelyWithoutValidPreferredTiming) {
   const auto [normal, normal_preferred] = vdd::build_windows_driver_mode_shapes(std::nullopt);
-  for (const auto preferred: {
+  for (const auto preferred : {
          std::optional<vdd::WindowsDriverModeShape> {},
          std::optional {vdd::active_windows_driver_mode_shape(0, 1668, 60'000)},
          std::optional {vdd::active_windows_driver_mode_shape(2420, 0, 60'000)},
@@ -359,8 +358,8 @@ TEST(VirtualDisplayWindowsDriverModes, RegisteredCatalogsStayPerMonitorAndReject
 }
 
 TEST(VirtualDisplayWindowsDriverModes, RestrictedCatalogIsExactStableProjectionOfFullCatalogAcrossBoundaries) {
-  for (const auto dimensions: {std::pair {320u, 200u}, {321u, 201u}, {1920u, 1080u}, {2420u, 1668u}, {5120u, 1440u}, {7680u, 4320u}}) {
-    for (const auto refresh: {1u, 23'976u, 59'940u, 60'000u, 144'500u, 480'000u}) {
+  for (const auto dimensions : {std::pair {320u, 200u}, {321u, 201u}, {1920u, 1080u}, {2420u, 1668u}, {5120u, 1440u}, {7680u, 4320u}}) {
+    for (const auto refresh : {1u, 23'976u, 59'940u, 60'000u, 144'500u, 480'000u}) {
       const auto requested = vdd::active_windows_driver_mode_shape(dimensions.first, dimensions.second, refresh);
       const auto [full, full_preferred] = vdd::build_windows_driver_mode_shapes(requested);
       const auto [restricted, preferred] = vdd::build_windows_driver_mode_shapes(requested, true);
@@ -368,8 +367,10 @@ TEST(VirtualDisplayWindowsDriverModes, RestrictedCatalogIsExactStableProjectionO
       ASSERT_LT(preferred, restricted.size());
       EXPECT_EQ(restricted[preferred], requested);
       std::vector<vdd::WindowsDriverModeShape> expected;
-      for (const auto &mode: full) {
-        if (mode.width == requested.width && mode.height == requested.height) expected.push_back(mode);
+      for (const auto &mode : full) {
+        if (mode.width == requested.width && mode.height == requested.height) {
+          expected.push_back(mode);
+        }
       }
       EXPECT_EQ(restricted, expected);
       EXPECT_TRUE(has_mode(restricted, requested.width, requested.height, refresh));

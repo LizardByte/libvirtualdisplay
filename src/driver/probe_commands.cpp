@@ -14,10 +14,8 @@ namespace virtual_display::driver {
   }
 
   std::uint32_t saturating_u32(const std::uint64_t value) {
-    return static_cast<std::uint32_t>((std::min<std::uint64_t>)(
-      value,
-      (std::numeric_limits<std::uint32_t>::max)()
-    ));
+    return static_cast<std::uint32_t>((std::min<std::uint64_t>) (value,
+                                                                 (std::numeric_limits<std::uint32_t>::max)()));
   }
 
   std::uint32_t refresh_millihz_from_hz(const std::uint32_t refresh_hz) {
@@ -59,12 +57,7 @@ namespace virtual_display::driver {
       };
     };
 
-    if (command == "--diagnose" ||
-        command == "--apply-extended-topology" ||
-        command == "--query-color-profiles" ||
-        command == "--check" ||
-        command == "--query-permanent" ||
-        command == "--apply-manifest-topology") {
+    if (command == "--diagnose" || command == "--apply-extended-topology" || command == "--query-color-profiles" || command == "--check" || command == "--query-permanent" || command == "--apply-manifest-topology") {
       return plan(2, 2);
     }
     if (command == "--set-permanent") {
@@ -73,22 +66,16 @@ namespace virtual_display::driver {
     if (command == "--associate-color-profile") {
       return plan(5, (std::numeric_limits<int>::max)());
     }
-    if (command == "--self-test-permanent" ||
-        command == "--self-test-4k240") {
+    if (command == "--self-test-permanent" || command == "--self-test-4k240") {
       return plan(2, 3);
     }
     if (command == "--qa-multi-temp-lease") {
       return plan(2, 4);
     }
-    if (command == "--self-test-temp" ||
-        command == "--self-test-hdr") {
+    if (command == "--self-test-temp" || command == "--self-test-hdr") {
       return plan(2, 5);
     }
-    if (command == "--self-test-lease-expiry" ||
-        command == "--qa-temp-identity-retention" ||
-        command == "--debug-temp-config" ||
-        command == "--stress-capture-remove" ||
-        command == "--qa-temp-lease") {
+    if (command == "--self-test-lease-expiry" || command == "--qa-temp-identity-retention" || command == "--debug-temp-config" || command == "--stress-capture-remove" || command == "--qa-temp-lease") {
       return plan(2, 6);
     }
     return std::nullopt;
@@ -121,9 +108,7 @@ namespace virtual_display::driver {
     if (command == "--diagnose") {
       return ProbeCommandExecutionStage::NoControlDevice;
     }
-    if (command == "--apply-extended-topology" ||
-        command == "--query-color-profiles" ||
-        command == "--associate-color-profile") {
+    if (command == "--apply-extended-topology" || command == "--query-color-profiles" || command == "--associate-color-profile") {
       return ProbeCommandExecutionStage::ActiveSessionBeforeControlDevice;
     }
     if (probe_command_uses_display_config(command)) {

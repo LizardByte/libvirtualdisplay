@@ -10,9 +10,7 @@ namespace virtual_display::driver {
     if (!result.ok()) {
       return result;
     }
-    if (!is_valid_api_namespace(result.value.api_namespace) ||
-        result.value.major != kProtocolVersionMajor ||
-        result.value.minor < kMinimumCompatibleProtocolVersionMinor) {
+    if (!is_valid_api_namespace(result.value.api_namespace) || result.value.major != kProtocolVersionMajor || result.value.minor < kMinimumCompatibleProtocolVersionMinor) {
       result.status = ControlStatus::ProtocolIncompatible;
     }
     return result;
@@ -34,12 +32,7 @@ namespace virtual_display::driver {
       return {};
     }
     auto result = ioctl_out<FrameTransportCapabilities>(kIoctlQueryFrameTransportCapabilities, nullptr, 0);
-    if (result.ok() &&
-        (result.value.version != kFrameTransportCapabilitiesVersion ||
-         result.value.size != sizeof(FrameTransportCapabilities) ||
-         result.value.reserved != 0 ||
-         ((result.value.capabilities & kFrameTransportCapabilityKeyedMutexRing) != 0 &&
-          result.value.max_ring_slots != kFrameRingSlotCount))) {
+    if (result.ok() && (result.value.version != kFrameTransportCapabilitiesVersion || result.value.size != sizeof(FrameTransportCapabilities) || result.value.reserved != 0 || ((result.value.capabilities & kFrameTransportCapabilityKeyedMutexRing) != 0 && result.value.max_ring_slots != kFrameRingSlotCount))) {
       result.status = ControlStatus::InvalidOutput;
     }
     return result;

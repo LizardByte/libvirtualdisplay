@@ -70,8 +70,7 @@ namespace virtual_display::driver {
     const std::chrono::steady_clock::time_point now,
     std::unique_lock<std::timed_mutex> *controller_lock
   ) {
-    if (const auto validation = validate_create_temporary_display_owned(request);
-        validation != ValidationError::None) {
+    if (const auto validation = validate_create_temporary_display_owned(request); validation != ValidationError::None) {
       return {
         {StoreError::ValidationFailed, validation, BackendError::None},
         {}
@@ -91,31 +90,24 @@ namespace virtual_display::driver {
     const std::chrono::steady_clock::time_point now,
     std::unique_lock<std::timed_mutex> *controller_lock
   ) {
-    if (const auto validation = validate_create_temporary_display(request);
-        validation != ValidationError::None) {
+    if (const auto validation = validate_create_temporary_display(request); validation != ValidationError::None) {
       return {
         {StoreError::ValidationFailed, validation, BackendError::None},
         {}
       };
     }
 
-    if (const auto existing = store_.find_temporary_display(request.display_id);
-        existing && existing->pending_departure) {
+    if (const auto existing = store_.find_temporary_display(request.display_id); existing && existing->pending_departure) {
       const auto pending_record = *existing;
       // Depart unfenced (generation 0): the store record is pending departure,
       // so any backend monitor still parked under this display_id belongs to an
       // abandoned lineage and must be cleared before the fresh create.
-      if (const auto backend_error = call_backend_without_controller_lock(
-            backend_call_mutex_,
-            controller_lock,
-            BackendError::Busy,
-            [&]() {
-              return backend_.depart_temporary_display(existing->display_id, 0);
-            });
+      if (const auto backend_error = call_backend_without_controller_lock(backend_call_mutex_, controller_lock, BackendError::Busy, [&]() {
+            return backend_.depart_temporary_display(existing->display_id, 0);
+          });
           backend_error != BackendError::None) {
         bool abandoned = false;
-        if (backend_error == BackendError::Failed &&
-            temporary_display_generation_is_current(pending_record)) {
+        if (backend_error == BackendError::Failed && temporary_display_generation_is_current(pending_record)) {
           if (owner_capability) {
             // The backend actively refused the departure again. Without an
             // escape the display_id stays wedged until a driver restart: the
@@ -182,13 +174,9 @@ namespace virtual_display::driver {
     const auto created_record = *record;
     bool identity_reserved = false;
     if (descriptor.retain_identity) {
-      if (const auto backend_error = call_backend_without_controller_lock(
-            backend_call_mutex_,
-            controller_lock,
-            BackendError::Busy,
-            [&]() {
-              return backend_.reserve_temporary_display_identity(descriptor);
-            });
+      if (const auto backend_error = call_backend_without_controller_lock(backend_call_mutex_, controller_lock, BackendError::Busy, [&]() {
+            return backend_.reserve_temporary_display_identity(descriptor);
+          });
           backend_error != BackendError::None) {
         // Roll back only if our just-created record is still current. A concurrent
         // remove+recreate of the same display_id during the unlocked backend call
@@ -237,13 +225,9 @@ namespace virtual_display::driver {
     if (backend_result.error != BackendError::None) {
       auto rollback_mode = RemoveTemporaryDisplayMode::ReleaseConnectorReservation;
       if (identity_reserved) {
-        if (call_backend_without_controller_lock(
-              backend_call_mutex_,
-              controller_lock,
-              BackendError::Busy,
-              [&]() {
-                return backend_.unreserve_temporary_display_identity(request.display_id);
-              }) != BackendError::None) {
+        if (call_backend_without_controller_lock(backend_call_mutex_, controller_lock, BackendError::Busy, [&]() {
+              return backend_.unreserve_temporary_display_identity(request.display_id);
+            }) != BackendError::None) {
           rollback_mode = RemoveTemporaryDisplayMode::RetainConnectorReservation;
         }
       }
@@ -265,9 +249,7 @@ namespace virtual_display::driver {
     }
 
     const auto arrived_record = store_.find_temporary_display(request.display_id);
-    if (!arrived_record ||
-        arrived_record->lease_id != request.lease_id ||
-        arrived_record->generation != created_record.generation) {
+    if (!arrived_record || arrived_record->lease_id != request.lease_id || arrived_record->generation != created_record.generation) {
       (void) call_backend_without_controller_lock(
         backend_call_mutex_,
         controller_lock,
@@ -290,8 +272,7 @@ namespace virtual_display::driver {
           return backend_.depart_temporary_display(request.display_id, created_record.generation);
         }
       );
-      if (cleanup_error == BackendError::None &&
-          temporary_display_generation_is_current(*arrived_record)) {
+      if (cleanup_error == BackendError::None && temporary_display_generation_is_current(*arrived_record)) {
         LeaseDisplayRequest remove {};
         remove.lease_id = arrived_record->lease_id;
         remove.display_id = arrived_record->display_id;
@@ -313,8 +294,7 @@ namespace virtual_display::driver {
     const std::chrono::steady_clock::time_point now,
     std::unique_lock<std::timed_mutex> *controller_lock
   ) {
-    if (const auto validation = validate_reclaim_temporary_display(request);
-        validation != ValidationError::None) {
+    if (const auto validation = validate_reclaim_temporary_display(request); validation != ValidationError::None) {
       return {{StoreError::ValidationFailed, validation, BackendError::None}, {}};
     }
 
@@ -348,8 +328,7 @@ namespace virtual_display::driver {
     const LeaseDisplayRequest &request,
     std::unique_lock<std::timed_mutex> *controller_lock
   ) {
-    if (const auto validation = validate_lease_display_request(request);
-        validation != ValidationError::None) {
+    if (const auto validation = validate_lease_display_request(request); validation != ValidationError::None) {
       return {StoreError::ValidationFailed, validation, BackendError::None};
     }
 
@@ -358,13 +337,9 @@ namespace virtual_display::driver {
       return {StoreError::DisplayNotFound, ValidationError::None, BackendError::None};
     }
 
-    if (const auto backend_error = call_backend_without_controller_lock(
-          backend_call_mutex_,
-          controller_lock,
-          BackendError::Busy,
-          [&]() {
-            return backend_.depart_temporary_display(request.display_id, record->generation);
-          });
+    if (const auto backend_error = call_backend_without_controller_lock(backend_call_mutex_, controller_lock, BackendError::Busy, [&]() {
+          return backend_.depart_temporary_display(request.display_id, record->generation);
+        });
         backend_error != BackendError::None) {
       // Only mark OUR record pending-departure, and only when the backend
       // actually failed the departure. The backend call released the controller
@@ -373,8 +348,7 @@ namespace virtual_display::driver {
       // healthy, in-use virtual display (ABA). A Busy result means the backend
       // was never invoked - leave the record untouched so a mere lock timeout
       // cannot poison a live display. Matches release_lease.
-      if (backend_error == BackendError::Failed &&
-          temporary_display_generation_is_current(*record)) {
+      if (backend_error == BackendError::Failed && temporary_display_generation_is_current(*record)) {
         (void) store_.mark_temporary_display_pending_departure(request);
       }
       return {StoreError::None, ValidationError::None, backend_error};
@@ -402,8 +376,7 @@ namespace virtual_display::driver {
     const LeaseRequest &request,
     std::unique_lock<std::timed_mutex> *controller_lock
   ) {
-    if (const auto validation = validate_lease_request(request);
-        validation != ValidationError::None) {
+    if (const auto validation = validate_lease_request(request); validation != ValidationError::None) {
       return {StoreError::ValidationFailed, validation, BackendError::None};
     }
 
@@ -413,7 +386,7 @@ namespace virtual_display::driver {
     }
 
     BackendError backend_error = BackendError::None;
-    for (const auto &display: displays) {
+    for (const auto &display : displays) {
       const auto depart_error = call_backend_without_controller_lock(
         backend_call_mutex_,
         controller_lock,
@@ -431,8 +404,7 @@ namespace virtual_display::driver {
         }
       } else {
         // Busy means the backend was never invoked; do not poison the record.
-        if (depart_error == BackendError::Failed &&
-            temporary_display_generation_is_current(display)) {
+        if (depart_error == BackendError::Failed && temporary_display_generation_is_current(display)) {
           LeaseDisplayRequest pending {};
           pending.lease_id = display.lease_id;
           pending.display_id = display.display_id;
@@ -464,8 +436,7 @@ namespace virtual_display::driver {
   ) {
     auto normalized = request;
     set_default_permanent_display_settings(normalized);
-    if (const auto validation = validate_permanent_display_count(normalized, store_.max_permanent_displays());
-        validation != ValidationError::None) {
+    if (const auto validation = validate_permanent_display_count(normalized, store_.max_permanent_displays()); validation != ValidationError::None) {
       return {StoreError::ValidationFailed, validation, BackendError::None};
     }
 
@@ -483,8 +454,7 @@ namespace virtual_display::driver {
     const DisplayManifest &manifest,
     std::unique_lock<std::timed_mutex> *controller_lock
   ) {
-    if (const auto validation = validate_display_manifest(manifest, store_.max_permanent_displays());
-        validation != ValidationError::None) {
+    if (const auto validation = validate_display_manifest(manifest, store_.max_permanent_displays()); validation != ValidationError::None) {
       return {StoreError::ValidationFailed, validation, BackendError::None};
     }
 
@@ -501,13 +471,9 @@ namespace virtual_display::driver {
       );
     }
 
-    if (const auto backend_error = call_backend_without_controller_lock(
-          backend_call_mutex_,
-          controller_lock,
-          BackendError::Busy,
-          [&]() {
-            return backend_.apply_display_manifest(canonical);
-          });
+    if (const auto backend_error = call_backend_without_controller_lock(backend_call_mutex_, controller_lock, BackendError::Busy, [&]() {
+          return backend_.apply_display_manifest(canonical);
+        });
         backend_error != BackendError::None) {
       return {StoreError::None, ValidationError::None, backend_error};
     }
@@ -530,13 +496,9 @@ namespace virtual_display::driver {
       return {StoreError::ValidationFailed, ValidationError::InvalidFlags, BackendError::None};
     }
 
-    if (const auto backend_error = call_backend_without_controller_lock(
-          backend_call_mutex_,
-          controller_lock,
-          BackendError::Busy,
-          [&]() {
-            return backend_.set_render_adapter(request);
-          });
+    if (const auto backend_error = call_backend_without_controller_lock(backend_call_mutex_, controller_lock, BackendError::Busy, [&]() {
+          return backend_.set_render_adapter(request);
+        });
         backend_error != BackendError::None) {
       return {StoreError::None, ValidationError::None, backend_error};
     }
@@ -588,7 +550,7 @@ namespace virtual_display::driver {
       );
     }
 
-    for (const auto &display: store_.temporary_displays()) {
+    for (const auto &display : store_.temporary_displays()) {
       if (result.entry_count >= kMaxDisplayStateEntries) {
         break;
       }
@@ -608,19 +570,16 @@ namespace virtual_display::driver {
   ) {
     auto expired = store_.expired_temporary_displays(now);
     auto reap_candidates = store_.pending_departure_temporary_displays();
-    for (const auto &display: expired) {
-      if (std::none_of(
-            reap_candidates.begin(),
-            reap_candidates.end(),
-            [&](const auto &candidate) {
-              return candidate.display_id == display.display_id;
-            })) {
+    for (const auto &display : expired) {
+      if (std::none_of(reap_candidates.begin(), reap_candidates.end(), [&](const auto &candidate) {
+            return candidate.display_id == display.display_id;
+          })) {
         reap_candidates.push_back(display);
       }
     }
     std::uint32_t removed = 0;
 
-    for (const auto &display: reap_candidates) {
+    for (const auto &display : reap_candidates) {
       // Fence the backend departure on the snapshot's generation. The snapshot
       // was taken before the controller lock was released for the backend call,
       // so the same display_id may since have been removed and recreated; an
@@ -639,8 +598,7 @@ namespace virtual_display::driver {
         LeaseDisplayRequest remove {};
         remove.lease_id = display.lease_id;
         remove.display_id = display.display_id;
-        if (temporary_display_generation_is_current(display) &&
-            store_.remove_temporary_display(remove).error == StoreError::None) {
+        if (temporary_display_generation_is_current(display) && store_.remove_temporary_display(remove).error == StoreError::None) {
           ++removed;
         }
       } else if (depart_error == BackendError::Failed) {
@@ -683,8 +641,8 @@ namespace virtual_display::driver {
     descriptor.lease_id = record.lease_id;
     descriptor.display_id = record.display_id;
     const auto identity_display_id = record.identity_display_id == 0 ?
-      record.display_id :
-      record.identity_display_id;
+                                       record.display_id :
+                                       record.identity_display_id;
     descriptor.container_id = container_guid_from_display_id(identity_display_id);
     descriptor.connector_index = record.connector_index;
     descriptor.width = record.width;
@@ -711,8 +669,8 @@ namespace virtual_display::driver {
     }
     entry.display_id = record.display_id;
     const auto identity_display_id = record.identity_display_id == 0 ?
-      record.display_id :
-      record.identity_display_id;
+                                       record.display_id :
+                                       record.identity_display_id;
     entry.container_id = container_guid_from_display_id(identity_display_id);
     entry.connector_index = record.connector_index;
     entry.product_code = product_code_from_display_id(identity_display_id);
@@ -722,7 +680,7 @@ namespace virtual_display::driver {
     entry.physical_width_mm = record.physical_width_mm;
     entry.physical_height_mm = record.physical_height_mm;
     entry.refresh_rate_millihz = record.refresh_rate_millihz;
-    const auto copy_size = (std::min)(record.display_name.size(), static_cast<std::size_t>(kDisplayNameChars - 1));
+    const auto copy_size = (std::min) (record.display_name.size(), static_cast<std::size_t>(kDisplayNameChars - 1));
     std::memcpy(entry.display_name, record.display_name.data(), copy_size);
     return entry;
   }

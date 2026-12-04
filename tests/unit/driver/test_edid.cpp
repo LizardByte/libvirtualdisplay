@@ -1,7 +1,7 @@
-#include <gtest/gtest.h>
 #include "virtual_display/driver/edid.h"
 
 #include <cmath>
+#include <gtest/gtest.h>
 
 namespace vdd = virtual_display::driver;
 
@@ -97,7 +97,14 @@ TEST(VirtualDisplayDriverEdid, HdrAdvertisesBt2020PrimariesWithD65White) {
   // EDID 1.4 stores each xy coordinate as a ten-bit fraction: eight high
   // bits in bytes 27-34, and two low bits packed into bytes 25-26.
   const std::array<double, 8> expected {
-    0.708, 0.292, 0.170, 0.797, 0.131, 0.046, 0.3127, 0.3290
+    0.708,
+    0.292,
+    0.170,
+    0.797,
+    0.131,
+    0.046,
+    0.3127,
+    0.3290
   };
   const auto low_bits = (byte_value(edid[25]) << 8u) | byte_value(edid[26]);
   for (std::size_t coordinate = 0; coordinate < expected.size(); ++coordinate) {
@@ -119,7 +126,16 @@ TEST(VirtualDisplayDriverEdid, SdrPreservesOriginalRec709ChromaticityBytes) {
   options.hdr_supported = false;
   const auto edid = vdd::create_edid(options);
   const std::array<std::uint8_t, 10> original {
-    0xee, 0x91, 0xa3, 0x54, 0x4c, 0x99, 0x26, 0x0f, 0x50, 0x54
+    0xee,
+    0x91,
+    0xa3,
+    0x54,
+    0x4c,
+    0x99,
+    0x26,
+    0x0f,
+    0x50,
+    0x54
   };
   for (std::size_t index = 0; index < original.size(); ++index) {
     EXPECT_EQ(byte_value(edid[25 + index]), original[index]);

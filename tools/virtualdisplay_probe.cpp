@@ -1,10 +1,10 @@
 #include "virtual_display/driver/control_client.h"
-#include "virtual_display/driver/probe_commands.h"
 #include "virtual_display/driver/device_identity.h"
+#include "virtual_display/driver/probe_commands.h"
 #include "virtual_display/driver/windows_control_client.h"
 
-#include <array>
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <charconv>
 #include <chrono>
@@ -29,8 +29,8 @@
   #include <d3d11.h>
   #include <dxgi1_2.h>
   #include <Icm.h>
-  #include <wrl/client.h>
   #include <windows.h>
+  #include <wrl/client.h>
 #endif
 
 namespace vdd = virtual_display::driver;
@@ -63,7 +63,7 @@ namespace {
   std::wstring widen_ascii(const std::string_view text) {
     std::wstring wide;
     wide.reserve(text.size());
-    for (const unsigned char ch: text) {
+    for (const unsigned char ch : text) {
       wide.push_back(static_cast<wchar_t>(ch));
     }
     return wide;
@@ -222,6 +222,7 @@ namespace {
 
   struct DisplayConfigGetAdvancedColorInfo2 {
     DISPLAYCONFIG_DEVICE_INFO_HEADER header {};
+
     union {
       struct {
         std::uint32_t advanced_color_supported : 1;
@@ -234,8 +235,10 @@ namespace {
         std::uint32_t wide_color_user_enabled : 1;
         std::uint32_t reserved : 24;
       };
+
       std::uint32_t value;
     };
+
     DISPLAYCONFIG_COLOR_ENCODING color_encoding = DISPLAYCONFIG_COLOR_ENCODING_RGB;
     std::uint32_t bits_per_color_channel = 0;
     std::uint32_t active_color_mode = 0;
@@ -243,11 +246,13 @@ namespace {
 
   struct DisplayConfigSetHdrState {
     DISPLAYCONFIG_DEVICE_INFO_HEADER header {};
+
     union {
       struct {
         std::uint32_t enable_hdr : 1;
         std::uint32_t reserved : 31;
       };
+
       std::uint32_t value;
     };
   };
@@ -415,8 +420,8 @@ namespace {
           return {std::nullopt, result};
         }
 
-        const auto next_path_count = (std::max)(query_path_count, static_cast<UINT32>(paths.size() + 1));
-        const auto next_mode_count = (std::max)(query_mode_count, static_cast<UINT32>(modes.size() + 1));
+        const auto next_path_count = (std::max) (query_path_count, static_cast<UINT32>(paths.size() + 1));
+        const auto next_mode_count = (std::max) (query_mode_count, static_cast<UINT32>(modes.size() + 1));
         if (!vdd::display_config_counts_are_reasonable(next_path_count, next_mode_count)) {
           return {std::nullopt, ERROR_INVALID_DATA};
         }
@@ -483,7 +488,7 @@ namespace {
     }
 
     const auto bounded_profile_count =
-      (std::min)(manifest.profile_count, vdd::kMaxPermanentDisplayProfiles);
+      (std::min) (manifest.profile_count, vdd::kMaxPermanentDisplayProfiles);
     for (std::uint32_t index = 0; index < bounded_profile_count; ++index) {
       const auto &profile = manifest.profiles[index];
       if (profile.connector_index == path.targetInfo.id && profile.layout_policy != vdd::kDisplayManifestLayoutPolicyNone) {
@@ -535,7 +540,7 @@ namespace {
     bool save_to_database = false;
     std::uint32_t applied_profiles = 0;
 
-    for (auto &path: paths) {
+    for (auto &path : paths) {
       if ((path.flags & DISPLAYCONFIG_PATH_ACTIVE) == 0) {
         continue;
       }
@@ -648,7 +653,7 @@ namespace {
 
     std::vector<DISPLAYCONFIG_PATH_INFO> topology_paths;
     UINT32 clone_group_id = 0;
-    for (auto path: display_config.paths) {
+    for (auto path : display_config.paths) {
       if ((path.flags & DISPLAYCONFIG_PATH_ACTIVE) == 0) {
         continue;
       }
@@ -664,10 +669,8 @@ namespace {
     }
 
     std::optional<DISPLAYCONFIG_PATH_INFO> target_path;
-    for (auto path: display_config.paths) {
-      if (!same_luid(path.targetInfo.adapterId, luid) ||
-          path.targetInfo.id != target_id ||
-          !path.targetInfo.targetAvailable) {
+    for (auto path : display_config.paths) {
+      if (!same_luid(path.targetInfo.adapterId, luid) || path.targetInfo.id != target_id || !path.targetInfo.targetAvailable) {
         continue;
       }
 
@@ -710,11 +713,11 @@ namespace {
     requested_modes.push_back(target_mode);
 
     if (virtual_mode_aware) {
-#if defined(__MINGW32__)
+  #if defined(__MINGW32__)
       requested_target.sourceInfo.sourceModeInfoIdx = source_mode_index;
       requested_target.targetInfo.targetModeInfoIdx = target_mode_index;
       requested_target.targetInfo.desktopModeInfoIdx = DISPLAYCONFIG_PATH_DESKTOP_IMAGE_IDX_INVALID;
-#else
+  #else
       const auto desktop_mode_index = static_cast<UINT32>(requested_modes.size());
       DISPLAYCONFIG_MODE_INFO desktop_mode {};
       desktop_mode.infoType = DISPLAYCONFIG_MODE_INFO_TYPE_DESKTOP_IMAGE;
@@ -736,7 +739,7 @@ namespace {
       requested_target.sourceInfo.sourceModeInfoIdx = source_mode_index;
       requested_target.targetInfo.targetModeInfoIdx = target_mode_index;
       requested_target.targetInfo.desktopModeInfoIdx = desktop_mode_index;
-#endif
+  #endif
     } else {
       requested_target.sourceInfo.modeInfoIdx = source_mode_index;
       requested_target.targetInfo.modeInfoIdx = target_mode_index;
@@ -769,7 +772,7 @@ namespace {
       auto full_paths = std::move(fallback_query.data->paths);
       clone_group_id = 0;
       bool found_target = false;
-      for (auto &path: full_paths) {
+      for (auto &path : full_paths) {
         const bool already_active = (path.flags & DISPLAYCONFIG_PATH_ACTIVE) != 0;
         const bool is_target =
           same_luid(path.targetInfo.adapterId, luid) &&
@@ -869,7 +872,7 @@ namespace {
       QDC_ONLY_ACTIVE_PATHS
     };
 
-    for (const auto flags: kQueryFlags) {
+    for (const auto flags : kQueryFlags) {
       auto display_config = query_display_config(flags);
       if (!display_config) {
         std::cout << "active_paths_query_error flags=" << flags << '\n';
@@ -995,7 +998,7 @@ namespace {
     signal.hSyncFreq.Denominator = total_width == 0 ? 1 : total_width;
     signal.vSyncFreq.Numerator = vdd::saturating_u32(signal.pixelRate);
     signal.vSyncFreq.Denominator = vdd::saturating_u32(
-      (std::max<std::uint64_t>)(1, vdd::saturating_mul_u64(total_width, total_height))
+      (std::max<std::uint64_t>) (1, vdd::saturating_mul_u64(total_width, total_height))
     );
     signal.activeSize.cx = width;
     signal.activeSize.cy = height;
@@ -1041,15 +1044,14 @@ namespace {
       QDC_ONLY_ACTIVE_PATHS
     };
 
-    for (const auto flags: kQueryFlags) {
+    for (const auto flags : kQueryFlags) {
       auto display_config = query_display_config(flags);
       if (!display_config) {
         continue;
       }
 
-      for (const auto &path: display_config->paths) {
-        if (!same_luid(path.targetInfo.adapterId, luid) ||
-            path.targetInfo.id != target_id) {
+      for (const auto &path : display_config->paths) {
+        if (!same_luid(path.targetInfo.adapterId, luid) || path.targetInfo.id != target_id) {
           continue;
         }
 
@@ -1063,17 +1065,14 @@ namespace {
           if (mode.infoType == DISPLAYCONFIG_MODE_INFO_TYPE_TARGET) {
             info.width = mode.targetMode.targetVideoSignalInfo.activeSize.cx;
             info.height = mode.targetMode.targetVideoSignalInfo.activeSize.cy;
-            if (info.refresh_millihz == 0 &&
-                mode.targetMode.targetVideoSignalInfo.vSyncFreq.Denominator != 0) {
+            if (info.refresh_millihz == 0 && mode.targetMode.targetVideoSignalInfo.vSyncFreq.Denominator != 0) {
               info.refresh_millihz = rational_to_millihz(mode.targetMode.targetVideoSignalInfo.vSyncFreq);
             }
           }
         }
 
         const auto source_idx = source_mode_index(path, flags);
-        if ((info.width == 0 || info.height == 0) &&
-            source_idx &&
-            *source_idx < display_config->modes.size()) {
+        if ((info.width == 0 || info.height == 0) && source_idx && *source_idx < display_config->modes.size()) {
           const auto &mode = display_config->modes[*source_idx];
           if (mode.infoType == DISPLAYCONFIG_MODE_INFO_TYPE_SOURCE) {
             info.width = mode.sourceMode.width;
@@ -1118,8 +1117,8 @@ namespace {
   ) {
     const auto requested_refresh = vdd::refresh_millihz_from_hz(refresh_hz);
     const auto refresh_delta = path.refresh_millihz > requested_refresh ?
-      path.refresh_millihz - requested_refresh :
-      requested_refresh - path.refresh_millihz;
+                                 path.refresh_millihz - requested_refresh :
+                                 requested_refresh - path.refresh_millihz;
     return path.active &&
            path.width == width &&
            path.height == height &&
@@ -1136,7 +1135,7 @@ namespace {
       return std::nullopt;
     }
 
-    for (const auto &path: display_config->paths) {
+    for (const auto &path : display_config->paths) {
       if (same_luid(path.targetInfo.adapterId, luid) && path.targetInfo.id == target_id) {
         return path.sourceInfo.id;
       }
@@ -1391,7 +1390,7 @@ namespace {
     LPWSTR *value_ {};
   };
 
-  using ColorProfileGetDisplayDefaultFn = HRESULT (WINAPI *)(
+  using ColorProfileGetDisplayDefaultFn = HRESULT(WINAPI *)(
     WCS_PROFILE_MANAGEMENT_SCOPE,
     LUID,
     UINT32,
@@ -1399,19 +1398,19 @@ namespace {
     COLORPROFILESUBTYPE,
     LPWSTR *
   );
-  using ColorProfileGetDisplayListFn = HRESULT (WINAPI *)(
+  using ColorProfileGetDisplayListFn = HRESULT(WINAPI *)(
     WCS_PROFILE_MANAGEMENT_SCOPE,
     LUID,
     UINT32,
     LPWSTR **,
     PDWORD
   );
-  using ColorProfileGetDisplayUserScopeFn = HRESULT (WINAPI *)(
+  using ColorProfileGetDisplayUserScopeFn = HRESULT(WINAPI *)(
     LUID,
     UINT32,
     WCS_PROFILE_MANAGEMENT_SCOPE *
   );
-  using ColorProfileAddDisplayAssociationFn = HRESULT (WINAPI *)(
+  using ColorProfileAddDisplayAssociationFn = HRESULT(WINAPI *)(
     WCS_PROFILE_MANAGEMENT_SCOPE,
     PCWSTR,
     LUID,
@@ -1531,7 +1530,7 @@ namespace {
 
     std::size_t active_paths = 0;
     std::size_t queried = 0;
-    for (const auto &path: display_config->paths) {
+    for (const auto &path : display_config->paths) {
       if ((path.flags & DISPLAYCONFIG_PATH_ACTIVE) == 0) {
         continue;
       }
@@ -1674,10 +1673,7 @@ namespace {
         mode_enumeration_limit_reached = false;
         break;
       }
-      if (enumerated.dmPelsWidth == width &&
-          enumerated.dmPelsHeight == height &&
-          enumerated.dmDisplayFrequency == refresh_hz &&
-          matching_modes != (std::numeric_limits<DWORD>::max)()) {
+      if (enumerated.dmPelsWidth == width && enumerated.dmPelsHeight == height && enumerated.dmDisplayFrequency == refresh_hz && matching_modes != (std::numeric_limits<DWORD>::max)()) {
         ++matching_modes;
       }
     }
@@ -2077,9 +2073,11 @@ int main(const int argc, char **argv) {
       restore.display_count = before.value.current_display_count;
       return client.set_permanent_display_count(restore);
     };
+
     struct RestorePermanentCountOnExit {
       bool &restore_needed;
       const std::function<vdd::ControlResult<vdd::PermanentDisplayCountResult>()> restore;
+
       ~RestorePermanentCountOnExit() {
         if (restore_needed) {
           (void) restore();
@@ -2119,9 +2117,7 @@ int main(const int argc, char **argv) {
     std::uint32_t width {};
     std::uint32_t height {};
     std::uint32_t refresh_hz {};
-    if (!read_u32_arg(argc, argv, 2, 1920u, "width", width) ||
-        !read_u32_arg(argc, argv, 3, 1080u, "height", height) ||
-        !read_u32_arg(argc, argv, 4, 60u, "refresh_hz", refresh_hz)) {
+    if (!read_u32_arg(argc, argv, 2, 1920u, "width", width) || !read_u32_arg(argc, argv, 3, 1080u, "height", height) || !read_u32_arg(argc, argv, 4, 60u, "refresh_hz", refresh_hz)) {
       return 2;
     }
     const auto request = make_temporary_request(width, height, refresh_hz);
@@ -2176,9 +2172,7 @@ int main(const int argc, char **argv) {
     std::uint32_t width {};
     std::uint32_t height {};
     std::uint32_t refresh_hz {};
-    if (!read_u32_arg(argc, argv, 2, 1920u, "width", width) ||
-        !read_u32_arg(argc, argv, 3, 1080u, "height", height) ||
-        !read_u32_arg(argc, argv, 4, 60u, "refresh_hz", refresh_hz)) {
+    if (!read_u32_arg(argc, argv, 2, 1920u, "width", width) || !read_u32_arg(argc, argv, 3, 1080u, "height", height) || !read_u32_arg(argc, argv, 4, 60u, "refresh_hz", refresh_hz)) {
       return 2;
     }
     const auto request = make_temporary_request(width, height, refresh_hz);
@@ -2264,10 +2258,7 @@ int main(const int argc, char **argv) {
     std::uint32_t height {};
     std::uint32_t refresh_hz {};
     std::uint32_t timeout_ms {};
-    if (!read_u32_arg(argc, argv, 2, 1920u, "width", width) ||
-        !read_u32_arg(argc, argv, 3, 1080u, "height", height) ||
-        !read_u32_arg(argc, argv, 4, 60u, "refresh_hz", refresh_hz) ||
-        !read_u32_arg(argc, argv, 5, 3'000u, "timeout_ms", timeout_ms)) {
+    if (!read_u32_arg(argc, argv, 2, 1920u, "width", width) || !read_u32_arg(argc, argv, 3, 1080u, "height", height) || !read_u32_arg(argc, argv, 4, 60u, "refresh_hz", refresh_hz) || !read_u32_arg(argc, argv, 5, 3'000u, "timeout_ms", timeout_ms)) {
       return 2;
     }
     auto request = make_temporary_request(width, height, refresh_hz);
@@ -2299,10 +2290,7 @@ int main(const int argc, char **argv) {
       return fail("query expired lease failed", expired);
     }
 
-    if (active.value.lease_exists == 0 ||
-        active.value.temporary_display_count != 1 ||
-        expired.value.lease_exists != 0 ||
-        expired.value.temporary_display_count != 0) {
+    if (active.value.lease_exists == 0 || active.value.temporary_display_count != 1 || expired.value.lease_exists != 0 || expired.value.temporary_display_count != 0) {
       (void) client.remove_temporary_display({vdd::kApiNamespaceGuid, request.lease_id, request.display_id});
       std::cerr << "lease expiry state mismatch"
                 << " active_exists=" << active.value.lease_exists
@@ -2327,8 +2315,7 @@ int main(const int argc, char **argv) {
     }
     std::uint32_t count {};
     std::uint32_t timeout_ms {};
-    if (!read_u32_arg(argc, argv, 2, 3u, "count", count) ||
-        !read_u32_arg(argc, argv, 3, 3'000u, "timeout_ms", timeout_ms)) {
+    if (!read_u32_arg(argc, argv, 2, 3u, "count", count) || !read_u32_arg(argc, argv, 3, 3'000u, "timeout_ms", timeout_ms)) {
       return 2;
     }
     if (count == 0 || count > 8) {
@@ -2347,12 +2334,7 @@ int main(const int argc, char **argv) {
     created_displays.reserve(count);
     connector_indexes.reserve(count);
     for (std::uint32_t index = 0; index < count; ++index) {
-      constexpr std::array<std::pair<std::uint32_t, std::uint32_t>, 4> kSizes {{
-        {1280u, 720u},
-        {1920u, 1080u},
-        {2560u, 1440u},
-        {3840u, 2160u}
-      }};
+      constexpr std::array<std::pair<std::uint32_t, std::uint32_t>, 4> kSizes {{{1280u, 720u}, {1920u, 1080u}, {2560u, 1440u}, {3840u, 2160u}}};
       const auto [width, height] = kSizes[index % kSizes.size()];
       auto request = make_temporary_request(width, height, index % 2 == 0 ? 60u : 120u);
       request.lease_id = lease_id;
@@ -2420,7 +2402,7 @@ int main(const int argc, char **argv) {
               << " count=" << count
               << " effective_timeout_ms=" << active.value.effective_timeout_ms
               << " expired=1";
-    for (const auto connector_index: connector_indexes) {
+    for (const auto connector_index : connector_indexes) {
       std::cout << " connector_index=" << connector_index;
     }
     std::cout << '\n';
@@ -2435,10 +2417,7 @@ int main(const int argc, char **argv) {
     std::uint32_t height {};
     std::uint32_t refresh_hz {};
     std::uint32_t timeout_ms {};
-    if (!read_u32_arg(argc, argv, 2, 1920u, "width", width) ||
-        !read_u32_arg(argc, argv, 3, 1080u, "height", height) ||
-        !read_u32_arg(argc, argv, 4, 60u, "refresh_hz", refresh_hz) ||
-        !read_u32_arg(argc, argv, 5, 30'000u, "timeout_ms", timeout_ms)) {
+    if (!read_u32_arg(argc, argv, 2, 1920u, "width", width) || !read_u32_arg(argc, argv, 3, 1080u, "height", height) || !read_u32_arg(argc, argv, 4, 60u, "refresh_hz", refresh_hz) || !read_u32_arg(argc, argv, 5, 30'000u, "timeout_ms", timeout_ms)) {
       return 2;
     }
 
@@ -2521,10 +2500,7 @@ int main(const int argc, char **argv) {
       std::cerr << "Windows rejected both retained identity HDR and Advanced Color enable requests\n";
       return 1;
     }
-    if (first_after_color->limited_by_policy ||
-        !first_after_color->supported ||
-        !first_after_color->hdr_enabled ||
-        first_after_color->bits_per_color_channel < 10) {
+    if (first_after_color->limited_by_policy || !first_after_color->supported || !first_after_color->hdr_enabled || first_after_color->bits_per_color_channel < 10) {
       (void) remove_first();
       std::cerr << "retained identity display did not enter HDR 10-bit mode after request\n";
       return 1;
@@ -2594,8 +2570,7 @@ int main(const int argc, char **argv) {
       (void) client.feed_lease(filler_lease);
     };
 
-    if (second.value.connector_index != first.value.connector_index ||
-        second.value.target_id != first.value.target_id) {
+    if (second.value.connector_index != first.value.connector_index || second.value.target_id != first.value.target_id) {
       (void) cleanup_second();
       (void) client.release_lease(filler_lease);
       std::cerr << "retained identity changed connector/target"
@@ -2630,11 +2605,7 @@ int main(const int argc, char **argv) {
       return 1;
     }
     print_advanced_color(*restored_color);
-    if (restored_color->limited_by_policy ||
-        !restored_color->supported ||
-        !restored_color->hdr_supported ||
-        !restored_color->hdr_enabled ||
-        restored_color->bits_per_color_channel < 10) {
+    if (restored_color->limited_by_policy || !restored_color->supported || !restored_color->hdr_supported || !restored_color->hdr_enabled || restored_color->bits_per_color_channel < 10) {
       (void) cleanup_second();
       (void) client.release_lease(filler_lease);
       std::cerr << "HDR profile was not retained for recreated temporary display\n";
@@ -2676,10 +2647,7 @@ int main(const int argc, char **argv) {
     std::uint32_t height {};
     std::uint32_t refresh_hz {};
     std::uint32_t timeout_ms {};
-    if (!read_u32_arg(argc, argv, 2, 1920u, "width", width) ||
-        !read_u32_arg(argc, argv, 3, 1080u, "height", height) ||
-        !read_u32_arg(argc, argv, 4, 60u, "refresh_hz", refresh_hz) ||
-        !read_u32_arg(argc, argv, 5, 10'000u, "timeout_ms", timeout_ms)) {
+    if (!read_u32_arg(argc, argv, 2, 1920u, "width", width) || !read_u32_arg(argc, argv, 3, 1080u, "height", height) || !read_u32_arg(argc, argv, 4, 60u, "refresh_hz", refresh_hz) || !read_u32_arg(argc, argv, 5, 10'000u, "timeout_ms", timeout_ms)) {
       return 2;
     }
     auto request = make_temporary_request(width, height, refresh_hz);
@@ -2764,10 +2732,7 @@ int main(const int argc, char **argv) {
     std::uint32_t width {};
     std::uint32_t height {};
     std::uint32_t refresh_hz {};
-    if (!read_u32_arg(argc, argv, 2, 10u, "iterations", iterations) ||
-        !read_u32_arg(argc, argv, 3, 1280u, "width", width) ||
-        !read_u32_arg(argc, argv, 4, 720u, "height", height) ||
-        !read_u32_arg(argc, argv, 5, 60u, "refresh_hz", refresh_hz)) {
+    if (!read_u32_arg(argc, argv, 2, 10u, "iterations", iterations) || !read_u32_arg(argc, argv, 3, 1280u, "width", width) || !read_u32_arg(argc, argv, 4, 720u, "height", height) || !read_u32_arg(argc, argv, 5, 60u, "refresh_hz", refresh_hz)) {
       return 2;
     }
     if (iterations == 0) {
@@ -2900,10 +2865,7 @@ int main(const int argc, char **argv) {
     std::uint32_t height {};
     std::uint32_t refresh_hz {};
     std::uint32_t timeout_ms {};
-    if (!read_u32_arg(argc, argv, 2, 1920u, "width", width) ||
-        !read_u32_arg(argc, argv, 3, 1080u, "height", height) ||
-        !read_u32_arg(argc, argv, 4, 60u, "refresh_hz", refresh_hz) ||
-        !read_u32_arg(argc, argv, 5, 3'000u, "timeout_ms", timeout_ms)) {
+    if (!read_u32_arg(argc, argv, 2, 1920u, "width", width) || !read_u32_arg(argc, argv, 3, 1080u, "height", height) || !read_u32_arg(argc, argv, 4, 60u, "refresh_hz", refresh_hz) || !read_u32_arg(argc, argv, 5, 3'000u, "timeout_ms", timeout_ms)) {
       return 2;
     }
     auto request = make_temporary_request(width, height, refresh_hz);
@@ -3010,10 +2972,7 @@ int main(const int argc, char **argv) {
       std::cerr << "Windows rejected both QA HDR and Advanced Color enable requests\n";
       return 1;
     }
-    if (after_color->limited_by_policy ||
-        !after_color->supported ||
-        !after_color->hdr_enabled ||
-        after_color->bits_per_color_channel < 10) {
+    if (after_color->limited_by_policy || !after_color->supported || !after_color->hdr_enabled || after_color->bits_per_color_channel < 10) {
       (void) cleanup_created();
       std::cerr << "QA display did not enter HDR 10-bit mode after request\n";
       return 1;

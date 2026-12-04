@@ -92,11 +92,7 @@ namespace virtual_display::driver {
     std::size_t offset {};
     std::uint32_t schema_version {};
     std::uint32_t profile_count {};
-    if (!read_u32(blob, offset, schema_version) ||
-        !read_u32(blob, offset, profile_count) ||
-        schema_version != kWindowsDriverPersistentStateSchemaVersion ||
-        profile_count > kWindowsDriverMaxTemporaryDisplays ||
-        blob.size() != kTemporaryDisplayProfilesHeaderBytes + profile_count * kTemporaryDisplayProfileBytes) {
+    if (!read_u32(blob, offset, schema_version) || !read_u32(blob, offset, profile_count) || schema_version != kWindowsDriverPersistentStateSchemaVersion || profile_count > kWindowsDriverMaxTemporaryDisplays || blob.size() != kTemporaryDisplayProfilesHeaderBytes + profile_count * kTemporaryDisplayProfileBytes) {
       return std::nullopt;
     }
 
@@ -104,12 +100,7 @@ namespace virtual_display::driver {
     profiles.reserve(profile_count);
     for (std::uint32_t index = 0; index < profile_count; ++index) {
       TemporaryDisplayProfile profile {};
-      if (!read_u64(blob, offset, profile.display_id) ||
-          !read_u32(blob, offset, profile.connector_index) ||
-          !read_guid(blob, offset, profile.container_id) ||
-          !read_u32(blob, offset, profile.edid_product_code) ||
-          !read_u32(blob, offset, profile.edid_serial_number) ||
-          !valid_temporary_display_profile(profile.display_id, profile.connector_index)) {
+      if (!read_u64(blob, offset, profile.display_id) || !read_u32(blob, offset, profile.connector_index) || !read_guid(blob, offset, profile.container_id) || !read_u32(blob, offset, profile.edid_product_code) || !read_u32(blob, offset, profile.edid_serial_number) || !valid_temporary_display_profile(profile.display_id, profile.connector_index)) {
         return std::nullopt;
       }
 
@@ -126,7 +117,7 @@ namespace virtual_display::driver {
     blob.reserve(kTemporaryDisplayProfilesHeaderBytes + profiles.size() * kTemporaryDisplayProfileBytes);
     append_u32(blob, kWindowsDriverPersistentStateSchemaVersion);
     append_u32(blob, static_cast<std::uint32_t>(profiles.size()));
-    for (const auto &entry: profiles) {
+    for (const auto &entry : profiles) {
       append_u64(blob, entry.display_id);
       append_u32(blob, entry.connector_index);
       append_guid(blob, entry.container_id);
@@ -196,7 +187,7 @@ namespace virtual_display::driver {
     const std::span<const TemporaryDisplayProfile> profiles
   ) {
     std::map<std::uint64_t, std::uint32_t> reservations;
-    for (const auto &profile: profiles) {
+    for (const auto &profile : profiles) {
       reservations.emplace(profile.display_id, profile.connector_index);
     }
     return reservations;

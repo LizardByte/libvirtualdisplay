@@ -32,29 +32,26 @@
 // No driver test-signing or reboot needed (Microsoft-whitelisted IddCx driver).
 
 #ifndef NOMINMAX
-#define NOMINMAX
+  #define NOMINMAX
 #endif
-#include <windows.h>
-
-#include <d3d11.h>
-#include <dxgi1_6.h>
-#include <wrl/client.h>
-
-#include <virtual_display/driver/control_client.h>
-#include <virtual_display/driver/control_protocol.h>
-#include <virtual_display/driver/windows_control_client.h>
-
 #include <atomic>
 #include <chrono>
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <d3d11.h>
+#include <dxgi1_6.h>
 #include <mutex>
 #include <random>
 #include <string>
 #include <thread>
 #include <vector>
+#include <virtual_display/driver/control_client.h>
+#include <virtual_display/driver/control_protocol.h>
+#include <virtual_display/driver/windows_control_client.h>
+#include <windows.h>
+#include <wrl/client.h>
 
 using Microsoft::WRL::ComPtr;
 namespace vd = virtual_display::driver;
@@ -141,10 +138,13 @@ namespace {
       if (label && now > deadline) {
         const long long stuck_ms = (now - g_op_started.load(std::memory_order_acquire)) / 1000000LL;
         if (!flagged || flagged_label != label) {
-          logmsg("*** HANG DETECTED *** operation '%s' in flight for %lld ms (exceeded its bound). "
-                 "User-mode signature of the teardown wedge - capture a full dump of this process AND the "
-                 "WUDFHost now.",
-                 label, stuck_ms);
+          logmsg(
+            "*** HANG DETECTED *** operation '%s' in flight for %lld ms (exceeded its bound). "
+            "User-mode signature of the teardown wedge - capture a full dump of this process AND the "
+            "WUDFHost now.",
+            label,
+            stuck_ms
+          );
           flagged = true;
           flagged_label = label;
         } else if (stuck_ms % 10000 < 600) {
@@ -158,13 +158,19 @@ namespace {
 
       if (sclock::now() - last_heartbeat >= std::chrono::seconds(5)) {
         last_heartbeat = sclock::now();
-        logmsg("heartbeat: sessions=%llu alt_tabs=%llu capture_reinits=%llu render_reinits=%llu frames=%llu "
-               "access_lost=%llu create_fail=%llu transport_fail=%llu%s",
-               (unsigned long long) g_sessions.load(), (unsigned long long) g_alttabs.load(),
-               (unsigned long long) g_capture_reinits.load(), (unsigned long long) g_render_reinits.load(),
-               (unsigned long long) g_capture_frames.load(), (unsigned long long) g_access_lost.load(),
-               (unsigned long long) g_create_fail.load(), (unsigned long long) g_transport_fail.load(),
-               label ? " (op in flight)" : "");
+        logmsg(
+          "heartbeat: sessions=%llu alt_tabs=%llu capture_reinits=%llu render_reinits=%llu frames=%llu "
+          "access_lost=%llu create_fail=%llu transport_fail=%llu%s",
+          (unsigned long long) g_sessions.load(),
+          (unsigned long long) g_alttabs.load(),
+          (unsigned long long) g_capture_reinits.load(),
+          (unsigned long long) g_render_reinits.load(),
+          (unsigned long long) g_capture_frames.load(),
+          (unsigned long long) g_access_lost.load(),
+          (unsigned long long) g_create_fail.load(),
+          (unsigned long long) g_transport_fail.load(),
+          label ? " (op in flight)" : ""
+        );
       }
     }
   }
@@ -258,7 +264,9 @@ namespace {
       ref_ = std::move(ref);
       stop_.store(false, std::memory_order_release);
       reinit_.store(true, std::memory_order_release);
-      thread_ = std::thread([this]() { run(); });
+      thread_ = std::thread([this]() {
+        run();
+      });
     }
 
     void request_reinit() {
@@ -292,16 +300,14 @@ namespace {
         D3D_FEATURE_LEVEL_10_0,
       };
       D3D_FEATURE_LEVEL got {};
-      HRESULT hr = D3D11CreateDevice(ref_.adapter.Get(), D3D_DRIVER_TYPE_UNKNOWN, nullptr, 0, levels,
-                                     ARRAYSIZE(levels), D3D11_SDK_VERSION, &dev_, &got, &ctx_);
+      HRESULT hr = D3D11CreateDevice(ref_.adapter.Get(), D3D_DRIVER_TYPE_UNKNOWN, nullptr, 0, levels, ARRAYSIZE(levels), D3D11_SDK_VERSION, &dev_, &got, &ctx_);
       if (FAILED(hr)) {
         return false;
       }
 
       ComPtr<IDXGIOutput5> output5;
       if (SUCCEEDED(ref_.output.As(&output5))) {
-        const DXGI_FORMAT formats[] {DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_R10G10B10A2_UNORM,
-                                     DXGI_FORMAT_R16G16B16A16_FLOAT};
+        const DXGI_FORMAT formats[] {DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_R10G10B10A2_UNORM, DXGI_FORMAT_R16G16B16A16_FLOAT};
         for (int attempt = 0; attempt < 2; ++attempt) {
           hr = output5->DuplicateOutput1(dev_.Get(), 0, ARRAYSIZE(formats), formats, &dup_);
           if (SUCCEEDED(hr)) {
@@ -394,7 +400,9 @@ namespace {
       hold_ms_ = hold_ms;
       mode_ = mode;
       stop_.store(false, std::memory_order_release);
-      thread_ = std::thread([this]() { run(); });
+      thread_ = std::thread([this]() {
+        run();
+      });
     }
 
     void stop_and_join() {
@@ -444,16 +452,14 @@ namespace {
 
       const D3D_FEATURE_LEVEL levels[] {D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_1};
       D3D_FEATURE_LEVEL got {};
-      if (FAILED(D3D11CreateDevice(ref_.adapter.Get(), D3D_DRIVER_TYPE_UNKNOWN, nullptr, 0, levels,
-                                   ARRAYSIZE(levels), D3D11_SDK_VERSION, &dev_, &got, &ctx_))) {
+      if (FAILED(D3D11CreateDevice(ref_.adapter.Get(), D3D_DRIVER_TYPE_UNKNOWN, nullptr, 0, levels, ARRAYSIZE(levels), D3D11_SDK_VERSION, &dev_, &got, &ctx_))) {
         return false;
       }
 
       ComPtr<IDXGIDevice> dxgi_dev;
       ComPtr<IDXGIAdapter> adap;
       ComPtr<IDXGIFactory2> factory;
-      if (FAILED(dev_.As(&dxgi_dev)) || FAILED(dxgi_dev->GetAdapter(&adap)) ||
-          FAILED(adap->GetParent(IID_PPV_ARGS(&factory)))) {
+      if (FAILED(dev_.As(&dxgi_dev)) || FAILED(dxgi_dev->GetAdapter(&adap)) || FAILED(adap->GetParent(IID_PPV_ARGS(&factory)))) {
         return false;
       }
 
@@ -522,8 +528,7 @@ namespace {
       if (active_) {
         ScopedOp op {"game_alttab_in", 15};
         ShowWindow(hwnd_, SW_RESTORE);
-        SetWindowPos(hwnd_, HWND_TOPMOST, ref_.left, ref_.top, static_cast<int>(ref_.width),
-                     static_cast<int>(ref_.height), SWP_SHOWWINDOW);
+        SetWindowPos(hwnd_, HWND_TOPMOST, ref_.left, ref_.top, static_cast<int>(ref_.width), static_cast<int>(ref_.height), SWP_SHOWWINDOW);
         SetForegroundWindow(hwnd_);
       } else {
         ScopedOp op {"game_alttab_out", 15};
@@ -553,9 +558,7 @@ namespace {
       // Allow our (SYSTEM) process to take/relinquish foreground so independent flip
       // promotes/demotes on the alt-tab toggle.
       SystemParametersInfoW(SPI_SETFOREGROUNDLOCKTIMEOUT, 0, reinterpret_cast<PVOID>(0), SPIF_SENDCHANGE);
-      hwnd_ = CreateWindowExW(0, L"AltTabStressGame", L"AltTabStress Game", WS_POPUP | WS_VISIBLE, ref_.left,
-                              ref_.top, static_cast<int>(ref_.width), static_cast<int>(ref_.height), nullptr,
-                              nullptr, GetModuleHandleW(nullptr), nullptr);
+      hwnd_ = CreateWindowExW(0, L"AltTabStressGame", L"AltTabStress Game", WS_POPUP | WS_VISIBLE, ref_.left, ref_.top, static_cast<int>(ref_.width), static_cast<int>(ref_.height), nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
       if (!hwnd_) {
         logmsg("game: CreateWindow failed err=%lu", GetLastError());
         return;
@@ -635,11 +638,11 @@ namespace {
   // --------------------------------------------------------------- session --
 
   struct Args {
-    int minutes = 0;            // 0 == run until Ctrl+C
-    int session_seconds = 6;    // how long a "stream" stays connected
+    int minutes = 0;  // 0 == run until Ctrl+C
+    int session_seconds = 6;  // how long a "stream" stays connected
     int fullscreen_hold_ms = 150;  // dwell time per game/desktop state (the alt-tab cadence)
     int session_gap_ms = 150;
-    int mode = 0;               // 0 = borderless windowed (confirmed repro), 1 = exclusive fullscreen
+    int mode = 0;  // 0 = borderless windowed (confirmed repro), 1 = exclusive fullscreen
     UINT width = 1920;
     UINT height = 1080;
     UINT refresh_millihz = 60000;
@@ -671,9 +674,7 @@ namespace {
         if (created.status == vd::ControlStatus::TransportFailed) {
           g_transport_fail.fetch_add(1, std::memory_order_relaxed);
         }
-        logmsg("create_temporary_display failed: status=%s native_error=%lu (display_id=%llu)",
-               vd::to_string(created.status), (unsigned long) created.native_error,
-               (unsigned long long) display_id);
+        logmsg("create_temporary_display failed: status=%s native_error=%lu (display_id=%llu)", vd::to_string(created.status), (unsigned long) created.native_error, (unsigned long long) display_id);
         return;
       }
       create_value = created.value;
@@ -759,8 +760,7 @@ namespace {
       rel.requested_timeout_ms = 30000;
       auto released = client.release_lease(rel);
       if (!released.ok()) {
-        logmsg("release_lease failed: status=%s native_error=%lu", vd::to_string(released.status),
-               (unsigned long) released.native_error);
+        logmsg("release_lease failed: status=%s native_error=%lu", vd::to_string(released.status), (unsigned long) released.native_error);
         if (released.status == vd::ControlStatus::TransportFailed) {
           g_transport_fail.fetch_add(1, std::memory_order_relaxed);
         }
@@ -818,16 +818,16 @@ int main(int argc, char **argv) {
   SetConsoleCtrlHandler(ctrl_handler, TRUE);
   std::thread wd(watchdog_thread);
 
-  logmsg("alttab_stress starting. game=%s run=%s session=%ds hold=%dms gap=%dms vd=%ux%u@%umHz",
-         args.mode == 1 ? "exclusive-fullscreen" : "borderless-windowed",
-         args.minutes > 0 ? "timed" : "until-ctrl-c", args.session_seconds, args.fullscreen_hold_ms,
-         args.session_gap_ms, args.width, args.height, args.refresh_millihz);
+  logmsg("alttab_stress starting. game=%s run=%s session=%ds hold=%dms gap=%dms vd=%ux%u@%umHz", args.mode == 1 ? "exclusive-fullscreen" : "borderless-windowed", args.minutes > 0 ? "timed" : "until-ctrl-c", args.session_seconds, args.fullscreen_hold_ms, args.session_gap_ms, args.width, args.height, args.refresh_millihz);
 
   auto opened = vd::open_first_control_device();
   if (!opened.ok()) {
-    logmsg("FATAL: could not open the virtual-display control device (status=%s native_error=%lu). "
-           "Run as LocalSystem (PsExec -s -i); the device SDDL grants only SY + the broker.",
-           vd::to_string(opened.status), (unsigned long) opened.native_error);
+    logmsg(
+      "FATAL: could not open the virtual-display control device (status=%s native_error=%lu). "
+      "Run as LocalSystem (PsExec -s -i); the device SDDL grants only SY + the broker.",
+      vd::to_string(opened.status),
+      (unsigned long) opened.native_error
+    );
     g_stop.store(true, std::memory_order_release);
     if (wd.joinable()) {
       wd.join();
@@ -852,15 +852,13 @@ int main(int argc, char **argv) {
       vd::SetRenderAdapterRequest sra {};
       sra.adapter_luid = luid;
       auto r = client.set_render_adapter(sra);
-      logmsg("set_render_adapter(luid=%ld:%lu) -> %s", (long) luid.high_part, (unsigned long) luid.low_part,
-             r.ok() ? "ok" : vd::to_string(r.status));
+      logmsg("set_render_adapter(luid=%ld:%lu) -> %s", (long) luid.high_part, (unsigned long) luid.low_part, r.ok() ? "ok" : vd::to_string(r.status));
     }
   }
 
   std::mt19937_64 rng {static_cast<std::uint64_t>(GetCurrentProcessId()) ^ static_cast<std::uint64_t>(now_ns())};
 
-  const auto run_deadline = args.minutes > 0 ? sclock::now() + std::chrono::minutes(args.minutes)
-                                             : sclock::time_point::max();
+  const auto run_deadline = args.minutes > 0 ? sclock::now() + std::chrono::minutes(args.minutes) : sclock::time_point::max();
 
   while (!g_stop.load(std::memory_order_acquire) && sclock::now() < run_deadline) {
     run_session(client, rng, args);
@@ -869,12 +867,18 @@ int main(int argc, char **argv) {
     }
   }
 
-  logmsg("stopping. final: sessions=%llu alt_tabs=%llu capture_reinits=%llu render_reinits=%llu frames=%llu "
-         "access_lost=%llu create_fail=%llu transport_fail=%llu",
-         (unsigned long long) g_sessions.load(), (unsigned long long) g_alttabs.load(),
-         (unsigned long long) g_capture_reinits.load(), (unsigned long long) g_render_reinits.load(),
-         (unsigned long long) g_capture_frames.load(), (unsigned long long) g_access_lost.load(),
-         (unsigned long long) g_create_fail.load(), (unsigned long long) g_transport_fail.load());
+  logmsg(
+    "stopping. final: sessions=%llu alt_tabs=%llu capture_reinits=%llu render_reinits=%llu frames=%llu "
+    "access_lost=%llu create_fail=%llu transport_fail=%llu",
+    (unsigned long long) g_sessions.load(),
+    (unsigned long long) g_alttabs.load(),
+    (unsigned long long) g_capture_reinits.load(),
+    (unsigned long long) g_render_reinits.load(),
+    (unsigned long long) g_capture_frames.load(),
+    (unsigned long long) g_access_lost.load(),
+    (unsigned long long) g_create_fail.load(),
+    (unsigned long long) g_transport_fail.load()
+  );
 
   g_stop.store(true, std::memory_order_release);
   if (wd.joinable()) {

@@ -41,9 +41,7 @@ namespace virtual_display::driver {
       previous_publication->disable();
     }
     const auto publication = std::make_shared<FrameRingPublication>();
-    rings_.insert_or_assign(owner.display.display_id, Entry {
-      owner, {owner.display_generation, generation, resources, publication}
-    });
+    rings_.insert_or_assign(owner.display.display_id, Entry {owner, {owner.display_generation, generation, resources, publication}});
     ++next_ring_generation_;
     return {FrameRingRegistrationStatus::Success, generation};
   }
@@ -80,8 +78,7 @@ namespace virtual_display::driver {
     const std::uint64_t ring_generation
   ) {
     const auto entry = rings_.find(display_id);
-    if (entry == rings_.end() || entry->second.snapshot.display_generation != display_generation ||
-        entry->second.snapshot.ring_generation != ring_generation) {
+    if (entry == rings_.end() || entry->second.snapshot.display_generation != display_generation || entry->second.snapshot.ring_generation != ring_generation) {
       return false;
     }
     entry->second.snapshot.retire_publication();
@@ -100,7 +97,7 @@ namespace virtual_display::driver {
   }
 
   void FrameRingLifetime::reset() {
-    for (const auto &[_, entry]: rings_) {
+    for (const auto &[_, entry] : rings_) {
       entry.snapshot.retire_publication();
     }
     rings_.clear();

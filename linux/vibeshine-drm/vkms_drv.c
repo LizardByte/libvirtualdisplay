@@ -55,10 +55,10 @@
 #include "vibeshine_drm_compat.h"
 #include "vibeshine_drm_version.h"
 
-#define DRIVER_NAME	"vibeshine_drm"
-#define DRIVER_DESC	"Vibeshine HDR Virtual Display"
-#define DRIVER_MAJOR	1
-#define DRIVER_MINOR	5
+#define DRIVER_NAME "vibeshine_drm"
+#define DRIVER_DESC "Vibeshine HDR Virtual Display"
+#define DRIVER_MAJOR 1
+#define DRIVER_MINOR 5
 
 static struct vkms_config *default_config;
 
@@ -68,7 +68,8 @@ MODULE_PARM_DESC(enable_cursor, "Enable/Disable cursor support");
 
 static bool enable_writeback;
 module_param_named(enable_writeback, enable_writeback, bool, 0444);
-MODULE_PARM_DESC(enable_writeback, "Enable/Disable writeback connector support");
+MODULE_PARM_DESC(enable_writeback,
+		 "Enable/Disable writeback connector support");
 
 static bool enable_overlay;
 module_param_named(enable_overlay, enable_overlay, bool, 0444);
@@ -76,15 +77,18 @@ MODULE_PARM_DESC(enable_overlay, "Enable/Disable overlay support");
 
 static bool enable_plane_pipeline;
 module_param_named(enable_plane_pipeline, enable_plane_pipeline, bool, 0444);
-MODULE_PARM_DESC(enable_plane_pipeline, "Enable/Disable plane pipeline support");
+MODULE_PARM_DESC(enable_plane_pipeline,
+		 "Enable/Disable plane pipeline support");
 
 static bool create_default_dev = true;
 module_param_named(create_default_dev, create_default_dev, bool, 0444);
 MODULE_PARM_DESC(create_default_dev, "Create or not the default VKMS device");
 
-static long vkms_ioctl(struct file *file, unsigned int command, unsigned long argument);
+static long vkms_ioctl(struct file *file, unsigned int command,
+		       unsigned long argument);
 #ifdef CONFIG_COMPAT
-static long vkms_compat_ioctl(struct file *file, unsigned int command, unsigned long argument);
+static long vkms_compat_ioctl(struct file *file, unsigned int command,
+			      unsigned long argument);
 #endif
 
 static const struct file_operations vkms_driver_fops = {
@@ -105,13 +109,13 @@ static const struct file_operations vkms_driver_fops = {
 	.fop_flags = FOP_UNSIGNED_OFFSET,
 };
 
-#define DRM_IOCTL_VIBESHINE_WAIT_PRESENT \
+#define DRM_IOCTL_VIBESHINE_WAIT_PRESENT                        \
 	DRM_IOWR(DRM_COMMAND_BASE + DRM_VIBESHINE_WAIT_PRESENT, \
 		 struct vibeshine_drm_wait_present)
-#define DRM_IOCTL_VIBESHINE_GET_FRAME \
+#define DRM_IOCTL_VIBESHINE_GET_FRAME                        \
 	DRM_IOWR(DRM_COMMAND_BASE + DRM_VIBESHINE_GET_FRAME, \
 		 struct vibeshine_drm_frame)
-#define DRM_IOCTL_VIBESHINE_GET_PRESENT_TRACE \
+#define DRM_IOCTL_VIBESHINE_GET_PRESENT_TRACE                        \
 	DRM_IOWR(DRM_COMMAND_BASE + DRM_VIBESHINE_GET_PRESENT_TRACE, \
 		 struct vibeshine_drm_present_trace)
 
@@ -144,8 +148,8 @@ static int vkms_wait_present_ioctl(struct drm_device *dev, void *data,
 		request, atomic64_read(&output->present_sequence),
 		output->present_waiters)) {
 	case VIBESHINE_DRM_PRESENT_REJECT_BUSY:
-			spin_unlock_irq(&output->present_lock);
-			return -EBUSY;
+		spin_unlock_irq(&output->present_lock);
+		return -EBUSY;
 	case VIBESHINE_DRM_PRESENT_REGISTER_WAITER:
 		output->present_waiters++;
 		waiter_registered = true;
@@ -158,7 +162,8 @@ static int vkms_wait_present_ioctl(struct drm_device *dev, void *data,
 	if (waiter_registered) {
 		wait_result = wait_event_interruptible_timeout(
 			output->present_waitq,
-			atomic64_read(&output->present_sequence) != requested_sequence,
+			atomic64_read(&output->present_sequence) !=
+				requested_sequence,
 			msecs_to_jiffies(request->timeout_ms));
 
 		spin_lock_irq(&output->present_lock);
@@ -190,8 +195,8 @@ static bool vkms_frame_request_valid(const struct vibeshine_drm_frame *request)
 	return !memcmp(request, &expected, sizeof(expected));
 }
 
-static bool
-vkms_present_trace_request_valid(const struct vibeshine_drm_present_trace *request)
+static bool vkms_present_trace_request_valid(
+	const struct vibeshine_drm_present_trace *request)
 {
 	struct vibeshine_drm_present_trace expected = {
 		.abi_version = VIBESHINE_DRM_TRACE_ABI_VERSION,
@@ -228,7 +233,8 @@ static int vkms_get_present_trace_ioctl(struct drm_device *dev, void *data,
 	current_sequence = atomic64_read(&output->present_sequence);
 	first_sequence = request->after_sequence + 1;
 	if (current_sequence >= VIBESHINE_DRM_TRACE_HISTORY_SIZE) {
-		u64 oldest_sequence = current_sequence - VIBESHINE_DRM_TRACE_HISTORY_SIZE + 1;
+		u64 oldest_sequence =
+			current_sequence - VIBESHINE_DRM_TRACE_HISTORY_SIZE + 1;
 
 		if (first_sequence < oldest_sequence) {
 			first_sequence = oldest_sequence;
@@ -263,14 +269,16 @@ struct vkms_frame_export {
 	bool include_color;
 };
 
-static int vkms_export_read_fence(struct dma_buf *dma_buf, struct vkms_frame_fds *fds)
+static int vkms_export_read_fence(struct dma_buf *dma_buf,
+				  struct vkms_frame_fds *fds)
 {
 	struct dma_fence *fence;
 	struct sync_file *sync_file;
 	int number;
 	int ret;
 
-	ret = dma_resv_get_singleton(dma_buf->resv, DMA_RESV_USAGE_WRITE, &fence);
+	ret = dma_resv_get_singleton(dma_buf->resv, DMA_RESV_USAGE_WRITE,
+				     &fence);
 	if (ret)
 		return ret;
 	if (!fence)
@@ -285,7 +293,7 @@ static int vkms_export_read_fence(struct dma_buf *dma_buf, struct vkms_frame_fds
 }
 
 static struct dma_buf *vkms_get_frame_dmabuf(struct drm_file *file_priv,
-					  struct drm_gem_object *obj)
+					     struct drm_gem_object *obj)
 {
 	struct dma_buf *dma_buf;
 	u32 handle;
@@ -314,7 +322,7 @@ static struct dma_buf *vkms_get_frame_dmabuf(struct drm_file *file_priv,
 		return ERR_PTR(ret);
 
 	dma_buf = drm_gem_prime_handle_to_dmabuf(obj->dev, file_priv, handle,
-					       DRM_CLOEXEC | DRM_RDWR);
+						 DRM_CLOEXEC | DRM_RDWR);
 	drm_gem_handle_delete(file_priv, handle);
 	return dma_buf;
 }
@@ -338,7 +346,8 @@ u64 vkms_framebuffer_modifier(struct drm_framebuffer *fb)
 {
 	/* Plain AddFB2's zero modifier does not describe imported storage. */
 	return vkms_framebuffer_has_implicit_import(fb) ?
-		DRM_FORMAT_MOD_INVALID : fb->modifier;
+		       DRM_FORMAT_MOD_INVALID :
+		       fb->modifier;
 }
 
 static int vkms_get_frame(struct drm_device *dev, void *data,
@@ -375,9 +384,13 @@ static int vkms_get_frame(struct drm_device *dev, void *data,
 	}
 
 	spin_lock_irq(&output->present_lock);
-	if (leased && !vibeshine_capture_acquire(&output->capture,
-		READ_ONCE(drm_device_to_vkms_device(dev)->capture_stopping) ||
-		!READ_ONCE(drm_device_to_vkms_device(dev)->accepting_commits))) {
+	if (leased &&
+	    !vibeshine_capture_acquire(
+		    &output->capture,
+		    READ_ONCE(
+			    drm_device_to_vkms_device(dev)->capture_stopping) ||
+			    !READ_ONCE(drm_device_to_vkms_device(dev)
+					       ->accepting_commits))) {
 		spin_unlock_irq(&output->present_lock);
 		vkms_capture_lease_put(lease);
 		return -EBUSY;
@@ -386,7 +399,8 @@ static int vkms_get_frame(struct drm_device *dev, void *data,
 	request->timestamp_ns = output->present_timestamp_ns;
 	if (export->include_color) {
 		request->reserved_u32 = output->present_color;
-		memcpy(request->reserved, output->present_hdr_metadata, sizeof(request->reserved));
+		memcpy(request->reserved, output->present_hdr_metadata,
+		       sizeof(request->reserved));
 	}
 	if (output->present_fb) {
 		fb = output->present_fb;
@@ -411,7 +425,7 @@ static int vkms_get_frame(struct drm_device *dev, void *data,
 	}
 
 	request->flags = VIBESHINE_DRM_FRAME_READY |
-		(leased ? VIBESHINE_DRM_FRAME_LEASED : 0);
+			 (leased ? VIBESHINE_DRM_FRAME_LEASED : 0);
 	request->width = fb->width;
 	request->height = fb->height;
 	request->fourcc = fb->format->format;
@@ -440,8 +454,8 @@ static int vkms_get_frame(struct drm_device *dev, void *data,
 				goto out;
 			}
 		}
-		request->dma_buf_fds[i] = vkms_frame_reserve_fd(&export->descriptors,
-							    dma_buf->file);
+		request->dma_buf_fds[i] = vkms_frame_reserve_fd(
+			&export->descriptors, dma_buf->file);
 		if (request->dma_buf_fds[i] < 0) {
 			ret = request->dma_buf_fds[i];
 			dma_buf_put(dma_buf);
@@ -456,7 +470,8 @@ static int vkms_get_frame(struct drm_device *dev, void *data,
 		 * remaining implicit write fence for explicit-sync importers; -1 means
 		 * no wait is required.
 		 */
-		request->sync_file_fds[i] = vkms_export_read_fence(dma_buf, &export->descriptors);
+		request->sync_file_fds[i] =
+			vkms_export_read_fence(dma_buf, &export->descriptors);
 		dma_buf_put(dma_buf);
 		if (request->sync_file_fds[i] < -1) {
 			ret = request->sync_file_fds[i];
@@ -471,21 +486,26 @@ out:
 	return ret;
 }
 
-static int vkms_get_frame_ioctl(struct drm_device *dev, void *data, struct drm_file *file_priv)
+static int vkms_get_frame_ioctl(struct drm_device *dev, void *data,
+				struct drm_file *file_priv)
 {
 	return vkms_get_frame(dev, data, file_priv, false);
 }
 
-#define DRM_IOCTL_VIBESHINE_GET_FRAME_LEASED \
-	DRM_IOWR(DRM_COMMAND_BASE + DRM_VIBESHINE_GET_FRAME_LEASED, struct vibeshine_drm_frame)
-static int vkms_get_frame_leased_ioctl(struct drm_device *dev, void *data, struct drm_file *file_priv)
+#define DRM_IOCTL_VIBESHINE_GET_FRAME_LEASED                        \
+	DRM_IOWR(DRM_COMMAND_BASE + DRM_VIBESHINE_GET_FRAME_LEASED, \
+		 struct vibeshine_drm_frame)
+static int vkms_get_frame_leased_ioctl(struct drm_device *dev, void *data,
+				       struct drm_file *file_priv)
 {
 	return vkms_get_frame(dev, data, file_priv, true);
 }
 
-#define DRM_IOCTL_VIBESHINE_GET_FRAME_COLOR \
-	DRM_IOWR(DRM_COMMAND_BASE + DRM_VIBESHINE_GET_FRAME_COLOR, struct vibeshine_drm_frame)
-static int vkms_get_frame_color_ioctl(struct drm_device *dev, void *data, struct drm_file *file_priv)
+#define DRM_IOCTL_VIBESHINE_GET_FRAME_COLOR                        \
+	DRM_IOWR(DRM_COMMAND_BASE + DRM_VIBESHINE_GET_FRAME_COLOR, \
+		 struct vibeshine_drm_frame)
+static int vkms_get_frame_color_ioctl(struct drm_device *dev, void *data,
+				      struct drm_file *file_priv)
 {
 	struct vkms_frame_export *export = data;
 	int ret;
@@ -509,9 +529,12 @@ static long vkms_frame_ioctl(struct file *file, unsigned int command,
 {
 	struct vkms_frame_export export = {};
 	struct drm_file *client = file->private_data;
-	drm_ioctl_t *operation = command == DRM_IOCTL_VIBESHINE_GET_FRAME_COLOR ?
-		vkms_get_frame_color_ioctl : (command == DRM_IOCTL_VIBESHINE_GET_FRAME_LEASED ?
-		vkms_get_frame_leased_ioctl : vkms_get_frame_ioctl);
+	drm_ioctl_t *operation =
+		command == DRM_IOCTL_VIBESHINE_GET_FRAME_COLOR ?
+			vkms_get_frame_color_ioctl :
+			(command == DRM_IOCTL_VIBESHINE_GET_FRAME_LEASED ?
+				 vkms_get_frame_leased_ioctl :
+				 vkms_get_frame_ioctl);
 	void __user *reply = (void __user *)argument;
 	int entered;
 	long result;
@@ -531,11 +554,12 @@ static long vkms_frame_ioctl(struct file *file, unsigned int command,
 static bool vkms_is_frame_ioctl(unsigned int command)
 {
 	return command == DRM_IOCTL_VIBESHINE_GET_FRAME ||
-		command == DRM_IOCTL_VIBESHINE_GET_FRAME_LEASED ||
-		command == DRM_IOCTL_VIBESHINE_GET_FRAME_COLOR;
+	       command == DRM_IOCTL_VIBESHINE_GET_FRAME_LEASED ||
+	       command == DRM_IOCTL_VIBESHINE_GET_FRAME_COLOR;
 }
 
-static long vkms_ioctl(struct file *file, unsigned int command, unsigned long argument)
+static long vkms_ioctl(struct file *file, unsigned int command,
+		       unsigned long argument)
 {
 	if (vkms_is_frame_ioctl(command))
 		return vkms_frame_ioctl(file, command, argument);
@@ -548,7 +572,8 @@ static long vkms_compat_ioctl(struct file *file, unsigned int command,
 {
 	/* Both private structures use fixed-width fields and have identical layout. */
 	if (vkms_is_frame_ioctl(command))
-		return vkms_frame_ioctl(file, command, (unsigned long)compat_ptr(argument));
+		return vkms_frame_ioctl(file, command,
+					(unsigned long)compat_ptr(argument));
 	return drm_compat_ioctl(file, command, argument);
 }
 #endif
@@ -558,7 +583,8 @@ static const struct drm_ioctl_desc vkms_ioctls[] = {
 	DRM_IOCTL_DEF_DRV(VIBESHINE_GET_FRAME_LEASED, drm_invalid_op, 0),
 	DRM_IOCTL_DEF_DRV(VIBESHINE_WAIT_PRESENT, vkms_wait_present_ioctl, 0),
 	DRM_IOCTL_DEF_DRV(VIBESHINE_GET_FRAME, drm_invalid_op, 0),
-	DRM_IOCTL_DEF_DRV(VIBESHINE_GET_PRESENT_TRACE, vkms_get_present_trace_ioctl, 0),
+	DRM_IOCTL_DEF_DRV(VIBESHINE_GET_PRESENT_TRACE,
+			  vkms_get_present_trace_ioctl, 0),
 };
 
 static bool vkms_commit_touches_crtc(struct drm_atomic_commit *state,
@@ -584,20 +610,21 @@ static bool vkms_commit_touches_crtc(struct drm_atomic_commit *state,
 			return true;
 	}
 
-	for_each_oldnew_connector_in_state(state, connector,
-					   old_connector_state,
-					   new_connector_state, i) {
-		if ((old_connector_state && old_connector_state->crtc == target) ||
-		    (new_connector_state && new_connector_state->crtc == target))
+	for_each_oldnew_connector_in_state(
+		state, connector, old_connector_state, new_connector_state, i) {
+		if ((old_connector_state &&
+		     old_connector_state->crtc == target) ||
+		    (new_connector_state &&
+		     new_connector_state->crtc == target))
 			return true;
 	}
 
 	return false;
 }
 
-static void vkms_snapshot_plane_state(
-	struct drm_plane_state *state,
-	struct vibeshine_drm_plane_snapshot *snapshot)
+static void
+vkms_snapshot_plane_state(struct drm_plane_state *state,
+			  struct vibeshine_drm_plane_snapshot *snapshot)
 {
 	memset(snapshot, 0, sizeof(*snapshot));
 	if (!state)
@@ -633,9 +660,9 @@ static void vkms_snapshot_plane_state(
 	snapshot->scaling_filter = state->scaling_filter;
 }
 
-static void vkms_snapshot_crtc_state(
-	const struct drm_crtc_state *state,
-	struct vibeshine_drm_crtc_snapshot *snapshot)
+static void
+vkms_snapshot_crtc_state(const struct drm_crtc_state *state,
+			 struct vibeshine_drm_crtc_snapshot *snapshot)
 {
 	memset(snapshot, 0, sizeof(*snapshot));
 	if (!state)
@@ -662,9 +689,9 @@ static void vkms_snapshot_crtc_state(
 	snapshot->vrr_enabled = state->vrr_enabled;
 }
 
-static void vkms_snapshot_connector_state(
-	const struct drm_connector_state *state,
-	struct vibeshine_drm_connector_snapshot *snapshot)
+static void
+vkms_snapshot_connector_state(const struct drm_connector_state *state,
+			      struct vibeshine_drm_connector_snapshot *snapshot)
 {
 	memset(snapshot, 0, sizeof(*snapshot));
 	if (!state)
@@ -674,7 +701,8 @@ static void vkms_snapshot_connector_state(
 	snapshot->self_refresh_aware = state->self_refresh_aware;
 	snapshot->crtc = (unsigned long)state->crtc;
 	snapshot->best_encoder = (unsigned long)state->best_encoder;
-	snapshot->hdr_output_metadata = (unsigned long)state->hdr_output_metadata;
+	snapshot->hdr_output_metadata =
+		(unsigned long)state->hdr_output_metadata;
 	snapshot->link_status = state->link_status;
 	snapshot->picture_aspect_ratio = state->picture_aspect_ratio;
 	snapshot->content_type = state->content_type;
@@ -706,7 +734,8 @@ static bool vkms_commit_changes_crtc(struct drm_atomic_commit *state,
 			continue;
 		vkms_snapshot_crtc_state(old_crtc_state, &old_snapshot);
 		vkms_snapshot_crtc_state(new_crtc_state, &new_snapshot);
-		if (vibeshine_drm_crtc_changes_scanout(&old_snapshot, &new_snapshot))
+		if (vibeshine_drm_crtc_changes_scanout(&old_snapshot,
+						       &new_snapshot))
 			return true;
 	}
 
@@ -719,21 +748,27 @@ static bool vkms_commit_changes_crtc(struct drm_atomic_commit *state,
 			continue;
 		vkms_snapshot_plane_state(old_plane_state, &old_snapshot);
 		vkms_snapshot_plane_state(new_plane_state, &new_snapshot);
-		if (vibeshine_drm_plane_changes_scanout(&old_snapshot, &new_snapshot))
+		if (vibeshine_drm_plane_changes_scanout(&old_snapshot,
+							&new_snapshot))
 			return true;
 	}
 
-	for_each_oldnew_connector_in_state(state, connector,
-					   old_connector_state,
-					   new_connector_state, i) {
-		struct vibeshine_drm_connector_snapshot old_snapshot, new_snapshot;
+	for_each_oldnew_connector_in_state(
+		state, connector, old_connector_state, new_connector_state, i) {
+		struct vibeshine_drm_connector_snapshot old_snapshot,
+			new_snapshot;
 
-		if ((!old_connector_state || old_connector_state->crtc != target) &&
-		    (!new_connector_state || new_connector_state->crtc != target))
+		if ((!old_connector_state ||
+		     old_connector_state->crtc != target) &&
+		    (!new_connector_state ||
+		     new_connector_state->crtc != target))
 			continue;
-		vkms_snapshot_connector_state(old_connector_state, &old_snapshot);
-		vkms_snapshot_connector_state(new_connector_state, &new_snapshot);
-		if (vibeshine_drm_connector_changes_scanout(&old_snapshot, &new_snapshot))
+		vkms_snapshot_connector_state(old_connector_state,
+					      &old_snapshot);
+		vkms_snapshot_connector_state(new_connector_state,
+					      &new_snapshot);
+		if (vibeshine_drm_connector_changes_scanout(&old_snapshot,
+							    &new_snapshot))
 			return true;
 	}
 
@@ -743,30 +778,37 @@ static bool vkms_commit_changes_crtc(struct drm_atomic_commit *state,
 /* Connector colour belongs to the completed presentation, not to a later
  * live connector state. The commit retains its blobs until this copy ends.
  * Called under present_lock; never retain a pointer into the atomic state. */
-static void vkms_publish_color(struct drm_atomic_commit *state, struct drm_crtc *crtc,
+static void vkms_publish_color(struct drm_atomic_commit *state,
+			       struct drm_crtc *crtc,
 			       struct vkms_output *output)
 {
 	struct drm_connector *connector;
 	struct drm_connector_state *old_state, *new_state;
 	int i;
 
-	BUILD_BUG_ON(sizeof(struct hdr_output_metadata) != sizeof(output->present_hdr_metadata));
-	for_each_oldnew_connector_in_state(state, connector, old_state, new_state, i) {
+	BUILD_BUG_ON(sizeof(struct hdr_output_metadata) !=
+		     sizeof(output->present_hdr_metadata));
+	for_each_oldnew_connector_in_state(state, connector, old_state,
+					   new_state, i) {
 		const struct hdr_output_metadata *hdr;
 
 		if (!new_state || new_state->crtc != crtc)
 			continue;
 		output->present_color = VIBESHINE_DRM_COLOR_UNKNOWN;
-		memset(output->present_hdr_metadata, 0, sizeof(output->present_hdr_metadata));
+		memset(output->present_hdr_metadata, 0,
+		       sizeof(output->present_hdr_metadata));
 		if (!new_state->hdr_output_metadata) {
-			if (new_state->colorspace == DRM_MODE_COLORIMETRY_DEFAULT)
-				output->present_color = VIBESHINE_DRM_COLOR_SRGB;
+			if (new_state->colorspace ==
+			    DRM_MODE_COLORIMETRY_DEFAULT)
+				output->present_color =
+					VIBESHINE_DRM_COLOR_SRGB;
 			continue;
 		}
 		if (new_state->hdr_output_metadata->length != sizeof(*hdr))
 			continue;
 		hdr = new_state->hdr_output_metadata->data;
-		if (hdr->metadata_type != 0 || hdr->hdmi_metadata_type1.metadata_type != 0 ||
+		if (hdr->metadata_type != 0 ||
+		    hdr->hdmi_metadata_type1.metadata_type != 0 ||
 		    hdr->hdmi_metadata_type1.eotf != 2 ||
 		    new_state->colorspace != DRM_MODE_COLORIMETRY_BT2020_RGB)
 			continue;
@@ -793,11 +835,13 @@ static void vkms_signal_presented_crtcs(struct drm_atomic_commit *state)
 
 		scanout_changed = vkms_commit_changes_crtc(state, crtc);
 		output = drm_crtc_to_vkms_output(crtc);
-		primary_state = drm_atomic_get_new_plane_state(state, crtc->primary);
+		primary_state =
+			drm_atomic_get_new_plane_state(state, crtc->primary);
 		crtc_state = drm_atomic_get_new_crtc_state(state, crtc);
-		presentation_timestamp_ns = vkms_crtc_take_present_timestamp(output,
-								     crtc_state);
-		if (primary_state && primary_state->fb && primary_state->visible) {
+		presentation_timestamp_ns =
+			vkms_crtc_take_present_timestamp(output, crtc_state);
+		if (primary_state && primary_state->fb &&
+		    primary_state->visible) {
 			new_present_fb = primary_state->fb;
 			drm_framebuffer_get(new_present_fb);
 		}
@@ -806,18 +850,24 @@ static void vkms_signal_presented_crtcs(struct drm_atomic_commit *state)
 			u64 completed_sequence;
 			struct vibeshine_drm_trace_event *trace_event;
 
-			if (primary_state || (crtc_state && !crtc_state->active)) {
+			if (primary_state ||
+			    (crtc_state && !crtc_state->active)) {
 				old_present_fb = output->present_fb;
 				output->present_fb = new_present_fb;
 				new_present_fb = NULL;
 			}
 			vkms_publish_color(state, crtc, output);
-			output->present_timestamp_ns = presentation_timestamp_ns;
-			completed_sequence = atomic64_inc_return(&output->present_sequence);
-			trace_event = &output->present_trace[(completed_sequence - 1) %
-							 VIBESHINE_DRM_TRACE_HISTORY_SIZE];
+			output->present_timestamp_ns =
+				presentation_timestamp_ns;
+			completed_sequence =
+				atomic64_inc_return(&output->present_sequence);
+			trace_event =
+				&output->present_trace
+					 [(completed_sequence - 1) %
+					  VIBESHINE_DRM_TRACE_HISTORY_SIZE];
 			trace_event->sequence = completed_sequence;
-			trace_event->timestamp_ns = output->present_timestamp_ns;
+			trace_event->timestamp_ns =
+				output->present_timestamp_ns;
 		}
 		WARN_ON_ONCE(!vibeshine_capture_publish(&output->capture));
 		if (WARN_ON_ONCE(atomic_read(&output->pending_commits) <= 0))
@@ -848,7 +898,8 @@ static void vkms_update_pending_crtcs(struct drm_atomic_commit *state, bool add)
 		if (add) {
 			atomic_inc(&output->pending_commits);
 		} else {
-			if (WARN_ON_ONCE(atomic_read(&output->pending_commits) <= 0))
+			if (WARN_ON_ONCE(
+				    atomic_read(&output->pending_commits) <= 0))
 				atomic_set(&output->pending_commits, 0);
 			else
 				atomic_dec(&output->pending_commits);
@@ -858,7 +909,8 @@ static void vkms_update_pending_crtcs(struct drm_atomic_commit *state, bool add)
 	}
 }
 
-static void vkms_mark_presentation_content_updates(struct drm_atomic_commit *state)
+static void
+vkms_mark_presentation_content_updates(struct drm_atomic_commit *state)
 {
 	struct drm_plane_state *new_plane_state;
 	struct drm_plane *plane;
@@ -870,7 +922,8 @@ static void vkms_mark_presentation_content_updates(struct drm_atomic_commit *sta
 	 * Both are consumed before commit_tail decides whether scanout changed.
 	 */
 	for_each_new_plane_in_state(state, plane, new_plane_state, i)
-		to_vkms_plane_state(new_plane_state)->presentation_content_update =
+		to_vkms_plane_state(new_plane_state)
+			->presentation_content_update =
 			new_plane_state->fence != NULL;
 }
 
@@ -909,7 +962,8 @@ static void vkms_atomic_commit_tail(struct drm_atomic_commit *old_state)
 	drm_atomic_helper_commit_hw_done(old_state);
 
 	for_each_old_crtc_in_state(old_state, crtc, old_crtc_state, i) {
-		struct vkms_crtc_state *vkms_state = to_vkms_crtc_state(old_crtc_state);
+		struct vkms_crtc_state *vkms_state =
+			to_vkms_crtc_state(old_crtc_state);
 
 		flush_work(&vkms_state->composer_work);
 	}
@@ -918,31 +972,34 @@ static void vkms_atomic_commit_tail(struct drm_atomic_commit *old_state)
 }
 
 static const struct drm_driver vkms_driver = {
-	.driver_features	= DRIVER_MODESET | DRIVER_ATOMIC | DRIVER_GEM,
-	.fops			= &vkms_driver_fops,
-	.ioctls			= vkms_ioctls,
-	.num_ioctls		= ARRAY_SIZE(vkms_ioctls),
+	.driver_features = DRIVER_MODESET | DRIVER_ATOMIC | DRIVER_GEM,
+	.fops = &vkms_driver_fops,
+	.ioctls = vkms_ioctls,
+	.num_ioctls = ARRAY_SIZE(vkms_ioctls),
 	VIBESHINE_DRM_SHMEM_DRIVER_OPS,
 	DRM_FBDEV_SHMEM_DRIVER_OPS,
 
-	.name			= DRIVER_NAME,
-	.desc			= DRIVER_DESC,
-	.major			= DRIVER_MAJOR,
-	.minor			= DRIVER_MINOR,
+	.name = DRIVER_NAME,
+	.desc = DRIVER_DESC,
+	.major = DRIVER_MAJOR,
+	.minor = DRIVER_MINOR,
 };
 
-static int vkms_atomic_check(struct drm_device *dev, struct drm_atomic_commit *state)
+static int vkms_atomic_check(struct drm_device *dev,
+			     struct drm_atomic_commit *state)
 {
 	struct drm_crtc *crtc;
 	struct drm_crtc_state *new_crtc_state;
 	int i;
 
 	for_each_new_crtc_in_state(state, crtc, new_crtc_state, i) {
-		if (!new_crtc_state->gamma_lut || !new_crtc_state->color_mgmt_changed)
+		if (!new_crtc_state->gamma_lut ||
+		    !new_crtc_state->color_mgmt_changed)
 			continue;
 
-		if (new_crtc_state->gamma_lut->length / sizeof(struct drm_color_lut *)
-		    > VKMS_LUT_SIZE)
+		if (new_crtc_state->gamma_lut->length /
+			    sizeof(struct drm_color_lut *) >
+		    VKMS_LUT_SIZE)
 			return -EINVAL;
 	}
 
@@ -952,7 +1009,8 @@ static int vkms_atomic_check(struct drm_device *dev, struct drm_atomic_commit *s
 /* Reserve every touched output before the helper swaps state. The commit lock
  * serializes reservations and rollback; present_lock serializes each reservation
  * with capture acquisition. Never wait for a lease held by the ioctl caller. */
-static int vkms_reserve_capture_outputs(struct drm_atomic_commit *state, bool nonblock)
+static int vkms_reserve_capture_outputs(struct drm_atomic_commit *state,
+					bool nonblock)
 {
 	struct drm_crtc *crtc;
 	struct drm_crtc *failed = NULL;
@@ -1115,7 +1173,8 @@ static int vkms_drain_capture(struct vkms_device *vkmsdev)
 		remaining = (long)(deadline - jiffies);
 		if (remaining <= 0)
 			return -EBUSY;
-		result = wait_event_interruptible_timeout(output->capture_waitq,
+		result = wait_event_interruptible_timeout(
+			output->capture_waitq,
 			!READ_ONCE(output->capture.readers), remaining);
 		if (result < 0)
 			return result;
@@ -1173,7 +1232,8 @@ static int vkms_quiesce(struct vkms_device *vkmsdev)
 static int vkms_shutdown_release(struct vkms_device *vkmsdev)
 {
 	if (vkms_quiesce(vkmsdev)) {
-		DRM_ERROR("cannot release virtual scanout while capture leases remain\n");
+		DRM_ERROR(
+			"cannot release virtual scanout while capture leases remain\n");
 		return -EBUSY;
 	}
 
@@ -1203,8 +1263,7 @@ static int vkms_shutdown_release(struct vkms_device *vkmsdev)
 	return 0;
 }
 
-static ssize_t quiesce_store(struct device *dev,
-			     struct device_attribute *attr,
+static ssize_t quiesce_store(struct device *dev, struct device_attribute *attr,
 			     const char *buf, size_t count)
 {
 	struct vkms_device *vkmsdev = dev_get_drvdata(dev);
@@ -1239,9 +1298,8 @@ static const struct attribute_group vkms_device_attr_group = {
 static int vkms_reboot_notifier(struct notifier_block *notifier,
 				unsigned long action, void *data)
 {
-	struct vkms_device *vkmsdev = container_of(notifier,
-						    struct vkms_device,
-						    reboot_notifier);
+	struct vkms_device *vkmsdev =
+		container_of(notifier, struct vkms_device, reboot_notifier);
 
 	(void)action;
 	(void)data;
@@ -1249,7 +1307,8 @@ static int vkms_reboot_notifier(struct notifier_block *notifier,
 	/* Best effort: reboot cannot force a live capture importer to release. */
 	DRM_INFO("releasing virtual scanout before system shutdown\n");
 	if (vkms_shutdown_release(vkmsdev))
-		DRM_ERROR("GPU imports may remain active during device shutdown\n");
+		DRM_ERROR(
+			"GPU imports may remain active during device shutdown\n");
 
 	return NOTIFY_DONE;
 }
@@ -1357,7 +1416,8 @@ static int __init vkms_init(void)
 		return 0;
 
 	config = vkms_config_default_create(enable_cursor, enable_writeback,
-					    enable_overlay, enable_plane_pipeline);
+					    enable_overlay,
+					    enable_plane_pipeline);
 	if (IS_ERR(config)) {
 		ret = PTR_ERR(config);
 		goto out_configfs;

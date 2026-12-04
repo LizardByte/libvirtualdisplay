@@ -1,9 +1,8 @@
-#include <gtest/gtest.h>
-
 #include "virtual_display/driver/control_client.h"
 #include "virtual_display/driver/ioctl_dispatcher.h"
 
 #include <cstring>
+#include <gtest/gtest.h>
 #include <optional>
 #include <vector>
 
@@ -12,17 +11,26 @@ namespace vdd = virtual_display::driver;
 namespace {
   class Backend final: public vdd::DisplayDriverBackend {
   public:
-    vdd::BackendDisplayResult arrive_temporary_display(const vdd::DisplayDescriptor &) override { return {}; }
-    vdd::BackendError depart_temporary_display(std::uint64_t, std::uint64_t) override { return vdd::BackendError::None; }
-    vdd::BackendError set_permanent_display_count(const vdd::PermanentDisplayCountRequest &) override { return vdd::BackendError::None; }
-    vdd::BackendError set_render_adapter(const vdd::SetRenderAdapterRequest &) override { return vdd::BackendError::None; }
+    vdd::BackendDisplayResult arrive_temporary_display(const vdd::DisplayDescriptor &) override {
+      return {};
+    }
+
+    vdd::BackendError depart_temporary_display(std::uint64_t, std::uint64_t) override {
+      return vdd::BackendError::None;
+    }
+
+    vdd::BackendError set_permanent_display_count(const vdd::PermanentDisplayCountRequest &) override {
+      return vdd::BackendError::None;
+    }
+
+    vdd::BackendError set_render_adapter(const vdd::SetRenderAdapterRequest &) override {
+      return vdd::BackendError::None;
+    }
   };
 
   class Transport final: public vdd::ControlTransport {
   public:
-    bool ioctl(std::uint32_t code, const void *input, std::size_t input_size,
-               void *output, std::size_t output_size,
-               std::size_t &bytes_returned, std::uint32_t &native_error) override {
+    bool ioctl(std::uint32_t code, const void *input, std::size_t input_size, void *output, std::size_t output_size, std::size_t &bytes_returned, std::uint32_t &native_error) override {
       calls.push_back(code);
       native_error = 0;
       if (code == vdd::kIoctlGetProtocolVersion && version) {
@@ -40,8 +48,7 @@ namespace {
         bytes_returned = sizeof(*target);
         return true;
       }
-      const auto result = dispatcher.dispatch(code, input, input_size, output, output_size,
-                                             std::chrono::steady_clock::now());
+      const auto result = dispatcher.dispatch(code, input, input_size, output, output_size, std::chrono::steady_clock::now());
       bytes_returned = result.bytes_returned;
       return result.status == vdd::IoctlStatus::Success;
     }
@@ -54,7 +61,7 @@ namespace {
     std::optional<vdd::FrameTransportTarget> target {};
     std::vector<std::uint32_t> calls {};
   };
-}
+}  // namespace
 
 TEST(FrameTransportCapabilities, DispatcherCapabilityTracksTheExplicitBuildOption) {
   Transport transport;
@@ -68,9 +75,7 @@ TEST(FrameTransportCapabilities, DispatcherCapabilityTracksTheExplicitBuildOptio
   EXPECT_EQ(capabilities.value.capabilities, 0u);
   EXPECT_EQ(capabilities.value.max_ring_slots, 0u);
 #endif
-  EXPECT_EQ(transport.calls, (std::vector<std::uint32_t> {
-    vdd::kIoctlGetProtocolVersion, vdd::kIoctlQueryFrameTransportCapabilities
-  }));
+  EXPECT_EQ(transport.calls, (std::vector<std::uint32_t> {vdd::kIoctlGetProtocolVersion, vdd::kIoctlQueryFrameTransportCapabilities}));
   // Existing display control remains available after capability discovery.
   EXPECT_TRUE(client.query_display_state().ok());
 }
@@ -102,15 +107,24 @@ TEST(FrameTransportCapabilities, RejectsMalformedAndUnusableCapabilityReplies) {
     Transport transport;
     transport.capabilities = vdd::FrameTransportCapabilities {};
     switch (mutation) {
-      case 0: ++transport.capabilities->version; break;
-      case 1: --transport.capabilities->size; break;
-      case 2: transport.capabilities->reserved = 1; break;
-      case 3: transport.capabilities->capabilities = vdd::kFrameTransportCapabilityKeyedMutexRing; break;
-      case 4: transport.capabilities->api_namespace = {}; break;
+      case 0:
+        ++transport.capabilities->version;
+        break;
+      case 1:
+        --transport.capabilities->size;
+        break;
+      case 2:
+        transport.capabilities->reserved = 1;
+        break;
+      case 3:
+        transport.capabilities->capabilities = vdd::kFrameTransportCapabilityKeyedMutexRing;
+        break;
+      case 4:
+        transport.capabilities->api_namespace = {};
+        break;
     }
     vdd::ControlClient client {transport};
-    EXPECT_EQ(client.query_frame_transport_capabilities().status,
-              mutation == 4 ? vdd::ControlStatus::ProtocolIncompatible : vdd::ControlStatus::InvalidOutput);
+    EXPECT_EQ(client.query_frame_transport_capabilities().status, mutation == 4 ? vdd::ControlStatus::ProtocolIncompatible : vdd::ControlStatus::InvalidOutput);
   }
 }
 
@@ -128,12 +142,10 @@ TEST(FrameTransportCapabilities, DispatcherRejectsInputOrTruncatedOutput) {
   Transport transport;
   vdd::FrameTransportCapabilities output {};
   const auto now = std::chrono::steady_clock::now();
-  auto result = transport.dispatcher.dispatch(vdd::kIoctlQueryFrameTransportCapabilities,
-    nullptr, 0, &output, sizeof(output) - 1, now);
+  auto result = transport.dispatcher.dispatch(vdd::kIoctlQueryFrameTransportCapabilities, nullptr, 0, &output, sizeof(output) - 1, now);
   EXPECT_EQ(result.status, vdd::IoctlStatus::InvalidOutputBuffer);
   EXPECT_EQ(result.bytes_returned, 0u);
-  result = transport.dispatcher.dispatch(vdd::kIoctlQueryFrameTransportCapabilities,
-    &output, sizeof(output), &output, sizeof(output), now);
+  result = transport.dispatcher.dispatch(vdd::kIoctlQueryFrameTransportCapabilities, &output, sizeof(output), &output, sizeof(output), now);
   EXPECT_EQ(result.status, vdd::IoctlStatus::InvalidInputBuffer);
   EXPECT_EQ(result.bytes_returned, 0u);
 }
@@ -160,9 +172,7 @@ TEST(FrameTransportTarget, ClientReturnsOnlyAnOwnerBoundLiveModeToken) {
   EXPECT_EQ(target.value.display_generation, 30u);
   EXPECT_EQ(target.value.adapter_luid, (vdd::AdapterLuid {1, 2}));
   EXPECT_EQ(target.value.width, 2560u);
-  EXPECT_EQ(transport.calls, (std::vector<std::uint32_t> {
-    vdd::kIoctlGetProtocolVersion, vdd::kIoctlQueryFrameTransportTarget
-  }));
+  EXPECT_EQ(transport.calls, (std::vector<std::uint32_t> {vdd::kIoctlGetProtocolVersion, vdd::kIoctlQueryFrameTransportTarget}));
 }
 
 TEST(FrameTransportTarget, ClientRejectsInvalidRequestAndMismatchedModeReply) {
@@ -185,7 +195,7 @@ TEST(FrameTransportTarget, ClientRejectsInvalidRequestAndMismatchedModeReply) {
   EXPECT_EQ(client.query_frame_transport_target(request).status, vdd::ControlStatus::InvalidOutput);
   request.owner_capability.bytes.fill(0);
   EXPECT_EQ(client.query_frame_transport_target(request).status, vdd::ControlStatus::InvalidOutput);
-  EXPECT_EQ(transport.calls.size(), 3u); // version + target reply; then version only for malformed request
+  EXPECT_EQ(transport.calls.size(), 3u);  // version + target reply; then version only for malformed request
 }
 
 TEST(FrameTransportTarget, LegacyProtocolDoesNotReceiveTheNewQuery) {

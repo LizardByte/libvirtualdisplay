@@ -24,9 +24,9 @@ vibeshine_drm_present_timing_arm(struct vibeshine_drm_present_timing *timing)
 	timing->pending = true;
 }
 
-static inline bool
-vibeshine_drm_present_timing_complete(struct vibeshine_drm_present_timing *timing,
-				    bool flip_complete, __u64 event_timestamp_ns)
+static inline bool vibeshine_drm_present_timing_complete(
+	struct vibeshine_drm_present_timing *timing, bool flip_complete,
+	__u64 event_timestamp_ns)
 {
 	if (!timing->pending || !flip_complete || !event_timestamp_ns)
 		return false;
@@ -37,11 +37,12 @@ vibeshine_drm_present_timing_complete(struct vibeshine_drm_present_timing *timin
 
 static inline __u64
 vibeshine_drm_present_timing_finish(struct vibeshine_drm_present_timing *timing,
-				  __u64 fallback_timestamp_ns)
+				    __u64 fallback_timestamp_ns)
 {
 	/* Disarm even on a flip timeout; a later event must not alter this frame. */
 	timing->pending = false;
-	return timing->timestamp_ns ? timing->timestamp_ns : fallback_timestamp_ns;
+	return timing->timestamp_ns ? timing->timestamp_ns :
+				      fallback_timestamp_ns;
 }
 
 enum vibeshine_drm_present_wait_decision_e {
@@ -50,8 +51,8 @@ enum vibeshine_drm_present_wait_decision_e {
 	VIBESHINE_DRM_PRESENT_REJECT_BUSY,
 };
 
-static inline bool
-vibeshine_drm_present_request_valid(const struct vibeshine_drm_wait_present *request)
+static inline bool vibeshine_drm_present_request_valid(
+	const struct vibeshine_drm_wait_present *request)
 {
 	return request->abi_version == VIBESHINE_DRM_PRESENT_ABI_VERSION &&
 	       request->timeout_ms <= VIBESHINE_DRM_PRESENT_MAX_TIMEOUT_MS &&
@@ -59,9 +60,9 @@ vibeshine_drm_present_request_valid(const struct vibeshine_drm_wait_present *req
 }
 
 static inline enum vibeshine_drm_present_wait_decision_e
-vibeshine_drm_present_decide_wait(const struct vibeshine_drm_wait_present *request,
-				  __u64 current_sequence,
-				  unsigned int waiter_count)
+vibeshine_drm_present_decide_wait(
+	const struct vibeshine_drm_wait_present *request,
+	__u64 current_sequence, unsigned int waiter_count)
 {
 	/*
 	 * A completed sequence is immediately consumable even when a newer atomic
@@ -76,17 +77,15 @@ vibeshine_drm_present_decide_wait(const struct vibeshine_drm_wait_present *reque
 	return VIBESHINE_DRM_PRESENT_REGISTER_WAITER;
 }
 
-static inline void
-vibeshine_drm_present_complete_response(struct vibeshine_drm_wait_present *request,
-					__u64 requested_sequence,
-					__u64 current_sequence,
-					__u64 timestamp_ns,
-					bool presentation_pending)
+static inline void vibeshine_drm_present_complete_response(
+	struct vibeshine_drm_wait_present *request, __u64 requested_sequence,
+	__u64 current_sequence, __u64 timestamp_ns, bool presentation_pending)
 {
 	request->sequence = current_sequence;
 	request->timestamp_ns = timestamp_ns;
 	request->flags = current_sequence != requested_sequence ?
-		VIBESHINE_DRM_PRESENT_CHANGED : VIBESHINE_DRM_PRESENT_TIMEOUT;
+				 VIBESHINE_DRM_PRESENT_CHANGED :
+				 VIBESHINE_DRM_PRESENT_TIMEOUT;
 	if (presentation_pending)
 		request->flags |= VIBESHINE_DRM_PRESENT_PENDING;
 }

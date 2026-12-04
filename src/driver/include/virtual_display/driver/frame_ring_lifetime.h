@@ -2,11 +2,11 @@
 
 #include "virtual_display/driver/lease_store.h"
 
+#include <atomic>
+#include <limits>
 #include <map>
 #include <memory>
-#include <atomic>
 #include <mutex>
-#include <limits>
 #include <utility>
 
 namespace virtual_display::driver {
@@ -38,9 +38,7 @@ namespace virtual_display::driver {
       auto current = sequence.load(std::memory_order_relaxed);
       constexpr auto last_valid = (std::numeric_limits<std::uint64_t>::max)() - 1;
       while (current < last_valid) {
-        if (sequence.compare_exchange_weak(current, current + 1,
-                                           std::memory_order_relaxed,
-                                           std::memory_order_relaxed)) {
+        if (sequence.compare_exchange_weak(current, current + 1, std::memory_order_relaxed, std::memory_order_relaxed)) {
           out = current + 1;
           return true;
         }
@@ -87,7 +85,9 @@ namespace virtual_display::driver {
     }
 
     void retire_publication() const {
-      if (publication) publication->disable();
+      if (publication) {
+        publication->disable();
+      }
     }
   };
 
@@ -96,9 +96,10 @@ namespace virtual_display::driver {
   // key, while a retired ring returns the slot to producer key 0 and cannot
   // expose it to a consumer after clear/replacement has returned.
   template<typename Release>
-  bool release_unpublished_slot(const FrameRingSnapshot &snapshot, const std::uint64_t acquired_key,
-                                Release &&release) {
-    if (!snapshot.publication) return false;
+  bool release_unpublished_slot(const FrameRingSnapshot &snapshot, const std::uint64_t acquired_key, Release &&release) {
+    if (!snapshot.publication) {
+      return false;
+    }
     std::lock_guard lock {snapshot.publication->mutex};
     const auto release_key = snapshot.can_publish() ? acquired_key : 0;
     return std::forward<Release>(release)(release_key);
@@ -145,6 +146,7 @@ namespace virtual_display::driver {
       FrameRingOwner owner {};
       FrameRingSnapshot snapshot {};
     };
+
     const DisplayStore &store_;
     std::map<std::uint64_t, Entry> rings_ {};
     // Deliberately not reset by reset(): a late clear/error cannot match a later

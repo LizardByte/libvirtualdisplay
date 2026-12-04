@@ -31,7 +31,8 @@ struct vkms_capture_lease *vkms_capture_lease_alloc(void)
 	return lease;
 }
 
-void vkms_capture_lease_begin(struct vkms_capture_lease *lease, struct vkms_output *output)
+void vkms_capture_lease_begin(struct vkms_capture_lease *lease,
+			      struct vkms_output *output)
 {
 	lockdep_assert_held(&output->present_lock);
 	lease->output = output;
@@ -40,7 +41,8 @@ void vkms_capture_lease_begin(struct vkms_capture_lease *lease, struct vkms_outp
 
 static void vkms_capture_lease_release(struct kref *ref)
 {
-	struct vkms_capture_lease *lease = container_of(ref, struct vkms_capture_lease, refs);
+	struct vkms_capture_lease *lease =
+		container_of(ref, struct vkms_capture_lease, refs);
 	struct vkms_output *output = lease->output;
 	if (output) {
 		unsigned long flags;
@@ -68,16 +70,19 @@ void vkms_capture_wait(struct vkms_output *output)
 	wait_event(output->capture_waitq, !READ_ONCE(output->capture.readers));
 }
 
-static int capture_attach(struct dma_buf *buf, struct dma_buf_attachment *attachment)
+static int capture_attach(struct dma_buf *buf,
+			  struct dma_buf_attachment *attachment)
 {
 	struct vkms_capture_buffer *capture = buf->priv;
-	struct dma_buf_attachment *backing = dma_buf_attach(capture->backing, attachment->dev);
+	struct dma_buf_attachment *backing =
+		dma_buf_attach(capture->backing, attachment->dev);
 	if (IS_ERR(backing))
 		return PTR_ERR(backing);
 	attachment->priv = backing;
 	return 0;
 }
-static void capture_detach(struct dma_buf *buf, struct dma_buf_attachment *attachment)
+static void capture_detach(struct dma_buf *buf,
+			   struct dma_buf_attachment *attachment)
 {
 	struct vkms_capture_buffer *capture = buf->priv;
 	dma_buf_detach(capture->backing, attachment->priv);
@@ -87,7 +92,8 @@ static struct sg_table *capture_map(struct dma_buf_attachment *attachment,
 {
 	return dma_buf_map_attachment(attachment->priv, direction);
 }
-static void capture_unmap(struct dma_buf_attachment *attachment, struct sg_table *table,
+static void capture_unmap(struct dma_buf_attachment *attachment,
+			  struct sg_table *table,
 			  enum dma_data_direction direction)
 {
 	dma_buf_unmap_attachment(attachment->priv, table, direction);
@@ -103,13 +109,14 @@ static void capture_release(struct dma_buf *buf)
 	kfree(capture);
 }
 static const struct dma_buf_ops capture_ops = {
-    .attach = capture_attach,
-    .detach = capture_detach,
-    .map_dma_buf = capture_map,
-    .unmap_dma_buf = capture_unmap,
-    .release = capture_release,
+	.attach = capture_attach,
+	.detach = capture_detach,
+	.map_dma_buf = capture_map,
+	.unmap_dma_buf = capture_unmap,
+	.release = capture_release,
 };
-struct dma_buf *vkms_capture_wrap(struct dma_buf *backing, struct vkms_capture_lease *lease)
+struct dma_buf *vkms_capture_wrap(struct dma_buf *backing,
+				  struct vkms_capture_lease *lease)
 {
 	DEFINE_DMA_BUF_EXPORT_INFO(info);
 	struct vkms_capture_buffer *capture;

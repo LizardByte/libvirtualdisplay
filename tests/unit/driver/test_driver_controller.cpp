@@ -1,4 +1,3 @@
-#include <gtest/gtest.h>
 #include "virtual_display/driver/driver_controller.h"
 #include "virtual_display/driver/windows_driver_modes.h"
 
@@ -6,6 +5,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <future>
+#include <gtest/gtest.h>
 #include <mutex>
 #include <string>
 #include <string_view>
@@ -23,7 +23,7 @@ namespace {
   void set_display_name(char (&destination)[N], const std::string_view value) {
     static_assert(N > 0);
     std::fill_n(destination, N, '\0');
-    std::copy_n(value.data(), (std::min)(value.size(), N - 1), destination);
+    std::copy_n(value.data(), (std::min) (value.size(), N - 1), destination);
   }
 
   class FakeBackend: public vdd::DisplayDriverBackend {
@@ -502,7 +502,7 @@ TEST(VirtualDisplayDriverController, ReleaseLeaseKeepsStoreWhenBackendDepartFail
   EXPECT_FALSE(status.ok());
   EXPECT_EQ(status.backend_error, vdd::BackendError::Failed);
   EXPECT_EQ(controller.store().temporary_display_count(), 2u);
-  for (const auto &display: controller.store().temporary_displays()) {
+  for (const auto &display : controller.store().temporary_displays()) {
     EXPECT_TRUE(display.pending_departure);
   }
   const auto query = controller.query_lease(lease_id(100), now);
@@ -516,7 +516,7 @@ TEST(VirtualDisplayDriverController, ReleaseLeaseKeepsStoreWhenBackendDepartFail
   feed.lease_id = lease_id(100);
   feed.requested_timeout_ms = 60'000;
   EXPECT_EQ(controller.feed_lease(feed, now + std::chrono::seconds(1)).store_error, vdd::StoreError::None);
-  for (const auto &display: controller.store().temporary_displays()) {
+  for (const auto &display : controller.store().temporary_displays()) {
     EXPECT_TRUE(display.pending_departure);
     EXPECT_EQ(display.timeout_ms, 30'000u);
   }
@@ -669,7 +669,7 @@ TEST(VirtualDisplayDriverController, ApplyDisplayManifestReportsPerSlotIdentity)
   manifest.max_profile_count = 4;
   auto &profile = manifest.profiles[0];
   profile.flags = vdd::kDisplayManifestProfileFlagRetainIdentity |
-    vdd::kDisplayManifestProfileFlagPermanentIdentity;
+                  vdd::kDisplayManifestProfileFlagPermanentIdentity;
   profile.connector_index = 2;
   profile.display_id = 0x7000000000000100ull;
   profile.container_id = vdd::container_guid_from_display_id(profile.display_id);
@@ -970,7 +970,7 @@ TEST(VirtualDisplayDriverController, CatalogPolicySurvivesOwnedReclaimAndDoesNot
     descriptor.requested_resolution_only
   );
   ASSERT_LT(preferred, catalog.size());
-  for (const auto &mode: catalog) {
+  for (const auto &mode : catalog) {
     EXPECT_EQ(mode.width, 2420u);
     EXPECT_EQ(mode.height, 1668u);
   }
@@ -981,8 +981,7 @@ TEST(VirtualDisplayDriverController, CatalogPolicySurvivesOwnedReclaimAndDoesNot
   auto state = controller.query_display_state();
   ASSERT_EQ(state.entry_count, 2u);
   for (std::uint32_t i = 0; i < state.entry_count; ++i) {
-    EXPECT_EQ((state.entries[i].flags & vdd::kDisplayStateFlagRequestedResolutionOnly) != 0,
-              state.entries[i].display_id == owned.display.display_id);
+    EXPECT_EQ((state.entries[i].flags & vdd::kDisplayStateFlagRequestedResolutionOnly) != 0, state.entries[i].display_id == owned.display.display_id);
   }
 
   vdd::ReclaimTemporaryDisplayRequest reclaim {};
@@ -1018,7 +1017,7 @@ TEST(VirtualDisplayDriverController, CatalogPolicyRejectsMalformedCreateBeforeAn
   ASSERT_TRUE(controller.create_temporary_display(peer, now).status.ok());
   const auto peer_before = controller.store().find_temporary_display(peer.display_id);
   ASSERT_TRUE(peer_before);
-  for (const auto dimensions: {std::pair {0u, 1668u}, {2420u, 0u}, {7681u, 1668u}, {2420u, 4321u}}) {
+  for (const auto dimensions : {std::pair {0u, 1668u}, {2420u, 0u}, {7681u, 1668u}, {2420u, 4321u}}) {
     auto invalid = make_create_request(lease_id(100), 0x325);
     invalid.width = dimensions.first;
     invalid.height = dimensions.second;
@@ -1138,7 +1137,9 @@ TEST(VirtualDisplayDriverController, CatalogPolicyPendingRecoveryUsesNewOwnedLif
   EXPECT_FALSE(controller.store().find_temporary_display(peer.display_id)->requested_resolution_only);
   ASSERT_EQ(backend.arrived.size(), 3u);
   EXPECT_FALSE(backend.arrived.back().requested_resolution_only);
-  for (const auto departed: backend.departed) EXPECT_EQ(departed, owned.display.display_id);
+  for (const auto departed : backend.departed) {
+    EXPECT_EQ(departed, owned.display.display_id);
+  }
 }
 
 TEST(VirtualDisplayDriverController, CatalogPolicySharedLeaseReclaimDoesNotCopyPolicyToFullSibling) {
@@ -1168,8 +1169,7 @@ TEST(VirtualDisplayDriverController, CatalogPolicySharedLeaseReclaimDoesNotCopyP
   for (std::uint32_t index = 0; index < state.entry_count; ++index) {
     const auto &entry = state.entries[index];
     EXPECT_EQ(entry.lease_id, 0u);
-    EXPECT_EQ((entry.flags & vdd::kDisplayStateFlagRequestedResolutionOnly) != 0,
-              entry.display_id == first.display.display_id);
+    EXPECT_EQ((entry.flags & vdd::kDisplayStateFlagRequestedResolutionOnly) != 0, entry.display_id == first.display.display_id);
     const auto record = controller.store().find_temporary_display(entry.display_id);
     ASSERT_TRUE(record);
     EXPECT_EQ(record->lease_id, reclaim.new_lease_id);

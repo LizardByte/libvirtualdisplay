@@ -13,7 +13,6 @@ int vkms_dumb_create(struct drm_file *file, struct drm_device *dev,
 
 /* Shared registration for the module and the production-component tests. */
 #define VIBESHINE_DRM_SHMEM_DRIVER_OPS \
-	VIBESHINE_DRM_SHMEM_PRIME_DRIVER_OPS, \
-	.dumb_create = vkms_dumb_create
+	VIBESHINE_DRM_SHMEM_PRIME_DRIVER_OPS, .dumb_create = vkms_dumb_create
 
 #endif /* _VIBESHINE_DRM_DUMB_H_ */

@@ -21,7 +21,10 @@ def require(condition: bool, message: str) -> None:
 
 
 def require_source(source: str, needle: str, filename: str) -> None:
-    require(needle in source, f"{filename} is missing {needle!r}")
+    # Match source tokens across line wraps and alignment changes.
+    tokens = re.findall(r'"(?:\\.|[^"\\])*"|\w+|[^\w\s]', needle)
+    pattern = r"\s*".join(re.escape(token) for token in tokens)
+    require(re.search(pattern, source) is not None, f"{filename} is missing {needle!r}")
 
 
 def decode_manufacturer(edid: bytes) -> str:

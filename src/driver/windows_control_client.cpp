@@ -2,12 +2,11 @@
 
 #ifdef _WIN32
 
-#include <SetupAPI.h>
-
-#include <algorithm>
-#include <limits>
-#include <utility>
-#include <vector>
+  #include <algorithm>
+  #include <limits>
+  #include <SetupAPI.h>
+  #include <utility>
+  #include <vector>
 
 namespace virtual_display::driver {
   namespace {
@@ -161,9 +160,7 @@ namespace virtual_display::driver {
   ) {
     bytes_returned = 0;
     native_error = 0;
-    if (!valid() ||
-        input_size > (std::numeric_limits<DWORD>::max)() ||
-        output_size > (std::numeric_limits<DWORD>::max)()) {
+    if (!valid() || input_size > (std::numeric_limits<DWORD>::max)() || output_size > (std::numeric_limits<DWORD>::max)()) {
       native_error = ERROR_INVALID_PARAMETER;
       return false;
     }

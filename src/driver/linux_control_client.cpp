@@ -2,16 +2,16 @@
 
 #if defined(__linux__)
 
-#include <algorithm>
-#include <cerrno>
-#include <charconv>
-#include <cstring>
-#include <limits>
-#include <poll.h>
-#include <sys/socket.h>
-#include <sys/un.h>
-#include <unistd.h>
-#include <utility>
+  #include <algorithm>
+  #include <cerrno>
+  #include <charconv>
+  #include <cstring>
+  #include <limits>
+  #include <poll.h>
+  #include <sys/socket.h>
+  #include <sys/un.h>
+  #include <unistd.h>
+  #include <utility>
 
 namespace virtual_display::driver {
   namespace {
@@ -21,8 +21,7 @@ namespace virtual_display::driver {
         return false;
       }
       const auto suffix = output_name.substr(prefix.size());
-      if (suffix.size() > 10 || suffix.front() < '1' || suffix.front() > '9' ||
-          !std::all_of(suffix.begin(), suffix.end(), [](const char digit) {
+      if (suffix.size() > 10 || suffix.front() < '1' || suffix.front() > '9' || !std::all_of(suffix.begin(), suffix.end(), [](const char digit) {
             return digit >= '0' && digit <= '9';
           })) {
         return false;
@@ -63,8 +62,7 @@ namespace virtual_display::driver {
           // A socket-activated one-shot broker can close immediately after
           // writing its reply. Consume queued data when POLLIN and POLLHUP
           // arrive together.
-          if ((descriptor.revents & events) != 0 ||
-              (events == POLLIN && (descriptor.revents & POLLHUP) != 0)) {
+          if ((descriptor.revents & events) != 0 || (events == POLLIN && (descriptor.revents & POLLHUP) != 0)) {
             return WaitResult::Ready;
           }
           native_error = EIO;
@@ -100,8 +98,7 @@ namespace virtual_display::driver {
     const std::string_view verb,
     const std::string_view output_name
   ) const {
-    if ((verb != "connect" && verb != "disconnect" && verb != "status") ||
-        !valid_output_name(output_name) || socket_path_.empty()) {
+    if ((verb != "connect" && verb != "disconnect" && verb != "status") || !valid_output_name(output_name) || socket_path_.empty()) {
       return {LinuxControlStatus::InvalidRequest, std::nullopt, EINVAL, "invalid broker request"};
     }
 
@@ -109,8 +106,10 @@ namespace virtual_display::driver {
     if (fd < 0) {
       return {LinuxControlStatus::TransportFailed, std::nullopt, errno, std::strerror(errno)};
     }
+
     struct CloseFd {
       int value;
+
       ~CloseFd() {
         close(value);
       }
@@ -176,8 +175,7 @@ namespace virtual_display::driver {
       } else if (count < 0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK)) {
         continue;
       } else {
-        return {LinuxControlStatus::TransportFailed, std::nullopt, count < 0 ? errno : ECONNRESET,
-                count < 0 ? std::strerror(errno) : "broker closed without a complete response"};
+        return {LinuxControlStatus::TransportFailed, std::nullopt, count < 0 ? errno : ECONNRESET, count < 0 ? std::strerror(errno) : "broker closed without a complete response"};
       }
 
       const auto newline = response.find('\n');
@@ -217,10 +215,7 @@ namespace virtual_display::driver {
     // shortcut cannot prove that this UID owns an already-connected output.
     const auto result = request(connected ? "connect" : "disconnect", output_name);
     if (!result.ok() || result.connected != connected) {
-      return result.ok()
-               ? LinuxControlResult {LinuxControlStatus::ProtocolError, result.connected, EPROTO,
-                                     "broker acknowledged the wrong connector state"}
-               : result;
+      return result.ok() ? LinuxControlResult {LinuxControlStatus::ProtocolError, result.connected, EPROTO, "broker acknowledged the wrong connector state"} : result;
     }
     return result;
   }
