@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.24)
 project(libvirtualdisplay
         VERSION 0.0.0
         DESCRIPTION "Clean-room virtual display driver support for Sunshine."
-        HOMEPAGE_URL "https://github.com/Nonary/libvirtualdisplay"
+        HOMEPAGE_URL "https://github.com/LizardByte/libvirtualdisplay"
         LANGUAGES CXX)
 
 set(LIBVIRTUALDISPLAY_PACKAGE_VERSION "${PROJECT_VERSION}" CACHE STRING "Version used for generated release packages")
@@ -60,7 +60,7 @@ unset(_libvirtualdisplay_license_text)
 
     set(CPACK_PACKAGE_NAME "libvirtualdisplay")
     set(CPACK_PACKAGE_VENDOR "LizardByte")
-    set(CPACK_PACKAGE_CONTACT "https://github.com/Nonary/libvirtualdisplay")
+    set(CPACK_PACKAGE_CONTACT "https://github.com/LizardByte/libvirtualdisplay")
     set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "${PROJECT_DESCRIPTION}")
     set(CPACK_PACKAGE_VERSION "${LIBVIRTUALDISPLAY_PACKAGE_VERSION}")
     set(CPACK_GENERATOR "ZIP")
