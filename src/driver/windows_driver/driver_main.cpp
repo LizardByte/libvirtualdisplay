@@ -3443,7 +3443,18 @@ namespace {
       }
     }
 
-    auto find_current_monitor_locked(const std::uint64_t display_id, const IDDCX_MONITOR monitor) {
+    /**
+     * @brief Find the current record for an IddCx monitor handle.
+     *
+     * @param display_id Display identifier associated with the handle.
+     * @param monitor IddCx monitor handle to match.
+     * @return The matching record, or the end iterator if the handle is stale or unknown.
+     * @pre The caller holds the monitor mutex.
+     */
+    std::map<std::uint64_t, MonitorRecord>::iterator find_current_monitor_locked(
+      const std::uint64_t display_id,
+      const IDDCX_MONITOR monitor
+    ) {
       const auto record = monitors_.find(display_id);
       if (record == monitors_.end() || record->second.monitor != monitor) {
         return monitors_.end();
