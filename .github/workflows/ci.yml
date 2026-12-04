@@ -108,7 +108,8 @@ jobs:
             $sdkVersion = Find-UsableSdkVersion $kitRoot
           }
           if (-not $sdkVersion) {
-            winget install --id Microsoft.WindowsWDK.10.0.26100 --exact --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+            winget install --id Microsoft.WindowsWDK.10.0.26100 --exact --silent `
+              --accept-package-agreements --accept-source-agreements --disable-interactivity
             $kitRoot = $defaultKitRoot
             $sdkVersion = Find-UsableSdkVersion $kitRoot
           }
