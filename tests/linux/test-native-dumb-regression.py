@@ -78,8 +78,14 @@ def main() -> int:
     red = subprocess.run(runner + ["--baseline-object", str(userspace), "--output-dir", str(output / "red")],
                          capture_output=True, text=True)
     (output / "red.log").write_text(red.stdout + red.stderr, encoding="utf-8")
-    if red.returncode != 1 or "3440x1440 returned pitch=13760" not in red.stdout or "expected pitch=13824" not in red.stdout:
-        raise RuntimeError("baseline did not fail on the expected observable pitch mismatch: " + red.stdout + red.stderr)
+    if (
+        red.returncode != 1
+        or "3440x1440 returned pitch=13760" not in red.stdout
+        or "expected pitch=13824" not in red.stdout
+    ):
+        raise RuntimeError(
+            "baseline did not fail on the expected observable pitch mismatch: " + red.stdout + red.stderr
+        )
     green = subprocess.run(runner + ["--output-dir", str(output / "green")], capture_output=True, text=True)
     (output / "green.log").write_text(green.stdout + green.stderr, encoding="utf-8")
     green.check_returncode()

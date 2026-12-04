@@ -58,11 +58,17 @@ int main(void) {
 }
 '''
 with tempfile.TemporaryDirectory(prefix='vibeshine-frame-fds-') as name:
-    path=Path(name); (path/'linux').mkdir()
-    for header in ['fdtable.h','file.h']:
-        (path/'linux'/header).write_text('')
-    (path/'linux/fcntl.h').write_text('#define O_CLOEXEC 1\n')
-    (path/'test.c').write_text(SOURCE)
-    subprocess.run([os.environ.get('CC','cc'),'-std=c11','-Wall','-Wextra','-Werror','-I',str(path),'-I',str(DRIVER.resolve()),str(path/'test.c'),'-o',str(path/'test')],check=True)
-    subprocess.run([str(path/'test')],check=True)
+    path = Path(name)
+    (path / 'linux').mkdir()
+    for header in ['fdtable.h', 'file.h']:
+        (path / 'linux' / header).write_text('')
+    (path / 'linux/fcntl.h').write_text('#define O_CLOEXEC 1\n')
+    (path / 'test.c').write_text(SOURCE)
+    command = [
+        os.environ.get('CC', 'cc'), '-std=c11', '-Wall', '-Wextra', '-Werror',
+        '-I', str(path), '-I', str(DRIVER.resolve()), str(path / 'test.c'),
+        '-o', str(path / 'test'),
+    ]
+    subprocess.run(command, check=True)
+    subprocess.run([str(path / 'test')], check=True)
 print('Frame FD transaction: rollback, exhaustion, bounds and publication passed')
