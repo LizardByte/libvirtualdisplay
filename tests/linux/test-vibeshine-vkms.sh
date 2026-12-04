@@ -90,6 +90,8 @@ configure_lease_paths "$TEST_ROOT/vkms-leases"
 FAKE_CONFIGFS=1
 
 [[ $VKMS_OUTPUT_COUNT -eq 8 ]] || fail "new pools must support eight client identities"
+# The sourced pool helper calls this override.
+# shellcheck disable=SC2329
 configfs_is_mounted() { return 0; }
 OWNER_UID=11001
 OTHER_UID=11002
@@ -357,6 +359,8 @@ mv -- "$TEST_ROOT/Virtual-1.saved" "$VKMS_DEVICE_DIR/connectors/Virtual-1"
 # normal full cleanup behavior used by hot reload and package removal.
 response=$(printf 'connect Virtual-4\n' | control_connection "$OWNER_UID") || fail "pool cleanup lease setup failed"
 assert_file_value "$LEASE_ROOT/Virtual-4.owner" "$OWNER_UID"
+# The sourced stop_pool function calls this override.
+# shellcheck disable=SC2329
 system_is_stopping() {
   return 0
 }

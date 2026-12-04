@@ -58,7 +58,10 @@ printf '/* test source */\n' >"$TEST_SOURCE/vkms_drv.c"
 printf 'all:\n' >"$TEST_MODULES/$TEST_KERNEL/build/Makefile"
 cp -- "$TEST_SCRIPT_DIR/../../linux/vibeshine-drm/build-module" "$TEST_SOURCE/build-module"
 chmod 0755 "$TEST_SOURCE/build-module"
-printf '#!/usr/bin/env bash\nprintf "signed:%%s\\n" "$1" >>"$4"\n' >"$TEST_MODULES/$TEST_KERNEL/build/scripts/sign-file"
+cat >"$TEST_MODULES/$TEST_KERNEL/build/scripts/sign-file" <<'EOF'
+#!/usr/bin/env bash
+printf "signed:%s\n" "$1" >>"$4"
+EOF
 chmod 0755 "$TEST_MODULES/$TEST_KERNEL/build/scripts/sign-file"
 
 configure_install_paths \
@@ -440,7 +443,6 @@ test_dkms_signing_mismatch_falls_back() (
 
 test_signing_status() (
   MOK_ENROLLED=0
-  EFI_MOK_VARIABLES_ROOT="$TEST_ROOT/signing-status-mok-variables"
   SIGNING_STATUS_LOG="$TEST_ROOT/signing-status.log"
   mkdir -p -- "$EFI_MOK_VARIABLES_ROOT"
 
@@ -499,18 +501,20 @@ test_secure_boot_and_enforcement_detection() (
     fail "unenforced module signatures were reported as enforced"
   fi
 
-  EFI_MOK_VARIABLES_ROOT="$TEST_ROOT/trust-mok-variables"
-  mkdir -p -- "$EFI_MOK_VARIABLES_ROOT"
-  printf '\x00' >"$EFI_MOK_VARIABLES_ROOT/MokListTrustedRT"
-  if mok_list_is_trusted; then
+  local trust_mok_variables="$TEST_ROOT/trust-mok-variables"
+  mkdir -p -- "$trust_mok_variables"
+  printf '\x00' >"$trust_mok_variables/MokListTrustedRT"
+  if EFI_MOK_VARIABLES_ROOT="$trust_mok_variables" mok_list_is_trusted; then
     fail "a disabled MokListTrustedRT flag was accepted"
   fi
-  printf '\x01' >"$EFI_MOK_VARIABLES_ROOT/MokListTrustedRT"
-  mok_list_is_trusted || fail "the shim MOK trust flag was not detected"
+  printf '\x01' >"$trust_mok_variables/MokListTrustedRT"
+  EFI_MOK_VARIABLES_ROOT="$trust_mok_variables" mok_list_is_trusted ||
+    fail "the shim MOK trust flag was not detected"
 
-  rm -f -- "$EFI_MOK_VARIABLES_ROOT/MokListTrustedRT"
+  rm -f -- "$trust_mok_variables/MokListTrustedRT"
   printf '\x07\x00\x00\x00\x01' >"$EFI_VARS_ROOT/MokListTrustedRT-test"
-  mok_list_is_trusted || fail "the EFI-variable MOK trust flag was not detected"
+  EFI_MOK_VARIABLES_ROOT="$trust_mok_variables" mok_list_is_trusted ||
+    fail "the EFI-variable MOK trust flag was not detected"
 )
 
 test_partial_signing_key_is_preserved() (
@@ -680,7 +684,7 @@ configure_install_paths \
 mkdir -p -- "$SYS_MODULE_ROOT"
 test_dkms_failure_falls_back
 test_dkms_signing_mismatch_falls_back
-test_signing_status
+EFI_MOK_VARIABLES_ROOT="$TEST_ROOT/signing-status-mok-variables" test_signing_status
 test_secure_boot_and_enforcement_detection
 test_partial_signing_key_is_preserved
 test_existing_signing_pair_rejects_symlinked_directory
