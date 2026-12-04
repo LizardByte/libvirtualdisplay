@@ -136,31 +136,22 @@ namespace virtual_display::driver {
     if ((request.flags & ~kCreateTemporaryDisplayKnownFlags) != 0) {
       return ValidationError::InvalidFlags;
     }
-    if (const auto mode_validation = validate_display_mode(
-          request.width,
-          request.height,
-          request.refresh_rate_millihz
-        );
-        mode_validation != ValidationError::None) {
+    if (const auto mode_validation = validate_display_mode(request.width, request.height, request.refresh_rate_millihz); mode_validation != ValidationError::None) {
       return mode_validation;
     }
     const auto physical_width_mm = request.physical_width_mm == 0 ?
-      kDefaultPhysicalWidthMillimeters :
-      request.physical_width_mm;
+                                     kDefaultPhysicalWidthMillimeters :
+                                     request.physical_width_mm;
     const auto physical_height_mm = request.physical_height_mm == 0 ?
-      kDefaultPhysicalHeightMillimeters :
-      request.physical_height_mm;
-    if (physical_width_mm < kMinPhysicalSizeMillimeters ||
-        physical_width_mm > kMaxPhysicalSizeMillimeters ||
-        physical_height_mm < kMinPhysicalSizeMillimeters ||
-        physical_height_mm > kMaxPhysicalSizeMillimeters) {
+                                      kDefaultPhysicalHeightMillimeters :
+                                      request.physical_height_mm;
+    if (physical_width_mm < kMinPhysicalSizeMillimeters || physical_width_mm > kMaxPhysicalSizeMillimeters || physical_height_mm < kMinPhysicalSizeMillimeters || physical_height_mm > kMaxPhysicalSizeMillimeters) {
       return ValidationError::InvalidPhysicalSize;
     }
     const auto hdr_max_luminance_nits = request.hdr_max_luminance_nits == 0 ?
-      kDefaultHdrMaxLuminanceNits :
-      request.hdr_max_luminance_nits;
-    if (hdr_max_luminance_nits < kMinHdrMaxLuminanceNits ||
-        hdr_max_luminance_nits > kMaxHdrMaxLuminanceNits) {
+                                          kDefaultHdrMaxLuminanceNits :
+                                          request.hdr_max_luminance_nits;
+    if (hdr_max_luminance_nits < kMinHdrMaxLuminanceNits || hdr_max_luminance_nits > kMaxHdrMaxLuminanceNits) {
       return ValidationError::InvalidHdrLuminance;
     }
     char canonical_display_name[kDisplayNameChars] {};
@@ -189,18 +180,13 @@ namespace virtual_display::driver {
     const CreateTemporaryDisplayOwnedRequest &request,
     ValidatedCreateTemporaryDisplay *validated
   ) {
-    if (const auto validation = validate_create_temporary_display(request.display, validated);
-        validation != ValidationError::None) {
+    if (const auto validation = validate_create_temporary_display(request.display, validated); validation != ValidationError::None) {
       return validation;
     }
 
-    if (std::all_of(
-          request.owner_capability.bytes.begin(),
-          request.owner_capability.bytes.end(),
-          [](const std::uint8_t byte) {
-            return byte == 0;
-          }
-        )) {
+    if (std::all_of(request.owner_capability.bytes.begin(), request.owner_capability.bytes.end(), [](const std::uint8_t byte) {
+          return byte == 0;
+        })) {
       return ValidationError::MissingOwnerCapability;
     }
 
@@ -220,13 +206,9 @@ namespace virtual_display::driver {
     if (request.reserved != 0) {
       return ValidationError::InvalidReservedField;
     }
-    if (std::all_of(
-          request.owner_capability.bytes.begin(),
-          request.owner_capability.bytes.end(),
-          [](const std::uint8_t byte) {
-            return byte == 0;
-          }
-        )) {
+    if (std::all_of(request.owner_capability.bytes.begin(), request.owner_capability.bytes.end(), [](const std::uint8_t byte) {
+          return byte == 0;
+        })) {
       return ValidationError::MissingOwnerCapability;
     }
 
@@ -274,18 +256,10 @@ namespace virtual_display::driver {
     if (request.display_count > max_display_count) {
       return ValidationError::PermanentDisplayCountTooHigh;
     }
-    if (const auto mode_validation = validate_display_mode(
-          request.width,
-          request.height,
-          request.refresh_rate_millihz
-        );
-        mode_validation != ValidationError::None) {
+    if (const auto mode_validation = validate_display_mode(request.width, request.height, request.refresh_rate_millihz); mode_validation != ValidationError::None) {
       return mode_validation;
     }
-    if (request.physical_width_mm < kMinPhysicalSizeMillimeters ||
-        request.physical_width_mm > kMaxPhysicalSizeMillimeters ||
-        request.physical_height_mm < kMinPhysicalSizeMillimeters ||
-        request.physical_height_mm > kMaxPhysicalSizeMillimeters) {
+    if (request.physical_width_mm < kMinPhysicalSizeMillimeters || request.physical_width_mm > kMaxPhysicalSizeMillimeters || request.physical_height_mm < kMinPhysicalSizeMillimeters || request.physical_height_mm > kMaxPhysicalSizeMillimeters) {
       return ValidationError::InvalidPhysicalSize;
     }
     char canonical_display_name[kDisplayNameChars] {};
@@ -309,13 +283,10 @@ namespace virtual_display::driver {
     if (manifest.version != kDisplayManifestVersion) {
       return ValidationError::InvalidManifestVersion;
     }
-    if (manifest.profile_count > max_display_count ||
-        manifest.profile_count > kMaxPermanentDisplayProfiles) {
+    if (manifest.profile_count > max_display_count || manifest.profile_count > kMaxPermanentDisplayProfiles) {
       return ValidationError::PermanentDisplayCountTooHigh;
     }
-    if (manifest.max_profile_count < manifest.profile_count ||
-        manifest.max_profile_count > max_display_count ||
-        manifest.max_profile_count > kMaxPermanentDisplayProfiles) {
+    if (manifest.max_profile_count < manifest.profile_count || manifest.max_profile_count > max_display_count || manifest.max_profile_count > kMaxPermanentDisplayProfiles) {
       return ValidationError::PermanentDisplayCountTooHigh;
     }
 
@@ -332,9 +303,7 @@ namespace virtual_display::driver {
       if ((profile.flags & kDisplayManifestProfileFlagPermanentIdentity) == 0) {
         return ValidationError::InvalidFlags;
       }
-      if (profile.connector_index >= max_display_count ||
-          profile.connector_index >= kMaxPermanentDisplayProfiles ||
-          used_connectors[profile.connector_index]) {
+      if (profile.connector_index >= max_display_count || profile.connector_index >= kMaxPermanentDisplayProfiles || used_connectors[profile.connector_index]) {
         return ValidationError::InvalidConnectorIndex;
       }
       used_connectors[profile.connector_index] = true;
@@ -355,10 +324,7 @@ namespace virtual_display::driver {
         return ValidationError::InvalidProductCode;
       }
       for (std::uint32_t previous = 0; previous < index; ++previous) {
-        if (used_display_ids[previous] == profile.display_id ||
-            used_container_ids[previous] == profile.container_id ||
-            used_product_codes[previous] == profile.product_code ||
-            used_serial_numbers[previous] == profile.serial_number) {
+        if (used_display_ids[previous] == profile.display_id || used_container_ids[previous] == profile.container_id || used_product_codes[previous] == profile.product_code || used_serial_numbers[previous] == profile.serial_number) {
           return ValidationError::DuplicateManifestIdentity;
         }
       }
@@ -369,15 +335,10 @@ namespace virtual_display::driver {
       if (!valid_manufacturer_id(profile.manufacturer_id)) {
         return ValidationError::InvalidManufacturerId;
       }
-      if (profile.physical_width_mm < kMinPhysicalSizeMillimeters ||
-          profile.physical_width_mm > kMaxPhysicalSizeMillimeters ||
-          profile.physical_height_mm < kMinPhysicalSizeMillimeters ||
-          profile.physical_height_mm > kMaxPhysicalSizeMillimeters) {
+      if (profile.physical_width_mm < kMinPhysicalSizeMillimeters || profile.physical_width_mm > kMaxPhysicalSizeMillimeters || profile.physical_height_mm < kMinPhysicalSizeMillimeters || profile.physical_height_mm > kMaxPhysicalSizeMillimeters) {
         return ValidationError::InvalidPhysicalSize;
       }
-      if (profile.allowed_mode_count == 0 ||
-          profile.allowed_mode_count > kMaxAllowedModesPerProfile ||
-          profile.native_mode_index >= profile.allowed_mode_count) {
+      if (profile.allowed_mode_count == 0 || profile.allowed_mode_count > kMaxAllowedModesPerProfile || profile.native_mode_index >= profile.allowed_mode_count) {
         return ValidationError::InvalidModeCount;
       }
       if (profile.layout_policy > kDisplayManifestLayoutPolicyApplyAndPersist) {
@@ -389,12 +350,7 @@ namespace virtual_display::driver {
 
       for (std::uint32_t mode_index = 0; mode_index < profile.allowed_mode_count; ++mode_index) {
         const auto &mode = profile.allowed_modes[mode_index];
-        if (const auto mode_validation = validate_display_mode(
-              mode.width,
-              mode.height,
-              mode.refresh_rate_millihz
-            );
-            mode_validation != ValidationError::None) {
+        if (const auto mode_validation = validate_display_mode(mode.width, mode.height, mode.refresh_rate_millihz); mode_validation != ValidationError::None) {
           return mode_validation;
         }
       }

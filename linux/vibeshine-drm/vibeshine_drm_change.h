@@ -75,8 +75,7 @@ struct vibeshine_drm_connector_snapshot {
 	unsigned int privacy_screen_sw_state;
 };
 
-static inline bool
-vibeshine_drm_plane_changes_scanout(
+static inline bool vibeshine_drm_plane_changes_scanout(
 	const struct vibeshine_drm_plane_snapshot *old_state,
 	const struct vibeshine_drm_plane_snapshot *new_state)
 {
@@ -109,8 +108,7 @@ vibeshine_drm_plane_changes_scanout(
 	return new_state->content_update;
 }
 
-static inline bool
-vibeshine_drm_crtc_changes_scanout(
+static inline bool vibeshine_drm_crtc_changes_scanout(
 	const struct vibeshine_drm_crtc_snapshot *old_state,
 	const struct vibeshine_drm_crtc_snapshot *new_state)
 {
@@ -131,8 +129,7 @@ vibeshine_drm_crtc_changes_scanout(
 	       new_state->color_mgmt_changed;
 }
 
-static inline bool
-vibeshine_drm_connector_changes_scanout(
+static inline bool vibeshine_drm_connector_changes_scanout(
 	const struct vibeshine_drm_connector_snapshot *old_state,
 	const struct vibeshine_drm_connector_snapshot *new_state)
 {
@@ -140,9 +137,11 @@ vibeshine_drm_connector_changes_scanout(
 	       old_state->self_refresh_aware != new_state->self_refresh_aware ||
 	       old_state->crtc != new_state->crtc ||
 	       old_state->best_encoder != new_state->best_encoder ||
-	       old_state->hdr_output_metadata != new_state->hdr_output_metadata ||
+	       old_state->hdr_output_metadata !=
+		       new_state->hdr_output_metadata ||
 	       old_state->link_status != new_state->link_status ||
-	       old_state->picture_aspect_ratio != new_state->picture_aspect_ratio ||
+	       old_state->picture_aspect_ratio !=
+		       new_state->picture_aspect_ratio ||
 	       old_state->content_type != new_state->content_type ||
 	       old_state->hdcp_content_type != new_state->hdcp_content_type ||
 	       old_state->scaling_mode != new_state->scaling_mode ||
@@ -150,7 +149,8 @@ vibeshine_drm_connector_changes_scanout(
 	       old_state->colorspace != new_state->colorspace ||
 	       old_state->max_requested_bpc != new_state->max_requested_bpc ||
 	       old_state->max_bpc != new_state->max_bpc ||
-	       old_state->privacy_screen_sw_state != new_state->privacy_screen_sw_state;
+	       old_state->privacy_screen_sw_state !=
+		       new_state->privacy_screen_sw_state;
 }
 
 #endif /* _VIBESHINE_DRM_CHANGE_H_ */

@@ -39,8 +39,8 @@ namespace virtual_display::driver {
          ++index) {
       auto &profile = manifest.profiles[index];
       profile.flags = kDisplayManifestProfileFlagHdrSupported |
-        kDisplayManifestProfileFlagRetainIdentity |
-        kDisplayManifestProfileFlagPermanentIdentity;
+                      kDisplayManifestProfileFlagRetainIdentity |
+                      kDisplayManifestProfileFlagPermanentIdentity;
       profile.connector_index = index;
       profile.display_id = permanent_display_id(index);
       profile.container_id = container_guid_from_display_id(profile.display_id);
@@ -110,8 +110,7 @@ namespace virtual_display::driver {
       permanent_display_settings_,
       max_permanent_displays_
     );
-    if (initial_manifest &&
-        validate_display_manifest(*initial_manifest, max_permanent_displays_) == ValidationError::None) {
+    if (initial_manifest && validate_display_manifest(*initial_manifest, max_permanent_displays_) == ValidationError::None) {
       (void) apply_display_manifest(*initial_manifest);
     }
   }
@@ -151,8 +150,7 @@ namespace virtual_display::driver {
     const CreateTemporaryDisplayOwnedRequest &request,
     const std::chrono::steady_clock::time_point now
   ) {
-    if (const auto validation = validate_create_temporary_display_owned(request);
-        validation != ValidationError::None) {
+    if (const auto validation = validate_create_temporary_display_owned(request); validation != ValidationError::None) {
       return CreateStoreResult {validation_failure(validation), {}};
     }
     return create_temporary_display_impl(request.display, &request.owner_capability, now);
@@ -164,8 +162,7 @@ namespace virtual_display::driver {
     const std::chrono::steady_clock::time_point now
   ) {
     ValidatedCreateTemporaryDisplay validated {};
-    if (const auto validation = validate_create_temporary_display(request, &validated);
-        validation != ValidationError::None) {
+    if (const auto validation = validate_create_temporary_display(request, &validated); validation != ValidationError::None) {
       return CreateStoreResult {validation_failure(validation), {}};
     }
 
@@ -178,13 +175,10 @@ namespace virtual_display::driver {
     }
 
     const auto lease = leases_by_id_.find(request.lease_id);
-    if (lease != leases_by_id_.end() &&
-        (lease->second.expires_at <= now || lease_has_pending_departure(request.lease_id))) {
+    if (lease != leases_by_id_.end() && (lease->second.expires_at <= now || lease_has_pending_departure(request.lease_id))) {
       return CreateStoreResult {{StoreError::LeaseNotFound, ValidationError::None}, {}};
     }
-    if (lease != leases_by_id_.end() && owner_capability &&
-        lease->second.owner_capability &&
-        !owner_capabilities_equal(*lease->second.owner_capability, *owner_capability)) {
+    if (lease != leases_by_id_.end() && owner_capability && lease->second.owner_capability && !owner_capabilities_equal(*lease->second.owner_capability, *owner_capability)) {
       return CreateStoreResult {{StoreError::LeaseNotFound, ValidationError::None}, {}};
     }
 
@@ -266,8 +260,7 @@ namespace virtual_display::driver {
     const ReclaimTemporaryDisplayRequest &request,
     const std::chrono::steady_clock::time_point now
   ) {
-    if (const auto validation = validate_reclaim_temporary_display(request);
-        validation != ValidationError::None) {
+    if (const auto validation = validate_reclaim_temporary_display(request); validation != ValidationError::None) {
       return ReclaimStoreResult {validation_failure(validation), {}};
     }
 
@@ -278,11 +271,7 @@ namespace virtual_display::driver {
 
     const auto old_lease_id = display->second.lease_id;
     auto lease = leases_by_id_.find(old_lease_id);
-    if (lease == leases_by_id_.end() ||
-        lease->second.expires_at <= now ||
-        lease_has_pending_departure(old_lease_id) ||
-        !lease->second.owner_capability ||
-        !owner_capabilities_equal(*lease->second.owner_capability, request.owner_capability)) {
+    if (lease == leases_by_id_.end() || lease->second.expires_at <= now || lease_has_pending_departure(old_lease_id) || !lease->second.owner_capability || !owner_capabilities_equal(*lease->second.owner_capability, request.owner_capability)) {
       return ReclaimStoreResult {{StoreError::LeaseNotFound, ValidationError::None}, {}};
     }
 
@@ -297,7 +286,7 @@ namespace virtual_display::driver {
     const auto capability = *lease->second.owner_capability;
 
     std::uint32_t display_count = 0;
-    for (auto &[_, record]: displays_by_id_) {
+    for (auto &[_, record] : displays_by_id_) {
       if (record.lease_id != old_lease_id) {
         continue;
       }
@@ -330,8 +319,7 @@ namespace virtual_display::driver {
     const LeaseDisplayRequest &request,
     const RemoveTemporaryDisplayMode mode
   ) {
-    if (const auto validation = validate_lease_display_request(request);
-        validation != ValidationError::None) {
+    if (const auto validation = validate_lease_display_request(request); validation != ValidationError::None) {
       return validation_failure(validation);
     }
 
@@ -359,11 +347,7 @@ namespace virtual_display::driver {
     }
     const auto display = displays_by_id_.find(request.display_id);
     const auto lease = leases_by_id_.find(request.lease_id);
-    if (display == displays_by_id_.end() || lease == leases_by_id_.end() ||
-        display->second.lease_id != request.lease_id || display->second.pending_departure ||
-        lease->second.expires_at <= now || display->second.expires_at <= now ||
-        !lease->second.owner_capability ||
-        !owner_capabilities_equal(*lease->second.owner_capability, owner_capability)) {
+    if (display == displays_by_id_.end() || lease == leases_by_id_.end() || display->second.lease_id != request.lease_id || display->second.pending_departure || lease->second.expires_at <= now || display->second.expires_at <= now || !lease->second.owner_capability || !owner_capabilities_equal(*lease->second.owner_capability, owner_capability)) {
       return std::nullopt;
     }
     return display->second;
@@ -374,16 +358,12 @@ namespace virtual_display::driver {
     const std::uint64_t expected_generation,
     const OwnerCapability &owner_capability
   ) {
-    if (const auto validation = validate_lease_display_request(request);
-        validation != ValidationError::None) {
+    if (const auto validation = validate_lease_display_request(request); validation != ValidationError::None) {
       return validation_failure(validation);
     }
 
     const auto display = displays_by_id_.find(request.display_id);
-    if (display == displays_by_id_.end() ||
-        display->second.lease_id != request.lease_id ||
-        display->second.generation != expected_generation ||
-        !display->second.pending_departure) {
+    if (display == displays_by_id_.end() || display->second.lease_id != request.lease_id || display->second.generation != expected_generation || !display->second.pending_departure) {
       return {StoreError::DisplayNotFound, ValidationError::None};
     }
 
@@ -391,9 +371,7 @@ namespace virtual_display::driver {
     // lease without a stored capability (plain create) cannot be
     // owner-verified and stays fail-closed.
     const auto lease = leases_by_id_.find(request.lease_id);
-    if (lease == leases_by_id_.end() ||
-        !lease->second.owner_capability ||
-        !owner_capabilities_equal(*lease->second.owner_capability, owner_capability)) {
+    if (lease == leases_by_id_.end() || !lease->second.owner_capability || !owner_capabilities_equal(*lease->second.owner_capability, owner_capability)) {
       return {StoreError::LeaseNotFound, ValidationError::None};
     }
 
@@ -405,8 +383,7 @@ namespace virtual_display::driver {
   }
 
   StoreResult DisplayStore::mark_temporary_display_pending_departure(const LeaseDisplayRequest &request) {
-    if (const auto validation = validate_lease_display_request(request);
-        validation != ValidationError::None) {
+    if (const auto validation = validate_lease_display_request(request); validation != ValidationError::None) {
       return validation_failure(validation);
     }
 
@@ -423,8 +400,7 @@ namespace virtual_display::driver {
     const LeaseRequest &request,
     const std::chrono::steady_clock::time_point now
   ) {
-    if (const auto validation = validate_lease_request(request);
-        validation != ValidationError::None) {
+    if (const auto validation = validate_lease_request(request); validation != ValidationError::None) {
       return validation_failure(validation);
     }
 
@@ -442,7 +418,7 @@ namespace virtual_display::driver {
     lease->second.timeout_ms = timeout_ms;
     lease->second.expires_at = expires_at;
 
-    for (auto &[_, display]: displays_by_id_) {
+    for (auto &[_, display] : displays_by_id_) {
       if (display.lease_id == request.lease_id && !display.pending_departure) {
         display.timeout_ms = timeout_ms;
         display.expires_at = expires_at;
@@ -453,8 +429,7 @@ namespace virtual_display::driver {
   }
 
   StoreResult DisplayStore::release_lease(const LeaseRequest &request) {
-    if (const auto validation = validate_lease_request(request);
-        validation != ValidationError::None) {
+    if (const auto validation = validate_lease_request(request); validation != ValidationError::None) {
       return validation_failure(validation);
     }
 
@@ -512,8 +487,7 @@ namespace virtual_display::driver {
   StoreResult DisplayStore::set_permanent_display_count(const PermanentDisplayCountRequest &request) {
     auto normalized = request;
     set_default_permanent_display_settings(normalized);
-    if (const auto validation = validate_permanent_display_count(normalized, max_permanent_displays_);
-        validation != ValidationError::None) {
+    if (const auto validation = validate_permanent_display_count(normalized, max_permanent_displays_); validation != ValidationError::None) {
       return validation_failure(validation);
     }
 
@@ -521,8 +495,7 @@ namespace virtual_display::driver {
   }
 
   StoreResult DisplayStore::apply_display_manifest(const DisplayManifest &manifest) {
-    if (const auto validation = validate_display_manifest(manifest, max_permanent_displays_);
-        validation != ValidationError::None) {
+    if (const auto validation = validate_display_manifest(manifest, max_permanent_displays_); validation != ValidationError::None) {
       return validation_failure(validation);
     }
 
@@ -592,7 +565,7 @@ namespace virtual_display::driver {
   std::vector<TemporaryDisplayRecord> DisplayStore::temporary_displays() const {
     std::vector<TemporaryDisplayRecord> displays;
     displays.reserve(displays_by_id_.size());
-    for (const auto &[_, display]: displays_by_id_) {
+    for (const auto &[_, display] : displays_by_id_) {
       displays.push_back(display);
     }
 
@@ -601,7 +574,7 @@ namespace virtual_display::driver {
 
   std::vector<TemporaryDisplayRecord> DisplayStore::temporary_displays_for_lease(const std::uint64_t lease_id) const {
     std::vector<TemporaryDisplayRecord> displays;
-    for (const auto &[_, display]: displays_by_id_) {
+    for (const auto &[_, display] : displays_by_id_) {
       if (display.lease_id == lease_id) {
         displays.push_back(display);
       }
@@ -612,7 +585,7 @@ namespace virtual_display::driver {
 
   std::vector<TemporaryDisplayRecord> DisplayStore::pending_departure_temporary_displays() const {
     std::vector<TemporaryDisplayRecord> displays;
-    for (const auto &[_, display]: displays_by_id_) {
+    for (const auto &[_, display] : displays_by_id_) {
       if (display.pending_departure) {
         displays.push_back(display);
       }
@@ -625,7 +598,7 @@ namespace virtual_display::driver {
     const std::chrono::steady_clock::time_point now
   ) const {
     std::vector<TemporaryDisplayRecord> displays;
-    for (const auto &[_, display]: displays_by_id_) {
+    for (const auto &[_, display] : displays_by_id_) {
       if (display.expires_at <= now) {
         displays.push_back(display);
       }
@@ -684,8 +657,8 @@ namespace virtual_display::driver {
       displays_by_id_.end(),
       [&](const auto &entry) {
         const auto active_identity_display_id = entry.second.identity_display_id == 0 ?
-          entry.second.display_id :
-          entry.second.identity_display_id;
+                                                  entry.second.display_id :
+                                                  entry.second.identity_display_id;
         return product_code_from_display_id(active_identity_display_id) == candidate_product_code &&
                serial_number_from_display_id(active_identity_display_id) == candidate_serial_number;
       }
@@ -711,10 +684,7 @@ namespace virtual_display::driver {
     const bool retain_identity
   ) {
     if (retain_identity) {
-      if (const auto reservation = connector_reservations_by_display_id_.find(display_id);
-          reservation != connector_reservations_by_display_id_.end() &&
-          is_temporary_connector_index(reservation->second) &&
-          !connector_index_is_active(reservation->second)) {
+      if (const auto reservation = connector_reservations_by_display_id_.find(display_id); reservation != connector_reservations_by_display_id_.end() && is_temporary_connector_index(reservation->second) && !connector_index_is_active(reservation->second)) {
         return reservation->second;
       }
     }
@@ -723,11 +693,7 @@ namespace virtual_display::driver {
     for (std::uint32_t connector_index = max_permanent_displays_;
          connector_index < connector_limit;
          ++connector_index) {
-      if (!connector_index_is_active(connector_index) &&
-          !quarantined_connectors_.contains(connector_index) &&
-          (retain_identity ?
-             !connector_index_is_reserved_for_other_display(connector_index, display_id) :
-             !connector_index_is_reserved(connector_index))) {
+      if (!connector_index_is_active(connector_index) && !quarantined_connectors_.contains(connector_index) && (retain_identity ? !connector_index_is_reserved_for_other_display(connector_index, display_id) : !connector_index_is_reserved(connector_index))) {
         return connector_index;
       }
     }
@@ -735,8 +701,7 @@ namespace virtual_display::driver {
     for (std::uint32_t connector_index = max_permanent_displays_;
          connector_index < connector_limit;
          ++connector_index) {
-      if (!connector_index_is_active(connector_index) &&
-          !quarantined_connectors_.contains(connector_index)) {
+      if (!connector_index_is_active(connector_index) && !quarantined_connectors_.contains(connector_index)) {
         remove_connector_reservation(connector_index, display_id);
         return connector_index;
       }

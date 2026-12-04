@@ -2,10 +2,10 @@
 
 #if defined(__linux__)
 
-#include <chrono>
-#include <optional>
-#include <string>
-#include <string_view>
+  #include <chrono>
+  #include <optional>
+  #include <string>
+  #include <string_view>
 
 namespace virtual_display::driver {
   inline constexpr std::string_view kDefaultLinuxControlSocketPath = "/run/vibeshine/vkms-control.sock";

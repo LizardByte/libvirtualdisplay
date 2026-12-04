@@ -2,11 +2,10 @@
 
 #ifdef __linux__
 
-#include <gtest/gtest.h>
-
-#include <vibeshine_drm_change.h>
-#include <vibeshine_drm_present.h>
-#include <vibeshine_drm_vrr.h>
+  #include <gtest/gtest.h>
+  #include <vibeshine_drm_change.h>
+  #include <vibeshine_drm_present.h>
+  #include <vibeshine_drm_vrr.h>
 
 TEST(LinuxDrmPresentPolicy, ReturnsACompletedSequenceWithoutWaitingForQueueDrain) {
   vibeshine_drm_wait_present request {};

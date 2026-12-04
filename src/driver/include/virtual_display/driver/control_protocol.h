@@ -404,11 +404,13 @@ namespace virtual_display::driver {
     std::string_view display_name {};
 
     ValidatedCreateTemporaryDisplay() = default;
+
     ValidatedCreateTemporaryDisplay(const ValidatedCreateTemporaryDisplay &other):
         request {other.request},
         effective_timeout_ms {other.effective_timeout_ms} {
       rebind_display_name(other.display_name.size());
     }
+
     ValidatedCreateTemporaryDisplay &operator=(const ValidatedCreateTemporaryDisplay &other) {
       if (this != &other) {
         request = other.request;
@@ -417,11 +419,13 @@ namespace virtual_display::driver {
       }
       return *this;
     }
+
     ValidatedCreateTemporaryDisplay(ValidatedCreateTemporaryDisplay &&other) noexcept:
         request {other.request},
         effective_timeout_ms {other.effective_timeout_ms} {
       rebind_display_name(other.display_name.size());
     }
+
     ValidatedCreateTemporaryDisplay &operator=(ValidatedCreateTemporaryDisplay &&other) noexcept {
       if (this != &other) {
         request = other.request;

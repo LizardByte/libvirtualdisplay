@@ -4,11 +4,12 @@ namespace virtual_display::driver {
   bool valid_frame_transport_target_request(const FrameTransportTargetRequest &r) {
     return is_valid_api_namespace(r.api_namespace) && r.version == kFrameRingWireVersion &&
            r.size == sizeof(r) && r.lease_id && r.display_id &&
-           std::any_of(r.owner_capability.bytes.begin(), r.owner_capability.bytes.end(), [](auto byte) { return byte != 0; });
+           std::any_of(r.owner_capability.bytes.begin(), r.owner_capability.bytes.end(), [](auto byte) {
+             return byte != 0;
+           });
   }
 
-  bool valid_frame_transport_target(const FrameTransportTarget &target,
-                                   const FrameTransportTargetRequest &request) {
+  bool valid_frame_transport_target(const FrameTransportTarget &target, const FrameTransportTargetRequest &request) {
     return is_valid_api_namespace(target.api_namespace) && target.version == kFrameRingWireVersion &&
            target.size == sizeof(target) && target.lease_id == request.lease_id &&
            target.display_id == request.display_id && target.display_generation != 0 &&
@@ -19,13 +20,7 @@ namespace virtual_display::driver {
   }
 
   bool valid_frame_ring_request(const FrameRingRegisterRequest &r) {
-    if (!is_valid_api_namespace(r.api_namespace) || r.version != kFrameRingWireVersion ||
-        r.size != sizeof(r) || !r.lease_id || !r.display_id || !r.display_generation ||
-        !r.client_cookie || r.width < kMinWidth || r.width > kMaxWidth ||
-        r.height < kMinHeight || r.height > kMaxHeight ||
-        r.slot_count != kFrameRingSlotCount || r.metadata_bytes != kFrameRingMetadataBytes ||
-        !r.metadata_handle || !r.event_handle || r.reserved ||
-        !((r.format == 87 && r.color_space == 0) || (r.format == 10 && r.color_space == 1))) {
+    if (!is_valid_api_namespace(r.api_namespace) || r.version != kFrameRingWireVersion || r.size != sizeof(r) || !r.lease_id || !r.display_id || !r.display_generation || !r.client_cookie || r.width < kMinWidth || r.width > kMaxWidth || r.height < kMinHeight || r.height > kMaxHeight || r.slot_count != kFrameRingSlotCount || r.metadata_bytes != kFrameRingMetadataBytes || !r.metadata_handle || !r.event_handle || r.reserved || !((r.format == 87 && r.color_space == 0) || (r.format == 10 && r.color_space == 1))) {
       return false;
     }
     std::array<std::uint64_t, 6> handles {};
@@ -54,4 +49,4 @@ namespace virtual_display::driver {
            reply.size == sizeof(reply) && reply.client_cookie == request.client_cookie &&
            reply.display_generation == request.display_generation && reply.ring_generation != 0;
   }
-}
+}  // namespace virtual_display::driver

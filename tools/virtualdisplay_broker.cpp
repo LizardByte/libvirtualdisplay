@@ -1,5 +1,5 @@
-#include "virtual_display/driver/control_client.h"
 #include "virtual_display/driver/broker_commands.h"
+#include "virtual_display/driver/control_client.h"
 #include "virtual_display/driver/device_identity.h"
 #include "virtual_display/driver/display_identity.h"
 #include "virtual_display/driver/lease_store.h"
@@ -25,9 +25,9 @@
   #ifndef WIN32_LEAN_AND_MEAN
     #define WIN32_LEAN_AND_MEAN
   #endif
-  #include <Windows.h>
   #include <sddl.h>
   #include <userenv.h>
+  #include <Windows.h>
   #include <wtsapi32.h>
 #endif
 
@@ -208,8 +208,8 @@ namespace {
     ScopedHandle token;
     const bool opened_token = OpenThreadToken(GetCurrentThread(), TOKEN_QUERY, TRUE, token.put());
     const bool authorized = opened_token &&
-      (token_is_member_of_well_known_sid(token.get(), WinLocalSystemSid) ||
-       token_is_member_of_well_known_sid(token.get(), WinBuiltinAdministratorsSid));
+                            (token_is_member_of_well_known_sid(token.get(), WinLocalSystemSid) ||
+                             token_is_member_of_well_known_sid(token.get(), WinBuiltinAdministratorsSid));
     if (!RevertToSelf()) {
       report_event_log(EVENTLOG_ERROR_TYPE, kEventServiceFailed, L"RevertToSelf failed after pipe client impersonation");
       std::terminate();
@@ -349,10 +349,7 @@ namespace {
       reinterpret_cast<BYTE *>(&manifest),
       &size
     );
-    if (status != ERROR_SUCCESS ||
-        type != REG_BINARY ||
-        size != sizeof(manifest) ||
-        vdd::validate_display_manifest(manifest, max_display_count) != vdd::ValidationError::None) {
+    if (status != ERROR_SUCCESS || type != REG_BINARY || size != sizeof(manifest) || vdd::validate_display_manifest(manifest, max_display_count) != vdd::ValidationError::None) {
       return std::nullopt;
     }
 
@@ -619,8 +616,8 @@ namespace {
     auto stop_event = duplicate_stop_event();
     HANDLE wait_handles[] {process.hProcess, stop_event.get()};
     const DWORD wait_result = stop_event.valid() ?
-      WaitForMultipleObjects(2, wait_handles, FALSE, kHelperProcessTimeoutMs) :
-      WaitForSingleObject(process.hProcess, kHelperProcessTimeoutMs);
+                                WaitForMultipleObjects(2, wait_handles, FALSE, kHelperProcessTimeoutMs) :
+                                WaitForSingleObject(process.hProcess, kHelperProcessTimeoutMs);
     if (wait_result == WAIT_TIMEOUT || wait_result == WAIT_OBJECT_0 + 1) {
       TerminateProcess(process.hProcess, wait_result == WAIT_TIMEOUT ? ERROR_TIMEOUT : ERROR_CANCELLED);
       WaitForSingleObject(process.hProcess, 5000);
@@ -704,7 +701,7 @@ namespace {
       const auto original_manifest = manifest.value;
       manifest.value.max_profile_count = current.value.max_display_count;
       const auto bounded_profile_count =
-        (std::min)(manifest.value.profile_count, vdd::kMaxPermanentDisplayProfiles);
+        (std::min) (manifest.value.profile_count, vdd::kMaxPermanentDisplayProfiles);
       std::optional<std::uint32_t> profile_index;
       for (std::uint32_t index = 0; index < bounded_profile_count; ++index) {
         if (manifest.value.profiles[index].connector_index == profile->connector_index) {
@@ -713,8 +710,7 @@ namespace {
         }
       }
       if (!profile_index) {
-        if (bounded_profile_count >= manifest.value.max_profile_count ||
-            bounded_profile_count >= vdd::kMaxPermanentDisplayProfiles) {
+        if (bounded_profile_count >= manifest.value.max_profile_count || bounded_profile_count >= vdd::kMaxPermanentDisplayProfiles) {
           return "error manifest_full\n";
         }
         profile_index = bounded_profile_count;
@@ -771,8 +767,7 @@ namespace {
       report_event_log(EVENTLOG_INFORMATION_TYPE, kEventHelperStarting, L"Starting client-session helper");
       auto helper_result = launch_session_helper(*session_id, *helper_arguments);
       if (helper_result.exit_code == ERROR_NO_TOKEN) {
-        if (const auto console_session_id = active_console_session_id();
-            console_session_id && *console_session_id != *session_id) {
+        if (const auto console_session_id = active_console_session_id(); console_session_id && *console_session_id != *session_id) {
           report_event_log(EVENTLOG_INFORMATION_TYPE, kEventHelperStarting, L"Retrying helper in active console session");
           helper_result = launch_session_helper(*console_session_id, *helper_arguments);
         }
@@ -831,7 +826,7 @@ namespace {
     if (!read_ok || bytes_read == 0) {
       response = "error read_failed\n";
     } else {
-      input[(std::min<DWORD>)(bytes_read, sizeof(input) - 1)] = '\0';
+      input[(std::min<DWORD>) (bytes_read, sizeof(input) - 1)] = '\0';
       response = handle_command(client, pipe, vdd::trim_broker_command(input));
     }
 
@@ -839,7 +834,7 @@ namespace {
     (void) WriteFile(
       pipe,
       response.data(),
-      static_cast<DWORD>((std::min<std::size_t>)(response.size(), (std::numeric_limits<DWORD>::max)())),
+      static_cast<DWORD>((std::min<std::size_t>) (response.size(), (std::numeric_limits<DWORD>::max)())),
       &bytes_written,
       nullptr
     );

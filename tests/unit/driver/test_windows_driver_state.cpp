@@ -1,8 +1,7 @@
 #include "virtual_display/driver/windows_driver_state.h"
 
-#include <gtest/gtest.h>
-
 #include <cstdint>
+#include <gtest/gtest.h>
 #include <vector>
 
 namespace vdd = virtual_display::driver;
@@ -56,22 +55,16 @@ TEST(VirtualDisplayWindowsDriverState, RejectsInvalidTemporaryProfileBlobShapeAn
 
   auto invalid_connector = profiles;
   invalid_connector[0].connector_index = vdd::kWindowsDriverMaxPermanentDisplays - 1u;
-  EXPECT_FALSE(vdd::parse_temporary_display_profiles_blob(
-    vdd::serialize_temporary_display_profiles(invalid_connector)
-  ).has_value());
+  EXPECT_FALSE(vdd::parse_temporary_display_profiles_blob(vdd::serialize_temporary_display_profiles(invalid_connector)).has_value());
 
   auto too_high_connector = profiles;
   too_high_connector[0].connector_index =
     vdd::kWindowsDriverMaxPermanentDisplays + vdd::kWindowsDriverMaxTemporaryDisplays;
-  EXPECT_FALSE(vdd::parse_temporary_display_profiles_blob(
-    vdd::serialize_temporary_display_profiles(too_high_connector)
-  ).has_value());
+  EXPECT_FALSE(vdd::parse_temporary_display_profiles_blob(vdd::serialize_temporary_display_profiles(too_high_connector)).has_value());
 
   auto invalid_display_id = profiles;
   invalid_display_id[0].display_id = 0;
-  EXPECT_FALSE(vdd::parse_temporary_display_profiles_blob(
-    vdd::serialize_temporary_display_profiles(invalid_display_id)
-  ).has_value());
+  EXPECT_FALSE(vdd::parse_temporary_display_profiles_blob(vdd::serialize_temporary_display_profiles(invalid_display_id)).has_value());
 }
 
 TEST(VirtualDisplayWindowsDriverState, UsesVersionedFixedRecordFormatForPersistentProfiles) {
@@ -81,17 +74,50 @@ TEST(VirtualDisplayWindowsDriverState, UsesVersionedFixedRecordFormatForPersiste
 
   const auto blob = vdd::serialize_temporary_display_profiles(profiles);
   const std::vector<std::uint8_t> expected {
-    0x01, 0x00, 0x00, 0x00,
-    0x01, 0x00, 0x00, 0x00,
-    0x01, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x60,
-    0x04, 0x00, 0x00, 0x00,
-    0x44, 0x33, 0x22, 0x11,
-    0x66, 0x55,
-    0x88, 0x77,
-    0x90, 0xab, 0xcd, 0xef, 0x01, 0x23, 0x45, 0x01,
-    0x01, 0x50, 0x00, 0x00,
-    0x01, 0x70, 0x00, 0x00
+    0x01,
+    0x00,
+    0x00,
+    0x00,
+    0x01,
+    0x00,
+    0x00,
+    0x00,
+    0x01,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x60,
+    0x04,
+    0x00,
+    0x00,
+    0x00,
+    0x44,
+    0x33,
+    0x22,
+    0x11,
+    0x66,
+    0x55,
+    0x88,
+    0x77,
+    0x90,
+    0xab,
+    0xcd,
+    0xef,
+    0x01,
+    0x23,
+    0x45,
+    0x01,
+    0x01,
+    0x50,
+    0x00,
+    0x00,
+    0x01,
+    0x70,
+    0x00,
+    0x00
   };
 
   EXPECT_EQ(blob, expected);
@@ -117,10 +143,7 @@ TEST(VirtualDisplayWindowsDriverState, UpsertReplacesExistingDisplayAndConflicti
 }
 
 TEST(VirtualDisplayWindowsDriverState, UpsertRejectsInvalidOrFullProfileSet) {
-  EXPECT_FALSE(vdd::upsert_temporary_display_profile(
-    {},
-    make_profile(0x6000000000000001ull, vdd::kWindowsDriverMaxPermanentDisplays - 1u)
-  ).has_value());
+  EXPECT_FALSE(vdd::upsert_temporary_display_profile({}, make_profile(0x6000000000000001ull, vdd::kWindowsDriverMaxPermanentDisplays - 1u)).has_value());
 
   std::vector<vdd::TemporaryDisplayProfile> profiles;
   for (std::uint32_t index = 0; index < vdd::kWindowsDriverMaxTemporaryDisplays; ++index) {
@@ -130,15 +153,9 @@ TEST(VirtualDisplayWindowsDriverState, UpsertRejectsInvalidOrFullProfileSet) {
     ));
   }
 
-  EXPECT_FALSE(vdd::upsert_temporary_display_profile(
-    profiles,
-    make_profile(0x6000000000000200ull, vdd::kWindowsDriverMaxPermanentDisplays + vdd::kWindowsDriverMaxTemporaryDisplays - 1u)
-  ).has_value());
+  EXPECT_FALSE(vdd::upsert_temporary_display_profile(profiles, make_profile(0x6000000000000200ull, vdd::kWindowsDriverMaxPermanentDisplays + vdd::kWindowsDriverMaxTemporaryDisplays - 1u)).has_value());
 
-  EXPECT_TRUE(vdd::upsert_temporary_display_profile(
-    profiles,
-    make_profile(0x6000000000000100ull, vdd::kWindowsDriverMaxPermanentDisplays)
-  ).has_value());
+  EXPECT_TRUE(vdd::upsert_temporary_display_profile(profiles, make_profile(0x6000000000000100ull, vdd::kWindowsDriverMaxPermanentDisplays)).has_value());
 }
 
 TEST(VirtualDisplayWindowsDriverState, RemoveAndMapTemporaryConnectorReservations) {

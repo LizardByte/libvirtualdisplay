@@ -1,8 +1,8 @@
-#include "virtual_display/driver/control_client.h"
 #include "virtual_display/driver/cli_commands.h"
+#include "virtual_display/driver/control_client.h"
 #include "virtual_display/driver/device_identity.h"
-#include "virtual_display/driver/windows_control_client.h"
 #include "virtual_display/driver/windows_cli_utils.h"
+#include "virtual_display/driver/windows_control_client.h"
 
 #include <algorithm>
 #include <array>
@@ -19,11 +19,11 @@
 #include <vector>
 
 #ifdef _WIN32
-#include <Aclapi.h>
-#include <NewDev.h>
-#include <SetupAPI.h>
-#include <Shellapi.h>
-#include <sddl.h>
+  #include <Aclapi.h>
+  #include <NewDev.h>
+  #include <sddl.h>
+  #include <SetupAPI.h>
+  #include <Shellapi.h>
 #endif
 
 namespace vdd = virtual_display::driver;
@@ -199,9 +199,7 @@ namespace {
     std::vector<BYTE> everyone_sid;
     std::vector<BYTE> authenticated_users_sid;
     std::vector<BYTE> builtin_users_sid;
-    if (!create_known_sid(WinWorldSid, everyone_sid) ||
-        !create_known_sid(WinAuthenticatedUserSid, authenticated_users_sid) ||
-        !create_known_sid(WinBuiltinUsersSid, builtin_users_sid)) {
+    if (!create_known_sid(WinWorldSid, everyone_sid) || !create_known_sid(WinAuthenticatedUserSid, authenticated_users_sid) || !create_known_sid(WinBuiltinUsersSid, builtin_users_sid)) {
       return false;
     }
 
@@ -584,7 +582,7 @@ namespace {
       if (now >= deadline) {
         break;
       }
-      Sleep(static_cast<DWORD>((std::min<ULONGLONG>)(kBrokerServiceStatePollMs, deadline - now)));
+      Sleep(static_cast<DWORD>((std::min<ULONGLONG>) (kBrokerServiceStatePollMs, deadline - now)));
     } while (true);
 
     std::cerr
@@ -941,7 +939,7 @@ namespace {
         break;
     }
 
-      std::cerr << "failed to resolve default driver INF path\n";
+    std::cerr << "failed to resolve default driver INF path\n";
     return std::nullopt;
   }
 
@@ -1167,15 +1165,13 @@ namespace {
     }
 
     HKEY key {};
-    LSTATUS status = RegCreateKeyExW(HKEY_LOCAL_MACHINE, kVulkanImplicitLayersKey, 0, nullptr, 0,
-                                     KEY_SET_VALUE, nullptr, &key, nullptr);
+    LSTATUS status = RegCreateKeyExW(HKEY_LOCAL_MACHINE, kVulkanImplicitLayersKey, 0, nullptr, 0, KEY_SET_VALUE, nullptr, &key, nullptr);
     if (status != ERROR_SUCCESS) {
       std::cerr << "open implicit layer registry key failed native_error=" << status << '\n';
       return 1;
     }
     const DWORD zero = 0;
-    status = RegSetValueExW(key, absolute.wstring().c_str(), 0, REG_DWORD,
-                            reinterpret_cast<const BYTE *>(&zero), sizeof(zero));
+    status = RegSetValueExW(key, absolute.wstring().c_str(), 0, REG_DWORD, reinterpret_cast<const BYTE *>(&zero), sizeof(zero));
     RegCloseKey(key);
     if (status != ERROR_SUCCESS) {
       std::cerr << "register implicit layer failed native_error=" << status << '\n';
@@ -1268,8 +1264,7 @@ namespace {
     DWORD bytes_written = 0;
     const auto requested = static_cast<DWORD>(command.size());
     DWORD native_error = ERROR_SUCCESS;
-    if (!write_broker_pipe(pipe.get(), command.data(), requested, bytes_written, native_error) ||
-        bytes_written != requested) {
+    if (!write_broker_pipe(pipe.get(), command.data(), requested, bytes_written, native_error) || bytes_written != requested) {
       return {true, false, "error write_failed\n", native_error == ERROR_SUCCESS ? ERROR_WRITE_FAULT : native_error};
     }
 
@@ -1420,7 +1415,7 @@ namespace {
   }
 
   void print_display_state(const vdd::QueryDisplayStateResult &state) {
-    const auto entry_count = (std::min)(state.entry_count, vdd::kMaxDisplayStateEntries);
+    const auto entry_count = (std::min) (state.entry_count, vdd::kMaxDisplayStateEntries);
     std::cout
       << "permanent_displays=" << state.permanent_display_count << '\n'
       << "temporary_displays=" << state.temporary_display_count << '\n'

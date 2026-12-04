@@ -17,12 +17,8 @@
 #include "vibeshine_drm_compat.h"
 
 static const u32 vkms_wb_formats[] = {
-	DRM_FORMAT_ARGB8888,
-	DRM_FORMAT_XRGB8888,
-	DRM_FORMAT_ABGR8888,
-	DRM_FORMAT_XRGB16161616,
-	DRM_FORMAT_ARGB16161616,
-	DRM_FORMAT_RGB565
+	DRM_FORMAT_ARGB8888,	 DRM_FORMAT_XRGB8888,	  DRM_FORMAT_ABGR8888,
+	DRM_FORMAT_XRGB16161616, DRM_FORMAT_ARGB16161616, DRM_FORMAT_RGB565
 };
 
 static const struct drm_connector_funcs vkms_wb_connector_funcs = {
@@ -53,8 +49,8 @@ static int vkms_wb_atomic_check(struct drm_connector *connector,
 
 	fb = conn_state->writeback_job->fb;
 	if (fb->width != mode->hdisplay || fb->height != mode->vdisplay) {
-		DRM_DEBUG_KMS("Invalid framebuffer size %ux%u\n",
-			      fb->width, fb->height);
+		DRM_DEBUG_KMS("Invalid framebuffer size %ux%u\n", fb->width,
+			      fb->height);
 		return -EINVAL;
 	}
 
@@ -86,7 +82,8 @@ static int vkms_wb_prepare_job(struct drm_writeback_connector *wb_connector,
 	if (!vkmsjob)
 		return -ENOMEM;
 
-	ret = drm_gem_fb_vmap(job->fb, vkmsjob->wb_frame_info.map, vkmsjob->data);
+	ret = drm_gem_fb_vmap(job->fb, vkmsjob->wb_frame_info.map,
+			      vkmsjob->data);
 	if (ret) {
 		DRM_ERROR("vmap failed: %d\n", ret);
 		goto err_kfree;
@@ -108,9 +105,8 @@ static void vkms_wb_cleanup_job(struct drm_writeback_connector *connector,
 				struct drm_writeback_job *job)
 {
 	struct vkms_writeback_job *vkmsjob = job->priv;
-	struct vkms_output *vkms_output = container_of(connector,
-						       struct vkms_output,
-						       wb_connector);
+	struct vkms_output *vkms_output =
+		container_of(connector, struct vkms_output, wb_connector);
 
 	if (!job->fb)
 		return;
@@ -126,9 +122,10 @@ static void vkms_wb_cleanup_job(struct drm_writeback_connector *connector,
 static void vkms_wb_atomic_commit(struct drm_connector *conn,
 				  struct drm_atomic_commit *state)
 {
-	struct drm_connector_state *connector_state = drm_atomic_get_new_connector_state(state,
-											 conn);
-	struct vkms_output *output = drm_crtc_to_vkms_output(connector_state->crtc);
+	struct drm_connector_state *connector_state =
+		drm_atomic_get_new_connector_state(state, conn);
+	struct vkms_output *output =
+		drm_crtc_to_vkms_output(connector_state->crtc);
 	struct drm_writeback_connector *wb_conn = &output->wb_connector;
 	struct drm_connector_state *conn_state = wb_conn->base.state;
 	struct vkms_crtc_state *crtc_state = output->composer_state;
@@ -171,11 +168,12 @@ int vkms_enable_writeback_connector(struct vkms_device *vkmsdev,
 	struct drm_writeback_connector *wb = &vkms_output->wb_connector;
 	int ret;
 
-	ret = drmm_encoder_init(&vkmsdev->drm, &vkms_output->wb_encoder,
-				NULL, DRM_MODE_ENCODER_VIRTUAL, NULL);
+	ret = drmm_encoder_init(&vkmsdev->drm, &vkms_output->wb_encoder, NULL,
+				DRM_MODE_ENCODER_VIRTUAL, NULL);
 	if (ret)
 		return ret;
-	vkms_output->wb_encoder.possible_crtcs |= drm_crtc_mask(&vkms_output->crtc);
+	vkms_output->wb_encoder.possible_crtcs |=
+		drm_crtc_mask(&vkms_output->crtc);
 	vkms_output->wb_encoder.possible_clones |=
 		drm_encoder_mask(&vkms_output->wb_encoder);
 

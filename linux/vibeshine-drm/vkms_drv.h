@@ -22,14 +22,14 @@
 
 #define DEFAULT_DEVICE_NAME "vkms"
 
-#define XRES_MIN    10
-#define YRES_MIN    10
+#define XRES_MIN 10
+#define YRES_MIN 10
 
-#define XRES_DEF  1024
-#define YRES_DEF   768
+#define XRES_DEF 1024
+#define YRES_DEF 768
 
-#define XRES_MAX  8192
-#define YRES_MAX  8192
+#define XRES_MAX 8192
+#define YRES_MAX 8192
 
 #define NUM_OVERLAY_PLANES 8
 
@@ -92,7 +92,8 @@ struct line_buffer {
  * @out_pixel: destination address to write the pixel
  * @in_pixel: pixel to write
  */
-typedef void (*pixel_write_t)(u8 *out_pixel, const struct pixel_argb_u16 *in_pixel);
+typedef void (*pixel_write_t)(u8 *out_pixel,
+			      const struct pixel_argb_u16 *in_pixel);
 
 struct vkms_writeback_job {
 	struct iosys_map data[DRM_FORMAT_MAX_PLANES];
@@ -128,9 +129,10 @@ struct vkms_plane_state;
  * (included) to @out_pixel[@count] (excluded). The caller must ensure that out_pixel have a
  * length of at least @count.
  */
-typedef void (*pixel_read_line_t)(const struct vkms_plane_state *plane, int x_start,
-				  int y_start, enum pixel_read_direction direction, int count,
-				  struct pixel_argb_u16 out_pixel[]);
+typedef void (*pixel_read_line_t)(const struct vkms_plane_state *plane,
+				  int x_start, int y_start,
+				  enum pixel_read_direction direction,
+				  int count, struct pixel_argb_u16 out_pixel[]);
 
 /**
  * struct conversion_matrix - Matrix to use for a specific encoding and range
@@ -320,10 +322,10 @@ struct vkms_device {
 #define drm_device_to_vkms_device(target) \
 	container_of(target, struct vkms_device, drm)
 
-#define to_vkms_crtc_state(target)\
+#define to_vkms_crtc_state(target) \
 	container_of(target, struct vkms_crtc_state, base)
 
-#define to_vkms_plane_state(target)\
+#define to_vkms_plane_state(target) \
 	container_of(target, struct vkms_plane_state, base.base)
 
 /**
@@ -358,7 +360,7 @@ struct vkms_output *vkms_crtc_init(struct drm_device *dev,
 				   struct drm_plane *cursor);
 void vkms_crtc_release_presented_frame(struct vkms_output *output);
 u64 vkms_crtc_take_present_timestamp(struct vkms_output *output,
-				   struct drm_crtc_state *crtc_state);
+				     struct drm_crtc_state *crtc_state);
 
 bool vkms_framebuffer_has_implicit_import(struct drm_framebuffer *fb);
 u64 vkms_framebuffer_modifier(struct drm_framebuffer *fb);
@@ -380,8 +382,7 @@ struct vkms_plane *vkms_plane_init(struct vkms_device *vkmsdev,
 				   struct vkms_config_plane *plane_cfg);
 
 /* CRC Support */
-const char *const *vkms_get_crc_sources(struct drm_crtc *crtc,
-					size_t *count);
+const char *const *vkms_get_crc_sources(struct drm_crtc *crtc, size_t *count);
 int vkms_set_crc_source(struct drm_crtc *crtc, const char *src_name);
 int vkms_verify_crc_source(struct drm_crtc *crtc, const char *source_name,
 			   size_t *values_cnt);
@@ -389,10 +390,12 @@ int vkms_verify_crc_source(struct drm_crtc *crtc, const char *source_name,
 /* Composer Support */
 void vkms_composer_worker(struct work_struct *work);
 void vkms_set_composer(struct vkms_output *out, bool enabled);
-void vkms_writeback_row(struct vkms_writeback_job *wb, const struct line_buffer *src_buffer, int y);
+void vkms_writeback_row(struct vkms_writeback_job *wb,
+			const struct line_buffer *src_buffer, int y);
 
 /* Writeback */
-int vkms_enable_writeback_connector(struct vkms_device *vkmsdev, struct vkms_output *vkms_out);
+int vkms_enable_writeback_connector(struct vkms_device *vkmsdev,
+				    struct vkms_output *vkms_out);
 
 /* Colorops */
 int vkms_initialize_colorops(struct drm_plane *plane);

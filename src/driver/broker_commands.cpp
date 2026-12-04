@@ -82,7 +82,7 @@ namespace virtual_display::driver {
   std::wstring widen_ascii(const std::string_view text) {
     std::wstring wide;
     wide.reserve(text.size());
-    for (const unsigned char ch: text) {
+    for (const unsigned char ch : text) {
       wide.push_back(static_cast<wchar_t>(ch));
     }
     return wide;
@@ -91,7 +91,7 @@ namespace virtual_display::driver {
   std::wstring quote_broker_argument(const std::wstring &value) {
     std::wstring quoted {L"\""};
     std::size_t backslashes = 0;
-    for (wchar_t ch: value) {
+    for (wchar_t ch : value) {
       if (ch == L'"') {
         quoted.append(backslashes * 2 + 1, L'\\');
         quoted += ch;
@@ -179,7 +179,7 @@ namespace virtual_display::driver {
 
     void set_display_name(char (&target)[kDisplayNameChars], const std::string_view name) {
       std::fill(std::begin(target), std::end(target), '\0');
-      std::memcpy(target, name.data(), (std::min)(name.size(), static_cast<std::size_t>(kDisplayNameChars - 1)));
+      std::memcpy(target, name.data(), (std::min) (name.size(), static_cast<std::size_t>(kDisplayNameChars - 1)));
     }
   }  // namespace
 
@@ -282,7 +282,7 @@ namespace virtual_display::driver {
     }
 
     std::size_t name_offset = 0;
-    for (const auto field: fields) {
+    for (const auto field : fields) {
       name_offset = static_cast<std::size_t>((field.data() + field.size()) - payload.data());
     }
     while (name_offset < payload.size() && payload[name_offset] == ' ') {
@@ -293,12 +293,7 @@ namespace virtual_display::driver {
     }
 
     PermanentDisplayCountRequest request {};
-    if (!parse_broker_u32(fields[0], request.display_count) ||
-        !parse_broker_u32(fields[1], request.width) ||
-        !parse_broker_u32(fields[2], request.height) ||
-        !parse_broker_u32(fields[3], request.physical_width_mm) ||
-        !parse_broker_u32(fields[4], request.physical_height_mm) ||
-        !parse_broker_u32(fields[5], request.refresh_rate_millihz)) {
+    if (!parse_broker_u32(fields[0], request.display_count) || !parse_broker_u32(fields[1], request.width) || !parse_broker_u32(fields[2], request.height) || !parse_broker_u32(fields[3], request.physical_width_mm) || !parse_broker_u32(fields[4], request.physical_height_mm) || !parse_broker_u32(fields[5], request.refresh_rate_millihz)) {
       return std::nullopt;
     }
     set_display_name(request.display_name, payload.substr(name_offset));
@@ -318,7 +313,7 @@ namespace virtual_display::driver {
     }
 
     std::size_t name_offset = 0;
-    for (const auto field: fields) {
+    for (const auto field : fields) {
       name_offset = static_cast<std::size_t>((field.data() + field.size()) - payload.data());
     }
     while (name_offset < payload.size() && payload[name_offset] == ' ') {
@@ -338,22 +333,13 @@ namespace virtual_display::driver {
     std::uint32_t layout_policy {};
     std::int32_t position_x {};
     std::int32_t position_y {};
-    if (!parse_broker_u32(fields[0], slot) ||
-        !parse_broker_u32(fields[1], width) ||
-        !parse_broker_u32(fields[2], height) ||
-        !parse_broker_u32(fields[3], physical_width_mm) ||
-        !parse_broker_u32(fields[4], physical_height_mm) ||
-        !parse_broker_u32(fields[5], refresh_rate_millihz) ||
-        !parse_broker_u32(fields[6], hdr_supported) ||
-        !parse_broker_u32(fields[7], layout_policy) ||
-        !parse_broker_i32(fields[8], position_x) ||
-        !parse_broker_i32(fields[9], position_y)) {
+    if (!parse_broker_u32(fields[0], slot) || !parse_broker_u32(fields[1], width) || !parse_broker_u32(fields[2], height) || !parse_broker_u32(fields[3], physical_width_mm) || !parse_broker_u32(fields[4], physical_height_mm) || !parse_broker_u32(fields[5], refresh_rate_millihz) || !parse_broker_u32(fields[6], hdr_supported) || !parse_broker_u32(fields[7], layout_policy) || !parse_broker_i32(fields[8], position_x) || !parse_broker_i32(fields[9], position_y)) {
       return std::nullopt;
     }
 
     DisplayManifestProfile profile {};
     profile.flags = kDisplayManifestProfileFlagRetainIdentity |
-      kDisplayManifestProfileFlagPermanentIdentity;
+                    kDisplayManifestProfileFlagPermanentIdentity;
     if (hdr_supported != 0) {
       profile.flags |= kDisplayManifestProfileFlagHdrSupported;
     }
@@ -403,14 +389,14 @@ namespace virtual_display::driver {
       if (fields.size() != 4) {
         return std::nullopt;
       }
-      for (const auto field: fields) {
+      for (const auto field : fields) {
         if (!broker_u32_text_is_valid(field)) {
           return std::nullopt;
         }
       }
 
       std::wstring arguments = quote_broker_argument(L"--stress-capture-remove");
-      for (const auto field: fields) {
+      for (const auto field : fields) {
         arguments += L" ";
         arguments += quote_broker_argument(widen_ascii(field));
       }
@@ -425,7 +411,7 @@ namespace virtual_display::driver {
       }
 
       std::size_t profile_offset = 0;
-      for (const auto field: fields) {
+      for (const auto field : fields) {
         profile_offset = static_cast<std::size_t>((field.data() + field.size()) - payload.data());
       }
       while (profile_offset < payload.size() && payload[profile_offset] == ' ') {

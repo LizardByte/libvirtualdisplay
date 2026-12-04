@@ -1,10 +1,10 @@
-#include <gtest/gtest.h>
 #include "virtual_display/driver/control_protocol.h"
 #include "virtual_display/driver/device_identity.h"
 #include "virtual_display/driver/display_identity.h"
 #include "virtual_display/driver/windows_control_protocol.h"
 
 #include <cstring>
+#include <gtest/gtest.h>
 #include <set>
 #include <string>
 #include <string_view>
@@ -55,8 +55,8 @@ namespace {
     manifest.max_profile_count = 2;
     auto &profile = manifest.profiles[0];
     profile.flags = vdd::kDisplayManifestProfileFlagHdrSupported |
-      vdd::kDisplayManifestProfileFlagRetainIdentity |
-      vdd::kDisplayManifestProfileFlagPermanentIdentity;
+                    vdd::kDisplayManifestProfileFlagRetainIdentity |
+                    vdd::kDisplayManifestProfileFlagPermanentIdentity;
     set_manifest_profile_identity(profile, 0);
     std::memcpy(profile.manufacturer_id, "SDD", 4);
     profile.physical_width_mm = 700;

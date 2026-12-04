@@ -3,19 +3,20 @@
 #include "../../linux/kwin_native_abi.h"
 
 #include <fcntl.h>
-#include <unistd.h>
-
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <unistd.h>
 
 namespace {
   using vibeshine::kwin::native_abi_result;
   int allocator;
   void *mapped_allocator;
+
   void *lookup_mapped(void *, const char *) {
     return mapped_allocator;
   }
+
   bool symbol_available = true;
   bool address_available = true;
   const char *library_path;
@@ -25,19 +26,23 @@ namespace {
       throw std::runtime_error(message);
     }
   }
+
   void *lookup(void *scope, const char *name) {
     require(scope == RTLD_NEXT, "must resolve the next allocator, not the bridge");
     require(std::strcmp(name, "allocator") == 0, "wrong allocator symbol");
     return symbol_available ? &allocator : nullptr;
   }
+
   int address(const void *symbol, Dl_info *info) {
     require(symbol == &allocator, "must identify the resolved allocator");
     info->dli_fname = library_path;
     return address_available;
   }
+
   struct fixture {
     char directory[64] = "/tmp/kwin-native-abi-XXXXXX";
     std::string old_library, new_library, link;
+
     fixture() {
       require(mkdtemp(directory) != nullptr, "mkdtemp failed");
       old_library = std::string(directory) + "/libkwin.so.6.8.0";
@@ -50,6 +55,7 @@ namespace {
       }
       require(symlink(old_library.c_str(), link.c_str()) == 0, "symlink failed");
     }
+
     ~fixture() {
       unlink(link.c_str());
       unlink(old_library.c_str());
@@ -57,9 +63,11 @@ namespace {
       rmdir(directory);
     }
   };
+
   auto probe() {
     return vibeshine::kwin::probe_native_abi("allocator", "libkwin.so.6.8.0", lookup, address);
   }
+
   std::string diagnostic(const vibeshine::kwin::native_abi_probe &result) {
     FILE *file = tmpfile();
     require(file != nullptr, "diagnostic capture failed");
@@ -73,7 +81,7 @@ namespace {
     fclose(file);
     return output;
   }
-}
+}  // namespace
 
 int main(int argc, char **argv) {
   try {
@@ -89,8 +97,7 @@ int main(int argc, char **argv) {
     result = probe();
     require(result.result == native_abi_result::different_library, "patch update must remain rejected");
     const auto message = diagnostic(result);
-    for (const char *needle : {"built for libkwin.so.6.8.0", "resolved current pathname libkwin.so.6.8.1",
-                              "CPU upload", "rebuilt", "log out", "Restarting the streaming service alone"}) {
+    for (const char *needle : {"built for libkwin.so.6.8.0", "resolved current pathname libkwin.so.6.8.1", "CPU upload", "rebuilt", "log out", "Restarting the streaming service alone"}) {
       require(message.find(needle) != std::string::npos, "missing actionable runtime diagnostic");
     }
     // A direct old filename still compares equal; unlike the mapped test below,
@@ -98,7 +105,7 @@ int main(int argc, char **argv) {
     library_path = files.old_library.c_str();
     require(probe().result == native_abi_result::compatible, "direct old filename comparison must remain compatible");
 
-    library_path = files.directory; // basename must not be treated as a compatible prefix
+    library_path = files.directory;  // basename must not be treated as a compatible prefix
     require(probe().result == native_abi_result::different_library, "unrelated name must fail closed");
     library_path = nullptr;
     require(probe().result == native_abi_result::unavailable_library, "missing owner path must fail closed");
@@ -128,12 +135,9 @@ int main(int argc, char **argv) {
     result = vibeshine::kwin::probe_native_abi("kwin_abi_fixture", "libkwin.so.6.8.0", lookup_mapped);
     require(result.result == native_abi_result::different_library, "retarget must retain guard rejection");
     const auto mapped_message = diagnostic(result);
-    require(mapped_message.find("resolved current pathname libkwin.so.6.8.1") != std::string::npos,
-            "diagnostic must describe the current pathname target");
-    require(mapped_message.find("mapped library identity unverified") != std::string::npos,
-            "diagnostic must disclose that mapped identity is unverified");
-    require(mapped_message.find("loaded libkwin.so.6.8.1") == std::string::npos,
-            "diagnostic must not misidentify the old mapped code as the new library");
+    require(mapped_message.find("resolved current pathname libkwin.so.6.8.1") != std::string::npos, "diagnostic must describe the current pathname target");
+    require(mapped_message.find("mapped library identity unverified") != std::string::npos, "diagnostic must disclose that mapped identity is unverified");
+    require(mapped_message.find("loaded libkwin.so.6.8.1") == std::string::npos, "diagnostic must not misidentify the old mapped code as the new library");
     dlclose(handle);
     std::cout << "KWin native ABI guard and diagnostics: PASS\n";
   } catch (const std::exception &error) {

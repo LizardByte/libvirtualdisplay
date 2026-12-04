@@ -68,9 +68,8 @@ namespace virtual_display::driver {
     std::uint64_t preferred_total_pixels(const EdidOptions &options) {
       const auto horizontal_blanking = align8(std::clamp(options.width / 5u, 160u, 2047u));
       const auto vertical_blanking = static_cast<std::uint16_t>(std::clamp(options.height / 20u, 45u, 1023u));
-      return
-        static_cast<std::uint64_t>(options.width + horizontal_blanking) *
-        static_cast<std::uint64_t>(options.height + vertical_blanking);
+      return static_cast<std::uint64_t>(options.width + horizontal_blanking) *
+             static_cast<std::uint64_t>(options.height + vertical_blanking);
     }
 
     std::uint64_t preferred_pixel_clock_hz(const EdidOptions &options) {
@@ -96,8 +95,7 @@ namespace virtual_display::driver {
     }
 
     EdidOptions detailed_timing_options(const EdidOptions &options) {
-      if (preferred_pixel_clock_hz(options) <= kMaxBaseDetailedTimingPixelClockHz &&
-          options.refresh_rate_millihz <= kMaxRangeDescriptorVerticalHz * 1000u) {
+      if (preferred_pixel_clock_hz(options) <= kMaxBaseDetailedTimingPixelClockHz && options.refresh_rate_millihz <= kMaxRangeDescriptorVerticalHz * 1000u) {
         return options;
       }
 
@@ -267,8 +265,14 @@ namespace virtual_display::driver {
     auto extension = std::span<std::byte> {edid.data() + kEdidBlockSize, kEdidBlockSize};
 
     const std::array<std::byte, 8> header {
-      std::byte {0x00}, std::byte {0xff}, std::byte {0xff}, std::byte {0xff},
-      std::byte {0xff}, std::byte {0xff}, std::byte {0xff}, std::byte {0x00}
+      std::byte {0x00},
+      std::byte {0xff},
+      std::byte {0xff},
+      std::byte {0xff},
+      std::byte {0xff},
+      std::byte {0xff},
+      std::byte {0xff},
+      std::byte {0x00}
     };
     std::copy(header.begin(), header.end(), base.begin());
 
@@ -304,7 +308,14 @@ namespace virtual_display::driver {
       // handles its own gamut mapping; guessing P3 here would still limit it.
       // Coordinates are Rx, Ry, Gx, Gy, Bx, By, Wx, Wy (ITU-R BT.2020).
       constexpr std::array<double, 8> chromaticities {
-        0.708, 0.292, 0.170, 0.797, 0.131, 0.046, 0.3127, 0.3290
+        0.708,
+        0.292,
+        0.170,
+        0.797,
+        0.131,
+        0.046,
+        0.3127,
+        0.3290
       };
       base[25] = std::byte {0};
       base[26] = std::byte {0};
@@ -329,22 +340,70 @@ namespace virtual_display::driver {
     std::size_t data_offset = 4;
     if (safe_options.hdr_supported) {
       std::array<std::byte, 64> hdr_cta_blocks {
-        std::byte {0x51}, std::byte {0x5d}, std::byte {0x5e}, std::byte {0x5f},
-        std::byte {0x60}, std::byte {0x61}, std::byte {0x10}, std::byte {0x1f},
-        std::byte {0x22}, std::byte {0x21}, std::byte {0x20}, std::byte {0x05},
-        std::byte {0x14}, std::byte {0x04}, std::byte {0x13}, std::byte {0x12},
-        std::byte {0x03}, std::byte {0x01}, std::byte {0x23}, std::byte {0x0f},
-        std::byte {0x56}, std::byte {0x05}, std::byte {0x83}, std::byte {0x0f},
-        std::byte {0x08}, std::byte {0x00}, std::byte {0x6d}, std::byte {0x03},
-        std::byte {0x0c}, std::byte {0x00}, std::byte {0x10}, std::byte {0x00},
-        std::byte {0x38}, std::byte {0x78}, std::byte {0x20}, std::byte {0x00},
-        std::byte {0x60}, std::byte {0x01}, std::byte {0x02}, std::byte {0x03},
-        std::byte {0x67}, std::byte {0xd8}, std::byte {0x5d}, std::byte {0xc4},
-        std::byte {0x01}, std::byte {0x78}, std::byte {0x80}, std::byte {0x03},
-        std::byte {0xe3}, std::byte {0x05}, std::byte {0xe0}, std::byte {0x01},
-        std::byte {0xe4}, std::byte {0x0f}, std::byte {0x18}, std::byte {0x00},
-        std::byte {0x00}, std::byte {0xe6}, std::byte {0x06}, std::byte {0x0f},
-        std::byte {0x01}, std::byte {0x00}, std::byte {0x00}, std::byte {0x00}
+        std::byte {0x51},
+        std::byte {0x5d},
+        std::byte {0x5e},
+        std::byte {0x5f},
+        std::byte {0x60},
+        std::byte {0x61},
+        std::byte {0x10},
+        std::byte {0x1f},
+        std::byte {0x22},
+        std::byte {0x21},
+        std::byte {0x20},
+        std::byte {0x05},
+        std::byte {0x14},
+        std::byte {0x04},
+        std::byte {0x13},
+        std::byte {0x12},
+        std::byte {0x03},
+        std::byte {0x01},
+        std::byte {0x23},
+        std::byte {0x0f},
+        std::byte {0x56},
+        std::byte {0x05},
+        std::byte {0x83},
+        std::byte {0x0f},
+        std::byte {0x08},
+        std::byte {0x00},
+        std::byte {0x6d},
+        std::byte {0x03},
+        std::byte {0x0c},
+        std::byte {0x00},
+        std::byte {0x10},
+        std::byte {0x00},
+        std::byte {0x38},
+        std::byte {0x78},
+        std::byte {0x20},
+        std::byte {0x00},
+        std::byte {0x60},
+        std::byte {0x01},
+        std::byte {0x02},
+        std::byte {0x03},
+        std::byte {0x67},
+        std::byte {0xd8},
+        std::byte {0x5d},
+        std::byte {0xc4},
+        std::byte {0x01},
+        std::byte {0x78},
+        std::byte {0x80},
+        std::byte {0x03},
+        std::byte {0xe3},
+        std::byte {0x05},
+        std::byte {0xe0},
+        std::byte {0x01},
+        std::byte {0xe4},
+        std::byte {0x0f},
+        std::byte {0x18},
+        std::byte {0x00},
+        std::byte {0x00},
+        std::byte {0xe6},
+        std::byte {0x06},
+        std::byte {0x0f},
+        std::byte {0x01},
+        std::byte {0x00},
+        std::byte {0x00},
+        std::byte {0x00}
       };
       const auto hdr_max_luminance = hdr_max_luminance_cta_value(safe_options.hdr_max_luminance_nits);
       hdr_cta_blocks[61] = hdr_max_luminance;
@@ -504,12 +563,8 @@ namespace virtual_display::driver {
 
   std::optional<std::string> read_monitor_name(const std::span<const std::byte, kEdidSize> edid) {
     constexpr std::array<std::size_t, 4> kDescriptorOffsets {54, 72, 90, 108};
-    for (const auto offset: kDescriptorOffsets) {
-      if (edid[offset] != std::byte {0x00} ||
-          edid[offset + 1] != std::byte {0x00} ||
-          edid[offset + 2] != std::byte {0x00} ||
-          edid[offset + 3] != std::byte {0xfc} ||
-          edid[offset + 4] != std::byte {0x00}) {
+    for (const auto offset : kDescriptorOffsets) {
+      if (edid[offset] != std::byte {0x00} || edid[offset + 1] != std::byte {0x00} || edid[offset + 2] != std::byte {0x00} || edid[offset + 3] != std::byte {0xfc} || edid[offset + 4] != std::byte {0x00}) {
         continue;
       }
 

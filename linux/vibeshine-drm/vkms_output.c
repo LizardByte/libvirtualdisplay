@@ -30,11 +30,14 @@ int vkms_output_init(struct vkms_device *vkmsdev)
 	vkms_config_for_each_crtc(vkmsdev->config, crtc_cfg) {
 		struct vkms_config_plane *primary, *cursor;
 
-		primary = vkms_config_crtc_primary_plane(vkmsdev->config, crtc_cfg);
-		cursor = vkms_config_crtc_cursor_plane(vkmsdev->config, crtc_cfg);
+		primary = vkms_config_crtc_primary_plane(vkmsdev->config,
+							 crtc_cfg);
+		cursor = vkms_config_crtc_cursor_plane(vkmsdev->config,
+						       crtc_cfg);
 
-		crtc_cfg->crtc = vkms_crtc_init(dev, &primary->plane->base,
-						cursor ? &cursor->plane->base : NULL);
+		crtc_cfg->crtc =
+			vkms_crtc_init(dev, &primary->plane->base,
+				       cursor ? &cursor->plane->base : NULL);
 		if (IS_ERR(crtc_cfg->crtc)) {
 			DRM_ERROR("Failed to allocate CRTC\n");
 			return PTR_ERR(crtc_cfg->crtc);
@@ -42,9 +45,11 @@ int vkms_output_init(struct vkms_device *vkmsdev)
 
 		/* Initialize the writeback component */
 		if (vkms_config_crtc_get_writeback(crtc_cfg)) {
-			writeback = vkms_enable_writeback_connector(vkmsdev, crtc_cfg->crtc);
+			writeback = vkms_enable_writeback_connector(
+				vkmsdev, crtc_cfg->crtc);
 			if (writeback)
-				DRM_ERROR("Failed to init writeback connector\n");
+				DRM_ERROR(
+					"Failed to init writeback connector\n");
 		}
 	}
 
@@ -52,7 +57,8 @@ int vkms_output_init(struct vkms_device *vkmsdev)
 		struct vkms_config_crtc *possible_crtc;
 		unsigned long idx = 0;
 
-		vkms_config_plane_for_each_possible_crtc(plane_cfg, idx, possible_crtc) {
+		vkms_config_plane_for_each_possible_crtc(plane_cfg, idx,
+							 possible_crtc) {
 			plane_cfg->plane->base.possible_crtcs |=
 				drm_crtc_mask(&possible_crtc->crtc->crtc);
 		}
@@ -62,7 +68,8 @@ int vkms_output_init(struct vkms_device *vkmsdev)
 		struct vkms_config_crtc *possible_crtc;
 		unsigned long idx = 0;
 
-		encoder_cfg->encoder = drmm_kzalloc(dev, sizeof(*encoder_cfg->encoder), GFP_KERNEL);
+		encoder_cfg->encoder = drmm_kzalloc(
+			dev, sizeof(*encoder_cfg->encoder), GFP_KERNEL);
 		if (!encoder_cfg->encoder) {
 			DRM_ERROR("Failed to allocate encoder\n");
 			return -ENOMEM;
@@ -77,7 +84,8 @@ int vkms_output_init(struct vkms_device *vkmsdev)
 		encoder_cfg->encoder->possible_clones |=
 			drm_encoder_mask(encoder_cfg->encoder);
 
-		vkms_config_encoder_for_each_possible_crtc(encoder_cfg, idx, possible_crtc) {
+		vkms_config_encoder_for_each_possible_crtc(encoder_cfg, idx,
+							   possible_crtc) {
 			encoder_cfg->encoder->possible_crtcs |=
 				drm_crtc_mask(&possible_crtc->crtc->crtc);
 
@@ -98,22 +106,25 @@ int vkms_output_init(struct vkms_device *vkmsdev)
 		unsigned long idx = 0;
 
 		connector_cfg->connector = vkms_connector_init(
-			vkmsdev, vkms_config_connector_get_status(connector_cfg));
+			vkmsdev,
+			vkms_config_connector_get_status(connector_cfg));
 		if (IS_ERR(connector_cfg->connector)) {
 			DRM_ERROR("Failed to init connector\n");
 			return PTR_ERR(connector_cfg->connector);
 		}
 
-		vkms_connector_set_requested_mode(connector_cfg->connector,
-						  &connector_cfg->requested_mode);
+		vkms_connector_set_requested_mode(
+			connector_cfg->connector,
+			&connector_cfg->requested_mode);
 
-		vkms_config_connector_for_each_possible_encoder(connector_cfg,
-								idx,
-								possible_encoder) {
-			ret = drm_connector_attach_encoder(&connector_cfg->connector->base,
-							   possible_encoder->encoder);
+		vkms_config_connector_for_each_possible_encoder(
+			connector_cfg, idx, possible_encoder) {
+			ret = drm_connector_attach_encoder(
+				&connector_cfg->connector->base,
+				possible_encoder->encoder);
 			if (ret) {
-				DRM_ERROR("Failed to attach connector to encoder\n");
+				DRM_ERROR(
+					"Failed to attach connector to encoder\n");
 				return ret;
 			}
 		}

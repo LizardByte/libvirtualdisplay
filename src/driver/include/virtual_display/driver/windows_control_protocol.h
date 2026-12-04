@@ -4,8 +4,8 @@
 
 #ifdef _WIN32
 
-#include <Windows.h>
-#include <winioctl.h>
+  #include <Windows.h>
+  #include <winioctl.h>
 
 // Windows-facing adapter for the clean-room protocol. The underlying request
 // structs intentionally stay platform-neutral so they can be exhaustively tested
@@ -16,16 +16,14 @@ namespace virtual_display::driver {
       guid.data1,
       guid.data2,
       guid.data3,
-      {
-        guid.data4[0],
-        guid.data4[1],
-        guid.data4[2],
-        guid.data4[3],
-        guid.data4[4],
-        guid.data4[5],
-        guid.data4[6],
-        guid.data4[7]
-      }
+      {guid.data4[0],
+       guid.data4[1],
+       guid.data4[2],
+       guid.data4[3],
+       guid.data4[4],
+       guid.data4[5],
+       guid.data4[6],
+       guid.data4[7]}
     };
   }
 
@@ -34,16 +32,14 @@ namespace virtual_display::driver {
       guid.Data1,
       guid.Data2,
       guid.Data3,
-      {
-        guid.Data4[0],
-        guid.Data4[1],
-        guid.Data4[2],
-        guid.Data4[3],
-        guid.Data4[4],
-        guid.Data4[5],
-        guid.Data4[6],
-        guid.Data4[7]
-      }
+      {guid.Data4[0],
+       guid.Data4[1],
+       guid.Data4[2],
+       guid.Data4[3],
+       guid.Data4[4],
+       guid.Data4[5],
+       guid.Data4[6],
+       guid.Data4[7]}
     };
   }
 

@@ -2,18 +2,17 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
-#include <vector>
-
 #include <sys/socket.h>
 #include <sys/types.h>
 #include <unistd.h>
+#include <vector>
 
 namespace {
 
-int fail(const char *message) {
-  std::fprintf(stderr, "vibeshine-vkms-peercred: %s: %s\n", message, std::strerror(errno));
-  return 1;
-}
+  int fail(const char *message) {
+    std::fprintf(stderr, "vibeshine-vkms-peercred: %s: %s\n", message, std::strerror(errno));
+    return 1;
+  }
 
 }  // namespace
 
@@ -25,8 +24,7 @@ int main(int argc, char **argv) {
 
   sockaddr_storage local_address {};
   socklen_t local_address_size = sizeof(local_address);
-  if (getsockname(STDIN_FILENO, reinterpret_cast<sockaddr *>(&local_address),
-                  &local_address_size) != 0) {
+  if (getsockname(STDIN_FILENO, reinterpret_cast<sockaddr *>(&local_address), &local_address_size) != 0) {
     return fail("standard input is not a socket");
   }
   if (local_address.ss_family != AF_UNIX) {

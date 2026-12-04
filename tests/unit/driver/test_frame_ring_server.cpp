@@ -1,8 +1,7 @@
-#include <gtest/gtest.h>
-
 #include "virtual_display/driver/frame_ring_server.h"
 
 #include <cstring>
+#include <gtest/gtest.h>
 
 namespace vdd = virtual_display::driver;
 
@@ -10,7 +9,8 @@ namespace {
   class UnusedImporter final: public vdd::FrameResourceImporter {
   public:
     std::shared_ptr<vdd::FrameRingResources> import(
-      const vdd::FrameRequestPeer &, const vdd::FrameRingRegisterRequest &
+      const vdd::FrameRequestPeer &,
+      const vdd::FrameRingRegisterRequest &
     ) override {
       return {};
     }
@@ -50,7 +50,7 @@ namespace {
       return request;
     }
   };
-}
+}  // namespace
 
 TEST_F(FrameRingServerTest, OwnerQueryReturnsTheCurrentLifetimeTokenAndModeBounds) {
   const auto created = create_request();

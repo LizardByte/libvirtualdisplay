@@ -46,7 +46,8 @@ static u16 pre_mul_blend_channel(u16 src, u16 dst, u16 alpha)
  * completely opaque background.
  */
 static void pre_mul_alpha_blend(const struct line_buffer *stage_buffer,
-				struct line_buffer *output_buffer, int x_start, int pixel_count)
+				struct line_buffer *output_buffer, int x_start,
+				int pixel_count)
 {
 	struct pixel_argb_u16 *out = &output_buffer->pixels[x_start];
 	const struct pixel_argb_u16 *in = &stage_buffer->pixels[x_start];
@@ -58,7 +59,6 @@ static void pre_mul_alpha_blend(const struct line_buffer *stage_buffer,
 		out[i].b = pre_mul_blend_channel(in[i].b, out[i].b, in[i].a);
 	}
 }
-
 
 static void fill_background(const struct pixel_argb_u16 *background_color,
 			    struct line_buffer *output_buffer)
@@ -78,14 +78,16 @@ VISIBLE_IF_KUNIT u16 lerp_u16(u16 a, u16 b, s64 t)
 	return drm_fixp2int_round(a_fp + delta);
 }
 
-VISIBLE_IF_KUNIT s64 get_lut_index(const struct vkms_color_lut *lut, u16 channel_value)
+VISIBLE_IF_KUNIT s64 get_lut_index(const struct vkms_color_lut *lut,
+				   u16 channel_value)
 {
 	s64 color_channel_fp = drm_int2fixp(channel_value);
 
 	return drm_fixp_mul(color_channel_fp, lut->channel_value2index_ratio);
 }
 
-VISIBLE_IF_KUNIT u16 apply_lut_to_channel_value(const struct vkms_color_lut *lut, u16 channel_value,
+VISIBLE_IF_KUNIT u16 apply_lut_to_channel_value(const struct vkms_color_lut *lut,
+						u16 channel_value,
 						enum lut_channel channel)
 {
 	s64 lut_index = get_lut_index(lut, channel_value);
@@ -103,7 +105,8 @@ VISIBLE_IF_KUNIT u16 apply_lut_to_channel_value(const struct vkms_color_lut *lut
 		/* We're at the end of the LUT array, use same value for ceil and floor */
 		ceil_lut_value = floor_lut_value;
 	else
-		ceil_lut_value = (__u16 *)&lut->base[drm_fixp2int_ceil(lut_index)];
+		ceil_lut_value =
+			(__u16 *)&lut->base[drm_fixp2int_ceil(lut_index)];
 
 	floor_channel_value = floor_lut_value[channel];
 	ceil_channel_value = ceil_lut_value[channel];
@@ -112,8 +115,8 @@ VISIBLE_IF_KUNIT u16 apply_lut_to_channel_value(const struct vkms_color_lut *lut
 			lut_index & DRM_FIXED_DECIMAL_MASK);
 }
 
-
-static void apply_lut(const struct vkms_crtc_state *crtc_state, struct line_buffer *output_buffer)
+static void apply_lut(const struct vkms_crtc_state *crtc_state,
+		      struct line_buffer *output_buffer)
 {
 	if (!crtc_state->gamma_lut.base)
 		return;
@@ -124,9 +127,12 @@ static void apply_lut(const struct vkms_crtc_state *crtc_state, struct line_buff
 	for (size_t x = 0; x < output_buffer->n_pixels; x++) {
 		struct pixel_argb_u16 *pixel = &output_buffer->pixels[x];
 
-		pixel->r = apply_lut_to_channel_value(&crtc_state->gamma_lut, pixel->r, LUT_RED);
-		pixel->g = apply_lut_to_channel_value(&crtc_state->gamma_lut, pixel->g, LUT_GREEN);
-		pixel->b = apply_lut_to_channel_value(&crtc_state->gamma_lut, pixel->b, LUT_BLUE);
+		pixel->r = apply_lut_to_channel_value(&crtc_state->gamma_lut,
+						      pixel->r, LUT_RED);
+		pixel->g = apply_lut_to_channel_value(&crtc_state->gamma_lut,
+						      pixel->g, LUT_GREEN);
+		pixel->b = apply_lut_to_channel_value(&crtc_state->gamma_lut,
+						      pixel->b, LUT_BLUE);
 	}
 }
 
@@ -161,7 +167,8 @@ VISIBLE_IF_KUNIT void apply_3x4_matrix(struct pixel_argb_s32 *pixel,
 	pixel->b = drm_fixp2int_round(bf);
 }
 
-static void apply_colorop(struct pixel_argb_s32 *pixel, struct drm_colorop *colorop)
+static void apply_colorop(struct pixel_argb_s32 *pixel,
+			  struct drm_colorop *colorop)
 {
 	struct drm_colorop_state *colorop_state = colorop->state;
 	struct drm_device *dev = colorop->dev;
@@ -169,14 +176,20 @@ static void apply_colorop(struct pixel_argb_s32 *pixel, struct drm_colorop *colo
 	if (colorop->type == DRM_COLOROP_1D_CURVE) {
 		switch (colorop_state->curve_1d_type) {
 		case DRM_COLOROP_1D_CURVE_SRGB_INV_EOTF:
-			pixel->r = apply_lut_to_channel_value(&srgb_inv_eotf, pixel->r, LUT_RED);
-			pixel->g = apply_lut_to_channel_value(&srgb_inv_eotf, pixel->g, LUT_GREEN);
-			pixel->b = apply_lut_to_channel_value(&srgb_inv_eotf, pixel->b, LUT_BLUE);
+			pixel->r = apply_lut_to_channel_value(
+				&srgb_inv_eotf, pixel->r, LUT_RED);
+			pixel->g = apply_lut_to_channel_value(
+				&srgb_inv_eotf, pixel->g, LUT_GREEN);
+			pixel->b = apply_lut_to_channel_value(
+				&srgb_inv_eotf, pixel->b, LUT_BLUE);
 			break;
 		case DRM_COLOROP_1D_CURVE_SRGB_EOTF:
-			pixel->r = apply_lut_to_channel_value(&srgb_eotf, pixel->r, LUT_RED);
-			pixel->g = apply_lut_to_channel_value(&srgb_eotf, pixel->g, LUT_GREEN);
-			pixel->b = apply_lut_to_channel_value(&srgb_eotf, pixel->b, LUT_BLUE);
+			pixel->r = apply_lut_to_channel_value(
+				&srgb_eotf, pixel->r, LUT_RED);
+			pixel->g = apply_lut_to_channel_value(
+				&srgb_eotf, pixel->g, LUT_GREEN);
+			pixel->b = apply_lut_to_channel_value(
+				&srgb_eotf, pixel->b, LUT_BLUE);
 			break;
 		default:
 			drm_WARN_ONCE(dev, true,
@@ -187,17 +200,20 @@ static void apply_colorop(struct pixel_argb_s32 *pixel, struct drm_colorop *colo
 	} else if (colorop->type == DRM_COLOROP_CTM_3X4) {
 		if (colorop_state->data)
 			apply_3x4_matrix(pixel,
-					 (struct drm_color_ctm_3x4 *)colorop_state->data->data);
+					 (struct drm_color_ctm_3x4 *)
+						 colorop_state->data->data);
 	}
 }
 
-static void pre_blend_color_transform(const struct vkms_plane_state *plane_state,
-				      struct line_buffer *output_buffer)
+static void
+pre_blend_color_transform(const struct vkms_plane_state *plane_state,
+			  struct line_buffer *output_buffer)
 {
 	struct pixel_argb_s32 pixel;
 
 	for (size_t x = 0; x < output_buffer->n_pixels; x++) {
-		struct drm_colorop *colorop = plane_state->base.base.color_pipeline;
+		struct drm_colorop *colorop =
+			plane_state->base.base.color_pipeline;
 
 		/*
 		 * Some operations, such as applying a BT709 encoding matrix,
@@ -236,8 +252,9 @@ static void pre_blend_color_transform(const struct vkms_plane_state *plane_state
 	}
 }
 #else
-static void pre_blend_color_transform(const struct vkms_plane_state *plane_state,
-				      struct line_buffer *output_buffer)
+static void
+pre_blend_color_transform(const struct vkms_plane_state *plane_state,
+			  struct line_buffer *output_buffer)
 {
 	(void)plane_state;
 	(void)output_buffer;
@@ -284,7 +301,8 @@ static enum pixel_read_direction direction_for_rotation(unsigned int rotation)
 	else if (y == -1 && x == 0)
 		return READ_BOTTOM_TO_TOP;
 
-	WARN_ONCE(true, "The inverse of the rotation gives an incorrect direction.");
+	WARN_ONCE(true,
+		  "The inverse of the rotation gives an incorrect direction.");
 	return READ_LEFT_TO_RIGHT;
 }
 
@@ -308,8 +326,9 @@ static enum pixel_read_direction direction_for_rotation(unsigned int rotation)
  */
 static void clamp_line_coordinates(enum pixel_read_direction direction,
 				   const struct vkms_plane_state *current_plane,
-				   const struct drm_rect *src_line, int *src_x_start,
-				   int *src_y_start, int *dst_x_start, int *pixel_count)
+				   const struct drm_rect *src_line,
+				   int *src_x_start, int *src_y_start,
+				   int *dst_x_start, int *pixel_count)
 {
 	/* By default the start points are correct */
 	*src_x_start = src_line->x1;
@@ -342,9 +361,11 @@ static void clamp_line_coordinates(enum pixel_read_direction direction,
 			*dst_x_start -= *src_x_start;
 			*src_x_start = 0;
 		}
-		if (*src_x_start + *pixel_count > current_plane->frame_info->fb->width)
-			*pixel_count = max(0, (int)current_plane->frame_info->fb->width -
-				*src_x_start);
+		if (*src_x_start + *pixel_count >
+		    current_plane->frame_info->fb->width)
+			*pixel_count = max(
+				0, (int)current_plane->frame_info->fb->width -
+					   *src_x_start);
 		break;
 	case READ_BOTTOM_TO_TOP:
 	case READ_TOP_TO_BOTTOM:
@@ -353,9 +374,11 @@ static void clamp_line_coordinates(enum pixel_read_direction direction,
 			*dst_x_start -= *src_y_start;
 			*src_y_start = 0;
 		}
-		if (*src_y_start + *pixel_count > current_plane->frame_info->fb->height)
-			*pixel_count = max(0, (int)current_plane->frame_info->fb->height -
-				*src_y_start);
+		if (*src_y_start + *pixel_count >
+		    current_plane->frame_info->fb->height)
+			*pixel_count = max(
+				0, (int)current_plane->frame_info->fb->height -
+					   *src_y_start);
 		break;
 	}
 }
@@ -386,9 +409,9 @@ static void blend_line(struct vkms_plane_state *current_plane, int y,
 	 * destination framebuffer, and then drm_rect_* helpers are used to
 	 * compute the correct position into the source framebuffer.
 	 */
-	dst_line = DRM_RECT_INIT(current_plane->frame_info->dst.x1, y,
-				 drm_rect_width(&current_plane->frame_info->dst),
-				 1);
+	dst_line = DRM_RECT_INIT(
+		current_plane->frame_info->dst.x1, y,
+		drm_rect_width(&current_plane->frame_info->dst), 1);
 
 	drm_rect_fp_to_int(&tmp_src, &current_plane->frame_info->src);
 
@@ -427,8 +450,9 @@ static void blend_line(struct vkms_plane_state *current_plane, int y,
 		direction_for_rotation(current_plane->frame_info->rotation);
 
 	/* [2]: Compute and clamp the number of pixel to read */
-	clamp_line_coordinates(direction, current_plane, &src_line, &src_x_start, &src_y_start,
-			       &dst_x_start, &pixel_count);
+	clamp_line_coordinates(direction, current_plane, &src_line,
+			       &src_x_start, &src_y_start, &dst_x_start,
+			       &pixel_count);
 
 	if (pixel_count <= 0) {
 		/* Nothing to read, so avoid multiple function calls */
@@ -457,11 +481,12 @@ static void blend_line(struct vkms_plane_state *current_plane, int y,
 	 * inside the source buffer [2] and we don't write outside the stage
 	 * buffer [1].
 	 */
-	current_plane->pixel_read_line(current_plane, src_x_start, src_y_start, direction,
-				       pixel_count, &stage_buffer->pixels[dst_x_start]);
+	current_plane->pixel_read_line(current_plane, src_x_start, src_y_start,
+				       direction, pixel_count,
+				       &stage_buffer->pixels[dst_x_start]);
 	pre_blend_color_transform(current_plane, stage_buffer);
-	pre_mul_alpha_blend(stage_buffer, output_buffer,
-			    dst_x_start, pixel_count);
+	pre_mul_alpha_blend(stage_buffer, output_buffer, dst_x_start,
+			    pixel_count);
 }
 
 /**
@@ -478,8 +503,8 @@ static void blend_line(struct vkms_plane_state *current_plane, int y,
  * and, if necessary, convert and store the output to the writeback buffer.
  */
 static void blend(struct vkms_writeback_job *wb,
-		  struct vkms_crtc_state *crtc_state,
-		  u32 *crc32, struct line_buffer *stage_buffer,
+		  struct vkms_crtc_state *crtc_state, u32 *crc32,
+		  struct line_buffer *stage_buffer,
 		  struct line_buffer *output_buffer, size_t row_size)
 {
 	struct vkms_plane_state **plane = crtc_state->active_planes;
@@ -512,12 +537,14 @@ static void blend(struct vkms_writeback_job *wb,
 
 		/* The active planes are composed associatively in z-order. */
 		for (size_t i = 0; i < n_active_planes; i++) {
-			blend_line(plane[i], y, crtc_x_limit, stage_buffer, output_buffer);
+			blend_line(plane[i], y, crtc_x_limit, stage_buffer,
+				   output_buffer);
 		}
 
 		apply_lut(crtc_state, output_buffer);
 
-		*crc32 = crc32_le(*crc32, (void *)output_buffer->pixels, row_size);
+		*crc32 = crc32_le(*crc32, (void *)output_buffer->pixels,
+				  row_size);
 
 		if (wb)
 			vkms_writeback_row(wb, output_buffer, y);
@@ -553,8 +580,7 @@ static int check_iosys_map(struct vkms_crtc_state *crtc_state)
 }
 
 static int compose_active_planes(struct vkms_writeback_job *active_wb,
-				 struct vkms_crtc_state *crtc_state,
-				 u32 *crc32)
+				 struct vkms_crtc_state *crtc_state, u32 *crc32)
 {
 	size_t line_width, pixel_size = sizeof(struct pixel_argb_u16);
 	struct line_buffer output_buffer, stage_buffer;
@@ -586,13 +612,14 @@ static int compose_active_planes(struct vkms_writeback_job *active_wb,
 
 	output_buffer.pixels = kvmalloc(line_width * pixel_size, GFP_KERNEL);
 	if (!output_buffer.pixels) {
-		DRM_ERROR("Cannot allocate memory for intermediate line buffer");
+		DRM_ERROR(
+			"Cannot allocate memory for intermediate line buffer");
 		ret = -ENOMEM;
 		goto free_stage_buffer;
 	}
 
-	blend(active_wb, crtc_state, crc32, &stage_buffer,
-	      &output_buffer, line_width * pixel_size);
+	blend(active_wb, crtc_state, crc32, &stage_buffer, &output_buffer,
+	      line_width * pixel_size);
 
 	kvfree(output_buffer.pixels);
 free_stage_buffer:
@@ -612,9 +639,8 @@ free_stage_buffer:
  */
 void vkms_composer_worker(struct work_struct *work)
 {
-	struct vkms_crtc_state *crtc_state = container_of(work,
-							  struct vkms_crtc_state,
-							  composer_work);
+	struct vkms_crtc_state *crtc_state =
+		container_of(work, struct vkms_crtc_state, composer_work);
 	struct drm_crtc *crtc = crtc_state->base.crtc;
 	struct vkms_writeback_job *active_wb = crtc_state->active_writeback;
 	struct vkms_output *out = drm_crtc_to_vkms_output(crtc);
@@ -636,12 +662,15 @@ void vkms_composer_worker(struct work_struct *work)
 		s64 max_lut_index_fp;
 		s64 u16_max_fp = drm_int2fixp(0xffff);
 
-		crtc_state->gamma_lut.base = (struct drm_color_lut *)crtc->state->gamma_lut->data;
+		crtc_state->gamma_lut.base =
+			(struct drm_color_lut *)crtc->state->gamma_lut->data;
 		crtc_state->gamma_lut.lut_length =
-			crtc->state->gamma_lut->length / sizeof(struct drm_color_lut);
-		max_lut_index_fp = drm_int2fixp(crtc_state->gamma_lut.lut_length - 1);
-		crtc_state->gamma_lut.channel_value2index_ratio = drm_fixp_div(max_lut_index_fp,
-									       u16_max_fp);
+			crtc->state->gamma_lut->length /
+			sizeof(struct drm_color_lut);
+		max_lut_index_fp =
+			drm_int2fixp(crtc_state->gamma_lut.lut_length - 1);
+		crtc_state->gamma_lut.channel_value2index_ratio =
+			drm_fixp_div(max_lut_index_fp, u16_max_fp);
 
 	} else {
 		crtc_state->gamma_lut.base = NULL;
@@ -680,8 +709,7 @@ void vkms_composer_worker(struct work_struct *work)
 
 static const char *const pipe_crc_sources[] = { "auto" };
 
-const char *const *vkms_get_crc_sources(struct drm_crtc *crtc,
-					size_t *count)
+const char *const *vkms_get_crc_sources(struct drm_crtc *crtc, size_t *count)
 {
 	*count = ARRAY_SIZE(pipe_crc_sources);
 	return pipe_crc_sources;

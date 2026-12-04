@@ -1,10 +1,9 @@
-#include <gtest/gtest.h>
-
 #include "virtual_display/driver/probe_commands.h"
 
-#include <array>
 #include <algorithm>
+#include <array>
 #include <cstdint>
+#include <gtest/gtest.h>
 #include <limits>
 #include <string_view>
 
@@ -77,7 +76,7 @@ TEST(VirtualDisplayProbeContract, PlansProbeCommandArgcBoundsAndExecutionStage) 
     ExpectedPlan {"--qa-temp-lease", 2, 6, vdd::ProbeCommandExecutionStage::ControlDeviceBeforeActiveSession}
   };
 
-  for (const auto &expected: kPlans) {
+  for (const auto &expected : kPlans) {
     const auto plan = vdd::probe_command_plan(expected.command);
     ASSERT_TRUE(plan.has_value()) << expected.command;
     EXPECT_EQ(plan->minimum_argc, expected.minimum_argc) << expected.command;

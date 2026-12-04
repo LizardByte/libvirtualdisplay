@@ -10,7 +10,7 @@
 #include "vibeshine_drm_dumb.h"
 
 int vkms_dumb_create(struct drm_file *file, struct drm_device *dev,
-			    struct drm_mode_create_dumb *args)
+		     struct drm_mode_create_dumb *args)
 {
 	struct drm_mode_create_dumb allocation = *args;
 	u32 pitch_bits, size;

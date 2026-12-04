@@ -10,8 +10,8 @@
 #include "vkms_connector.h"
 #include "vibeshine_hdr_edid.h"
 
-static enum drm_connector_status vkms_connector_detect(struct drm_connector *connector,
-						       bool force)
+static enum drm_connector_status
+vkms_connector_detect(struct drm_connector *connector, bool force)
 {
 	struct vkms_connector *vkms_connector;
 
@@ -30,14 +30,14 @@ static const struct drm_connector_funcs vkms_connector_funcs = {
 static int vkms_conn_get_modes(struct drm_connector *connector)
 {
 	const struct drm_edid *drm_edid;
-	struct vkms_connector *vkms = drm_connector_to_vkms_connector(connector);
+	struct vkms_connector *vkms =
+		drm_connector_to_vkms_connector(connector);
 	struct vibeshine_drm_requested_mode requested, doubled;
 	struct drm_display_mode *entry;
 	unsigned long flags;
 	int count;
 
-	drm_edid = drm_edid_alloc(vibeshine_hdr_edid,
-				  vibeshine_hdr_edid_len);
+	drm_edid = drm_edid_alloc(vibeshine_hdr_edid, vibeshine_hdr_edid_len);
 	if (drm_edid) {
 		drm_edid_connector_update(connector, drm_edid);
 		count = drm_edid_connector_add_modes(connector);
@@ -104,7 +104,8 @@ static int vkms_conn_get_modes(struct drm_connector *connector)
 	return count;
 }
 
-static struct drm_encoder *vkms_conn_best_encoder(struct drm_connector *connector)
+static struct drm_encoder *
+vkms_conn_best_encoder(struct drm_connector *connector)
 {
 	struct drm_encoder *encoder;
 
@@ -115,7 +116,7 @@ static struct drm_encoder *vkms_conn_best_encoder(struct drm_connector *connecto
 }
 
 static const struct drm_connector_helper_funcs vkms_conn_helper_funcs = {
-	.get_modes    = vkms_conn_get_modes,
+	.get_modes = vkms_conn_get_modes,
 	.best_encoder = vkms_conn_best_encoder,
 };
 
@@ -153,9 +154,8 @@ struct vkms_connector *vkms_connector_init(struct vkms_device *vkmsdev,
 		return ERR_PTR(ret);
 	drm_connector_attach_hdr_output_metadata_property(&connector->base);
 	ret = drm_mode_create_hdmi_colorspace_property(
-		&connector->base,
-		BIT(DRM_MODE_COLORIMETRY_BT2020_RGB) |
-		BIT(DRM_MODE_COLORIMETRY_BT2020_YCC));
+		&connector->base, BIT(DRM_MODE_COLORIMETRY_BT2020_RGB) |
+					  BIT(DRM_MODE_COLORIMETRY_BT2020_YCC));
 	if (ret)
 		return ERR_PTR(ret);
 	ret = drm_connector_attach_colorspace_property(&connector->base);

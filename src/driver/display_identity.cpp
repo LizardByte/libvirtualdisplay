@@ -24,23 +24,21 @@ namespace virtual_display::driver {
       0x9161d0d5,
       static_cast<std::uint16_t>((display_id >> 48) & 0xffffu),
       static_cast<std::uint16_t>((display_id >> 32) & 0xffffu),
-      {
-        0x93,
-        0x7d,
-        static_cast<std::uint8_t>((display_id >> 24) & 0xffu),
-        static_cast<std::uint8_t>((display_id >> 16) & 0xffu),
-        static_cast<std::uint8_t>((display_id >> 8) & 0xffu),
-        static_cast<std::uint8_t>(display_id & 0xffu),
-        0x53,
-        0x44
-      }
+      {0x93,
+       0x7d,
+       static_cast<std::uint8_t>((display_id >> 24) & 0xffu),
+       static_cast<std::uint8_t>((display_id >> 16) & 0xffu),
+       static_cast<std::uint8_t>((display_id >> 8) & 0xffu),
+       static_cast<std::uint8_t>(display_id & 0xffu),
+       0x53,
+       0x44}
     };
   }
 
   EdidOptions edid_options_for_temporary_display(const TemporaryDisplayRecord &record) {
     const auto identity_display_id = record.identity_display_id == 0 ?
-      record.display_id :
-      record.identity_display_id;
+                                       record.display_id :
+                                       record.identity_display_id;
 
     EdidOptions options {};
     options.manufacturer_id = kSunshineDriverManufacturerId;

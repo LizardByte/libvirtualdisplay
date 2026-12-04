@@ -1,5 +1,6 @@
-#include <gtest/gtest.h>
 #include "virtual_display/driver/display_identity.h"
+
+#include <gtest/gtest.h>
 
 namespace vdd = virtual_display::driver;
 

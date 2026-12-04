@@ -11,8 +11,8 @@
  */
 static inline unsigned long long
 vibeshine_drm_vrr_presentation_deadline_ns(unsigned long long previous_ns,
-					  unsigned long long now_ns,
-					  unsigned long long period_ns)
+					   unsigned long long now_ns,
+					   unsigned long long period_ns)
 {
 	unsigned long long deadline_ns;
 

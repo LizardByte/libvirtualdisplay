@@ -31,8 +31,9 @@
  *
  * With this function, the caller just have to extract the correct pixel from the block.
  */
-static void packed_pixels_offset(const struct vkms_frame_info *frame_info, int x, int y,
-				 int plane_index, int *offset, int *rem_x, int *rem_y)
+static void packed_pixels_offset(const struct vkms_frame_info *frame_info,
+				 int x, int y, int plane_index, int *offset,
+				 int *rem_x, int *rem_y)
 {
 	struct drm_framebuffer *fb = frame_info->fb;
 	const struct drm_format_info *format = frame_info->fb->format;
@@ -45,12 +46,11 @@ static void packed_pixels_offset(const struct vkms_frame_info *frame_info, int x
 
 	int block_x = x / drm_format_info_block_width(format, plane_index);
 	int block_y = y / drm_format_info_block_height(format, plane_index);
-	int block_pitch = fb->pitches[plane_index] * drm_format_info_block_height(format,
-										  plane_index);
+	int block_pitch = fb->pitches[plane_index] *
+			  drm_format_info_block_height(format, plane_index);
 	*rem_x = x % drm_format_info_block_width(format, plane_index);
 	*rem_y = y % drm_format_info_block_height(format, plane_index);
-	*offset = fb->offsets[plane_index] +
-		  block_y * block_pitch +
+	*offset = fb->offsets[plane_index] + block_y * block_pitch +
 		  block_x * format->char_per_block[plane_index];
 }
 
@@ -71,13 +71,14 @@ static void packed_pixels_offset(const struct vkms_frame_info *frame_info, int x
  *
  * See @packed_pixels_offset for details about rem_x/rem_y behavior.
  */
-static void packed_pixels_addr(const struct vkms_frame_info *frame_info,
-			       int x, int y, int plane_index, u8 **addr, int *rem_x,
+static void packed_pixels_addr(const struct vkms_frame_info *frame_info, int x,
+			       int y, int plane_index, u8 **addr, int *rem_x,
 			       int *rem_y)
 {
 	int offset;
 
-	packed_pixels_offset(frame_info, x, y, plane_index, &offset, rem_x, rem_y);
+	packed_pixels_offset(frame_info, x, y, plane_index, &offset, rem_x,
+			     rem_y);
 	*addr = (u8 *)frame_info->map[0].vaddr + offset;
 }
 
@@ -94,7 +95,8 @@ static void packed_pixels_addr(const struct vkms_frame_info *frame_info,
  * left to right in a DRM_FORMAT_R1 plane, each block contains 8 pixels, so the step must be used
  * only every 8 pixels).
  */
-static int get_block_step_bytes(struct drm_framebuffer *fb, enum pixel_read_direction direction,
+static int get_block_step_bytes(struct drm_framebuffer *fb,
+				enum pixel_read_direction direction,
 				int plane_index)
 {
 	switch (direction) {
@@ -103,11 +105,11 @@ static int get_block_step_bytes(struct drm_framebuffer *fb, enum pixel_read_dire
 	case READ_RIGHT_TO_LEFT:
 		return -fb->format->char_per_block[plane_index];
 	case READ_TOP_TO_BOTTOM:
-		return (int)fb->pitches[plane_index] * drm_format_info_block_width(fb->format,
-										   plane_index);
+		return (int)fb->pitches[plane_index] *
+		       drm_format_info_block_width(fb->format, plane_index);
 	case READ_BOTTOM_TO_TOP:
-		return -(int)fb->pitches[plane_index] * drm_format_info_block_width(fb->format,
-										    plane_index);
+		return -(int)fb->pitches[plane_index] *
+		       drm_format_info_block_width(fb->format, plane_index);
 	}
 
 	return 0;
@@ -132,10 +134,10 @@ static void packed_pixels_addr_1x1(const struct vkms_frame_info *frame_info,
 
 	WARN_ONCE(drm_format_info_block_width(frame_info->fb->format,
 					      plane_index) != 1,
-		"%s() only support formats with block_w == 1", __func__);
+		  "%s() only support formats with block_w == 1", __func__);
 	WARN_ONCE(drm_format_info_block_height(frame_info->fb->format,
 					       plane_index) != 1,
-		"%s() only support formats with block_h == 1", __func__);
+		  "%s() only support formats with block_h == 1", __func__);
 
 	packed_pixels_offset(frame_info, x, y, plane_index, &offset, &rem_x,
 			     &rem_y);
@@ -171,7 +173,8 @@ static int get_subsampling(const struct drm_format_info *format,
  * @x_start: x coordinate of the starting point of the readed line
  * @y_start: y coordinate of the starting point of the readed line
  */
-static int get_subsampling_offset(enum pixel_read_direction direction, int x_start, int y_start)
+static int get_subsampling_offset(enum pixel_read_direction direction,
+				  int x_start, int y_start)
 {
 	switch (direction) {
 	case READ_BOTTOM_TO_TOP:
@@ -223,10 +226,11 @@ static struct pixel_argb_u16 argb_u16_from_u16161616(u16 a, u16 r, u16 g, u16 b)
 	return out_pixel;
 }
 
-static struct pixel_argb_u16 argb_u16_from_le16161616(__le16 a, __le16 r, __le16 g, __le16 b)
+static struct pixel_argb_u16 argb_u16_from_le16161616(__le16 a, __le16 r,
+						      __le16 g, __le16 b)
 {
-	return argb_u16_from_u16161616(le16_to_cpu(a), le16_to_cpu(r), le16_to_cpu(g),
-				       le16_to_cpu(b));
+	return argb_u16_from_u16161616(le16_to_cpu(a), le16_to_cpu(r),
+				       le16_to_cpu(g), le16_to_cpu(b));
 }
 
 static struct pixel_argb_u16 argb_u16_from_xrgb2101010(const __le32 *pixel)
@@ -306,8 +310,9 @@ static struct pixel_argb_u16 argb_u16_from_BGR565(const __le16 *pixel)
 }
 
 VISIBLE_IF_KUNIT
-struct pixel_argb_u16 argb_u16_from_yuv161616(const struct conversion_matrix *matrix,
-					      u16 y, u16 channel_1, u16 channel_2)
+struct pixel_argb_u16
+argb_u16_from_yuv161616(const struct conversion_matrix *matrix, u16 y,
+			u16 channel_1, u16 channel_2)
 {
 	u16 r, g, b;
 	s64 fp_y, fp_channel_1, fp_channel_2;
@@ -350,24 +355,28 @@ struct pixel_argb_u16 argb_u16_from_yuv161616(const struct conversion_matrix *ma
  * __VA_ARGS__: Argument to pass inside the callback. You can use @pixel_name to access current
  *  pixel.
  */
-#define READ_LINE(function_name, pixel_name, pixel_type, callback, ...)				\
-static void function_name(const struct vkms_plane_state *plane, int x_start,			\
-			      int y_start, enum pixel_read_direction direction, int count,	\
-			      struct pixel_argb_u16 out_pixel[])				\
-{												\
-	struct pixel_argb_u16 *end = out_pixel + count;						\
-	int step = get_block_step_bytes(plane->frame_info->fb, direction, 0);			\
-	u8 *src_pixels;										\
-												\
-	packed_pixels_addr_1x1(plane->frame_info, x_start, y_start, 0, &src_pixels);		\
-												\
-	while (out_pixel < end) {								\
-		pixel_type *(pixel_name) = (pixel_type *)src_pixels;				\
-		*out_pixel = (callback)(__VA_ARGS__);						\
-		out_pixel += 1;									\
-		src_pixels += step;								\
-	}											\
-}
+#define READ_LINE(function_name, pixel_name, pixel_type, callback, ...)        \
+	static void function_name(const struct vkms_plane_state *plane,        \
+				  int x_start, int y_start,                    \
+				  enum pixel_read_direction direction,         \
+				  int count,                                   \
+				  struct pixel_argb_u16 out_pixel[])           \
+	{                                                                      \
+		struct pixel_argb_u16 *end = out_pixel + count;                \
+		int step = get_block_step_bytes(plane->frame_info->fb,         \
+						direction, 0);                 \
+		u8 *src_pixels;                                                \
+                                                                               \
+		packed_pixels_addr_1x1(plane->frame_info, x_start, y_start, 0, \
+				       &src_pixels);                           \
+                                                                               \
+		while (out_pixel < end) {                                      \
+			pixel_type *(pixel_name) = (pixel_type *)src_pixels;   \
+			*out_pixel = (callback)(__VA_ARGS__);                  \
+			out_pixel += 1;                                        \
+			src_pixels += step;                                    \
+		}                                                              \
+	}
 
 /**
  * READ_LINE_ARGB8888() - Generic generator for ARGB8888 formats.
@@ -380,8 +389,9 @@ static void function_name(const struct vkms_plane_state *plane, int x_start,			\
  * @g: green value
  * @b: blue value
  */
-#define READ_LINE_ARGB8888(function_name, pixel_name, a, r, g, b) \
-	READ_LINE(function_name, pixel_name, u8, argb_u16_from_u8888, a, r, g, b)
+#define READ_LINE_ARGB8888(function_name, pixel_name, a, r, g, b)              \
+	READ_LINE(function_name, pixel_name, u8, argb_u16_from_u8888, a, r, g, \
+		  b)
 /**
  * READ_LINE_le16161616() - Generic generator for ARGB16161616 formats.
  * The pixel type used is u16, so pixel_name[0]..pixel_name[n] are the n components of the pixel.
@@ -393,8 +403,9 @@ static void function_name(const struct vkms_plane_state *plane, int x_start,			\
  * @g: green value
  * @b: blue value
  */
-#define READ_LINE_le16161616(function_name, pixel_name, a, r, g, b) \
-	READ_LINE(function_name, pixel_name, __le16, argb_u16_from_le16161616, a, r, g, b)
+#define READ_LINE_le16161616(function_name, pixel_name, a, r, g, b)            \
+	READ_LINE(function_name, pixel_name, __le16, argb_u16_from_le16161616, \
+		  a, r, g, b)
 
 /*
  * The following functions are read_line function for each pixel format supported by VKMS.
@@ -410,24 +421,28 @@ static void function_name(const struct vkms_plane_state *plane, int x_start,			\
  */
 
 static void Rx_read_line(const struct vkms_plane_state *plane, int x_start,
-			 int y_start, enum pixel_read_direction direction, int count,
-			 struct pixel_argb_u16 out_pixel[])
+			 int y_start, enum pixel_read_direction direction,
+			 int count, struct pixel_argb_u16 out_pixel[])
 {
 	struct pixel_argb_u16 *end = out_pixel + count;
-	int bits_per_pixel = drm_format_info_bpp(plane->frame_info->fb->format, 0);
+	int bits_per_pixel =
+		drm_format_info_bpp(plane->frame_info->fb->format, 0);
 	u8 *src_pixels;
 	int rem_x, rem_y;
 
-	WARN_ONCE(drm_format_info_block_height(plane->frame_info->fb->format, 0) != 1,
+	WARN_ONCE(drm_format_info_block_height(plane->frame_info->fb->format,
+					       0) != 1,
 		  "%s() only support formats with block_h == 1", __func__);
 
-	packed_pixels_addr(plane->frame_info, x_start, y_start, 0, &src_pixels, &rem_x, &rem_y);
+	packed_pixels_addr(plane->frame_info, x_start, y_start, 0, &src_pixels,
+			   &rem_x, &rem_y);
 	int bit_offset = (8 - bits_per_pixel) - rem_x * bits_per_pixel;
 	int step = get_block_step_bytes(plane->frame_info->fb, direction, 0);
 	int mask = (0x1 << bits_per_pixel) - 1;
 	int lum_per_level = 0xFFFF / mask;
 
-	if (direction == READ_LEFT_TO_RIGHT || direction == READ_RIGHT_TO_LEFT) {
+	if (direction == READ_LEFT_TO_RIGHT ||
+	    direction == READ_RIGHT_TO_LEFT) {
 		int restart_bit_offset;
 		int step_bit_offset;
 
@@ -442,7 +457,8 @@ static void Rx_read_line(const struct vkms_plane_state *plane, int x_start,
 		while (out_pixel < end) {
 			u8 val = ((*src_pixels) >> bit_offset) & mask;
 
-			*out_pixel = argb_u16_from_grayu16((int)val * lum_per_level);
+			*out_pixel =
+				argb_u16_from_grayu16((int)val * lum_per_level);
 
 			bit_offset += step_bit_offset;
 			if (bit_offset < 0 || 8 <= bit_offset) {
@@ -451,10 +467,12 @@ static void Rx_read_line(const struct vkms_plane_state *plane, int x_start,
 			}
 			out_pixel += 1;
 		}
-	} else if (direction == READ_TOP_TO_BOTTOM || direction == READ_BOTTOM_TO_TOP) {
+	} else if (direction == READ_TOP_TO_BOTTOM ||
+		   direction == READ_BOTTOM_TO_TOP) {
 		while (out_pixel < end) {
 			u8 val = (*src_pixels >> bit_offset) & mask;
-			*out_pixel = argb_u16_from_grayu16((int)val * lum_per_level);
+			*out_pixel =
+				argb_u16_from_grayu16((int)val * lum_per_level);
 			src_pixels += step;
 			out_pixel += 1;
 		}
@@ -462,26 +480,25 @@ static void Rx_read_line(const struct vkms_plane_state *plane, int x_start,
 }
 
 static void R1_read_line(const struct vkms_plane_state *plane, int x_start,
-			 int y_start, enum pixel_read_direction direction, int count,
-			 struct pixel_argb_u16 out_pixel[])
+			 int y_start, enum pixel_read_direction direction,
+			 int count, struct pixel_argb_u16 out_pixel[])
 {
 	Rx_read_line(plane, x_start, y_start, direction, count, out_pixel);
 }
 
 static void R2_read_line(const struct vkms_plane_state *plane, int x_start,
-			 int y_start, enum pixel_read_direction direction, int count,
-			 struct pixel_argb_u16 out_pixel[])
+			 int y_start, enum pixel_read_direction direction,
+			 int count, struct pixel_argb_u16 out_pixel[])
 {
 	Rx_read_line(plane, x_start, y_start, direction, count, out_pixel);
 }
 
 static void R4_read_line(const struct vkms_plane_state *plane, int x_start,
-			 int y_start, enum pixel_read_direction direction, int count,
-			 struct pixel_argb_u16 out_pixel[])
+			 int y_start, enum pixel_read_direction direction,
+			 int count, struct pixel_argb_u16 out_pixel[])
 {
 	Rx_read_line(plane, x_start, y_start, direction, count, out_pixel);
 }
-
 
 READ_LINE_ARGB8888(XRGB8888_read_line, px, 0xFF, px[2], px[1], px[0])
 READ_LINE_ARGB8888(XBGR8888_read_line, px, 0xFF, px[0], px[1], px[2])
@@ -499,15 +516,22 @@ READ_LINE(XBGR2101010_read_line, px, __le32, argb_u16_from_xbgr2101010, px)
 READ_LINE(ARGB2101010_read_line, px, __le32, argb_u16_from_argb2101010, px)
 READ_LINE(ABGR2101010_read_line, px, __le32, argb_u16_from_abgr2101010, px)
 
-READ_LINE_le16161616(ARGB16161616_read_line, px, px[3], px[2], px[1], px[0])
-READ_LINE_le16161616(ABGR16161616_read_line, px, px[3], px[0], px[1], px[2])
-READ_LINE_le16161616(XRGB16161616_read_line, px, cpu_to_le16(0xFFFF), px[2], px[1], px[0])
-READ_LINE_le16161616(XBGR16161616_read_line, px, cpu_to_le16(0xFFFF), px[0], px[1], px[2])
+READ_LINE_le16161616(ARGB16161616_read_line, px, px[3], px[2], px[1],
+		     px[0]) READ_LINE_le16161616(ABGR16161616_read_line, px,
+						 px[3], px[0], px[1], px[2])
+	READ_LINE_le16161616(XRGB16161616_read_line, px, cpu_to_le16(0xFFFF),
+			     px[2], px[1],
+			     px[0]) READ_LINE_le16161616(XBGR16161616_read_line,
+							 px,
+							 cpu_to_le16(0xFFFF),
+							 px[0], px[1], px[2])
 
-READ_LINE(RGB565_read_line, px, __le16, argb_u16_from_RGB565, px)
-READ_LINE(BGR565_read_line, px, __le16, argb_u16_from_BGR565, px)
+		READ_LINE(RGB565_read_line, px, __le16, argb_u16_from_RGB565,
+			  px) READ_LINE(BGR565_read_line, px, __le16,
+					argb_u16_from_BGR565, px)
 
-READ_LINE(R8_read_line, px, u8, argb_u16_from_gray8, *px)
+			READ_LINE(R8_read_line, px, u8, argb_u16_from_gray8,
+				  *px)
 
 /*
  * This callback can be used for YUV formats where U and V values are
@@ -534,43 +558,59 @@ READ_LINE(R8_read_line, px, u8, argb_u16_from_gray8, *px)
  * __VA_ARGS__: Argument to pass inside the callback. You can use @pixel_1_name and @pixel_2_name
  *               to access current pixel values
  */
-#define READ_LINE_YUV_SEMIPLANAR(function_name, pixel_1_name, pixel_2_name, pixel_1_type,	\
-				 pixel_2_type, callback, ...)					\
-static void function_name(const struct vkms_plane_state *plane, int x_start,			\
-		 int y_start, enum pixel_read_direction direction, int count,			\
-		 struct pixel_argb_u16 out_pixel[])						\
-{												\
-	u8 *plane_1;										\
-	u8 *plane_2;										\
-												\
-	packed_pixels_addr_1x1(plane->frame_info, x_start, y_start, 0,				\
-			       &plane_1);							\
-	packed_pixels_addr_1x1(plane->frame_info,						\
-			       x_start / plane->frame_info->fb->format->hsub,			\
-			       y_start / plane->frame_info->fb->format->vsub, 1,		\
-			       &plane_2);							\
-	int step_1 = get_block_step_bytes(plane->frame_info->fb, direction, 0);			\
-	int step_2 = get_block_step_bytes(plane->frame_info->fb, direction, 1);			\
-	int subsampling = get_subsampling(plane->frame_info->fb->format, direction);		\
-	int subsampling_offset = get_subsampling_offset(direction, x_start, y_start);		\
-	const struct conversion_matrix *conversion_matrix = &plane->conversion_matrix;		\
-												\
-	for (int i = 0; i < count; i++) {							\
-		pixel_1_type *(pixel_1_name) = (pixel_1_type *)plane_1;				\
-		pixel_2_type *(pixel_2_name) = (pixel_2_type *)plane_2;				\
-		*out_pixel = (callback)(conversion_matrix, __VA_ARGS__);			\
-		out_pixel += 1;									\
-		plane_1 += step_1;								\
-		if ((i + subsampling_offset + 1) % subsampling == 0)				\
-			plane_2 += step_2;							\
-	}											\
-}
+#define READ_LINE_YUV_SEMIPLANAR(function_name, pixel_1_name, pixel_2_name,    \
+				 pixel_1_type, pixel_2_type, callback, ...)    \
+	static void function_name(const struct vkms_plane_state *plane,        \
+				  int x_start, int y_start,                    \
+				  enum pixel_read_direction direction,         \
+				  int count,                                   \
+				  struct pixel_argb_u16 out_pixel[])           \
+	{                                                                      \
+		u8 *plane_1;                                                   \
+		u8 *plane_2;                                                   \
+                                                                               \
+		packed_pixels_addr_1x1(plane->frame_info, x_start, y_start, 0, \
+				       &plane_1);                              \
+		packed_pixels_addr_1x1(                                        \
+			plane->frame_info,                                     \
+			x_start / plane->frame_info->fb->format->hsub,         \
+			y_start / plane->frame_info->fb->format->vsub, 1,      \
+			&plane_2);                                             \
+		int step_1 = get_block_step_bytes(plane->frame_info->fb,       \
+						  direction, 0);               \
+		int step_2 = get_block_step_bytes(plane->frame_info->fb,       \
+						  direction, 1);               \
+		int subsampling = get_subsampling(                             \
+			plane->frame_info->fb->format, direction);             \
+		int subsampling_offset =                                       \
+			get_subsampling_offset(direction, x_start, y_start);   \
+		const struct conversion_matrix *conversion_matrix =            \
+			&plane->conversion_matrix;                             \
+                                                                               \
+		for (int i = 0; i < count; i++) {                              \
+			pixel_1_type *(pixel_1_name) =                         \
+				(pixel_1_type *)plane_1;                       \
+			pixel_2_type *(pixel_2_name) =                         \
+				(pixel_2_type *)plane_2;                       \
+			*out_pixel =                                           \
+				(callback)(conversion_matrix, __VA_ARGS__);    \
+			out_pixel += 1;                                        \
+			plane_1 += step_1;                                     \
+			if ((i + subsampling_offset + 1) % subsampling == 0)   \
+				plane_2 += step_2;                             \
+		}                                                              \
+	}
 
-READ_LINE_YUV_SEMIPLANAR(YUV888_semiplanar_read_line, y, uv, u8, u8, argb_u16_from_yuv161616,
-			 y[0] * 257, uv[0] * 257, uv[1] * 257)
-READ_LINE_YUV_SEMIPLANAR(YUV161616_semiplanar_read_line, y, uv, u16, u16, argb_u16_from_yuv161616,
-			 y[0], uv[0], uv[1])
-/*
+				READ_LINE_YUV_SEMIPLANAR(
+					YUV888_semiplanar_read_line, y, uv, u8,
+					u8, argb_u16_from_yuv161616, y[0] * 257,
+					uv[0] * 257, uv[1] * 257)
+					READ_LINE_YUV_SEMIPLANAR(
+						YUV161616_semiplanar_read_line,
+						y, uv, u16, u16,
+						argb_u16_from_yuv161616, y[0],
+						uv[0], uv[1])
+	/*
  * This callback can be used for YUV format where each color component is
  * stored in a different plane (often called planar formats). It will
  * correctly handle subsampling as described in the drm_format_info of the plane.
@@ -580,9 +620,11 @@ READ_LINE_YUV_SEMIPLANAR(YUV161616_semiplanar_read_line, y, uv, u16, u16, argb_u
  * - Convert YUV and YVU with the same function (a column swap is needed when setting up
  * plane->conversion_matrix)
  */
-static void planar_yuv_read_line(const struct vkms_plane_state *plane, int x_start,
-				 int y_start, enum pixel_read_direction direction, int count,
-				 struct pixel_argb_u16 out_pixel[])
+	static void planar_yuv_read_line(const struct vkms_plane_state *plane,
+					 int x_start, int y_start,
+					 enum pixel_read_direction direction,
+					 int count,
+					 struct pixel_argb_u16 out_pixel[])
 {
 	u8 *y_plane;
 	u8 *channel_1_plane;
@@ -599,15 +641,21 @@ static void planar_yuv_read_line(const struct vkms_plane_state *plane, int x_sta
 			       y_start / plane->frame_info->fb->format->vsub, 2,
 			       &channel_2_plane);
 	int step_y = get_block_step_bytes(plane->frame_info->fb, direction, 0);
-	int step_channel_1 = get_block_step_bytes(plane->frame_info->fb, direction, 1);
-	int step_channel_2 = get_block_step_bytes(plane->frame_info->fb, direction, 2);
-	int subsampling = get_subsampling(plane->frame_info->fb->format, direction);
-	int subsampling_offset = get_subsampling_offset(direction, x_start, y_start);
-	const struct conversion_matrix *conversion_matrix = &plane->conversion_matrix;
+	int step_channel_1 =
+		get_block_step_bytes(plane->frame_info->fb, direction, 1);
+	int step_channel_2 =
+		get_block_step_bytes(plane->frame_info->fb, direction, 2);
+	int subsampling =
+		get_subsampling(plane->frame_info->fb->format, direction);
+	int subsampling_offset =
+		get_subsampling_offset(direction, x_start, y_start);
+	const struct conversion_matrix *conversion_matrix =
+		&plane->conversion_matrix;
 
 	for (int i = 0; i < count; i++) {
 		*out_pixel = argb_u16_from_yuv161616(conversion_matrix,
-						     *y_plane * 257, *channel_1_plane * 257,
+						     *y_plane * 257,
+						     *channel_1_plane * 257,
 						     *channel_2_plane * 257);
 		out_pixel += 1;
 		y_plane += step_y;
@@ -625,7 +673,8 @@ static void planar_yuv_read_line(const struct vkms_plane_state *plane, int x_sta
  * They are used in vkms_writeback_row() to convert and store a pixel from the src_buffer to
  * the writeback buffer.
  */
-static void argb_u16_to_ARGB8888(u8 *out_pixel, const struct pixel_argb_u16 *in_pixel)
+static void argb_u16_to_ARGB8888(u8 *out_pixel,
+				 const struct pixel_argb_u16 *in_pixel)
 {
 	/*
 	 * This sequence below is important because the format's byte order is
@@ -643,7 +692,8 @@ static void argb_u16_to_ARGB8888(u8 *out_pixel, const struct pixel_argb_u16 *in_
 	out_pixel[0] = DIV_ROUND_CLOSEST(in_pixel->b, 257);
 }
 
-static void argb_u16_to_XRGB8888(u8 *out_pixel, const struct pixel_argb_u16 *in_pixel)
+static void argb_u16_to_XRGB8888(u8 *out_pixel,
+				 const struct pixel_argb_u16 *in_pixel)
 {
 	out_pixel[3] = 0xff;
 	out_pixel[2] = DIV_ROUND_CLOSEST(in_pixel->r, 257);
@@ -651,7 +701,8 @@ static void argb_u16_to_XRGB8888(u8 *out_pixel, const struct pixel_argb_u16 *in_
 	out_pixel[0] = DIV_ROUND_CLOSEST(in_pixel->b, 257);
 }
 
-static void argb_u16_to_ABGR8888(u8 *out_pixel, const struct pixel_argb_u16 *in_pixel)
+static void argb_u16_to_ABGR8888(u8 *out_pixel,
+				 const struct pixel_argb_u16 *in_pixel)
 {
 	out_pixel[3] = DIV_ROUND_CLOSEST(in_pixel->a, 257);
 	out_pixel[2] = DIV_ROUND_CLOSEST(in_pixel->b, 257);
@@ -659,7 +710,8 @@ static void argb_u16_to_ABGR8888(u8 *out_pixel, const struct pixel_argb_u16 *in_
 	out_pixel[0] = DIV_ROUND_CLOSEST(in_pixel->r, 257);
 }
 
-static void argb_u16_to_ARGB16161616(u8 *out_pixel, const struct pixel_argb_u16 *in_pixel)
+static void argb_u16_to_ARGB16161616(u8 *out_pixel,
+				     const struct pixel_argb_u16 *in_pixel)
 {
 	__le16 *pixel = (__le16 *)out_pixel;
 
@@ -669,7 +721,8 @@ static void argb_u16_to_ARGB16161616(u8 *out_pixel, const struct pixel_argb_u16 
 	pixel[0] = cpu_to_le16(in_pixel->b);
 }
 
-static void argb_u16_to_XRGB16161616(u8 *out_pixel, const struct pixel_argb_u16 *in_pixel)
+static void argb_u16_to_XRGB16161616(u8 *out_pixel,
+				     const struct pixel_argb_u16 *in_pixel)
 {
 	__le16 *pixel = (__le16 *)out_pixel;
 
@@ -679,7 +732,8 @@ static void argb_u16_to_XRGB16161616(u8 *out_pixel, const struct pixel_argb_u16 
 	pixel[0] = cpu_to_le16(in_pixel->b);
 }
 
-static void argb_u16_to_RGB565(u8 *out_pixel, const struct pixel_argb_u16 *in_pixel)
+static void argb_u16_to_RGB565(u8 *out_pixel,
+			       const struct pixel_argb_u16 *in_pixel)
 {
 	__le16 *pixel = (__le16 *)out_pixel;
 
@@ -713,11 +767,14 @@ void vkms_writeback_row(struct vkms_writeback_job *wb,
 	u8 *dst_pixels;
 	int rem_x, rem_y;
 
-	packed_pixels_addr(frame_info, x_dst, y, 0, &dst_pixels, &rem_x, &rem_y);
+	packed_pixels_addr(frame_info, x_dst, y, 0, &dst_pixels, &rem_x,
+			   &rem_y);
 	struct pixel_argb_u16 *in_pixels = src_buffer->pixels;
-	int x_limit = min_t(size_t, drm_rect_width(&frame_info->dst), src_buffer->n_pixels);
+	int x_limit = min_t(size_t, drm_rect_width(&frame_info->dst),
+			    src_buffer->n_pixels);
 
-	for (size_t x = 0; x < x_limit; x++, dst_pixels += frame_info->fb->format->cpp[0])
+	for (size_t x = 0; x < x_limit;
+	     x++, dst_pixels += frame_info->fb->format->cpp[0])
 		wb->pixel_write(dst_pixels, &in_pixels[x]);
 }
 
