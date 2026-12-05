@@ -1,0 +1,79 @@
+; LizardByteVirtualDisplay.inf
+; UMDF/IddCx driver for LizardByte Virtual Display.
+
+[Version]
+Signature="$WINDOWS NT$"
+Class=Display
+ClassGuid={4d36e968-e325-11ce-bfc1-08002be10318}
+; Indirect display drivers need the WDDM display class version so Windows
+; publishes arrived monitors into the desktop display topology.
+ClassVer=2.0
+Provider=%ManufacturerName%
+CatalogFile=LizardByteVirtualDisplay.cat
+DriverVer=06/06/2026,1.3.0.0
+PnpLockdown=1
+
+[Manufacturer]
+%ManufacturerName%=Standard,NTamd64
+
+[Standard.NTamd64]
+%DeviceName%=Device_Install, Root\LizardByteVirtualDisplay
+
+[SourceDisksNames]
+1=%DiskName%,,,""
+
+[SourceDisksFiles]
+LizardByteVirtualDisplay.dll=1
+
+[DestinationDirs]
+UMDriverCopy=12,UMDF
+
+[Device_Install.NT]
+CopyFiles=UMDriverCopy
+
+[Device_Install.NT.hw]
+AddReg=Device_Install_Hw_AddReg
+
+[Device_Install_Hw_AddReg]
+HKR,,"UpperFilters",0x00010000,"IndirectKmd"
+HKR,"WUDF","DeviceGroupId",0x00000000,"LizardByteVirtualDisplayGroup"
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;S-1-5-80-3783560142-4148583110-2407323759-1088457827-1263307299)"
+HKR,,"ConfigVersion",0x00010001,1
+
+[Device_Install.NT.Interfaces]
+AddInterface={7d18b61f-bfaf-43cc-b1b5-49d226314595},,ControlInterface
+
+[ControlInterface]
+AddReg=ControlInterface_AddReg
+
+[ControlInterface_AddReg]
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;S-1-5-80-3783560142-4148583110-2407323759-1088457827-1263307299)"
+
+[Device_Install.NT.Services]
+AddService=WUDFRd,0x000001fa,WUDFRD_ServiceInstall
+
+[WUDFRD_ServiceInstall]
+DisplayName=%WudfRdDisplayName%
+ServiceType=1
+StartType=3
+ErrorControl=1
+ServiceBinary=%12%\WUDFRd.sys
+
+[Device_Install.NT.Wdf]
+UmdfService=LizardByteVirtualDisplay,LizardByteVirtualDisplay_Install
+UmdfServiceOrder=LizardByteVirtualDisplay
+UmdfKernelModeClientPolicy=AllowKernelModeClients
+
+[LizardByteVirtualDisplay_Install]
+UmdfLibraryVersion=2.25.0
+ServiceBinary=%12%\UMDF\LizardByteVirtualDisplay.dll
+UmdfExtensions=IddCx0102
+
+[UMDriverCopy]
+LizardByteVirtualDisplay.dll
+
+[Strings]
+ManufacturerName="LizardByte"
+DeviceName="LizardByte Virtual Display"
+DiskName="LizardByte Virtual Display Installation Media"
+WudfRdDisplayName="Windows Driver Foundation - User-mode Driver Framework Reflector"

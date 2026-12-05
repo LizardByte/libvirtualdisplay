@@ -168,7 +168,7 @@ TEST(VirtualDisplayCliContract, RoutesPublicDisplayCommandsThroughBrokerIpc) {
 
   const auto permanent_off = vdd::cli_broker_route_for_args({"permanent", "off"});
   EXPECT_EQ(permanent_off.action, vdd::CliBrokerRouteAction::RequireBrokerCommand);
-  EXPECT_EQ(permanent_off.command, "permanent-set 0 1920 1080 600 340 60000 Sunshine Display");
+  EXPECT_EQ(permanent_off.command, "permanent-set 0 1920 1080 600 340 60000 LizardByte");
   EXPECT_TRUE(permanent_off.print_payload);
 
   const auto spawn = vdd::cli_broker_route_for_args({"spawn", "--width", "2560", "--height", "1440", "--name", "Desk Display"});

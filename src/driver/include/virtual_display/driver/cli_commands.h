@@ -16,7 +16,7 @@ namespace virtual_display::driver {
     std::uint32_t physical_width_mm {kDefaultPhysicalWidthMillimeters};
     std::uint32_t physical_height_mm {kDefaultPhysicalHeightMillimeters};
     std::uint32_t refresh_rate_millihz {60'000};
-    std::string name {"Sunshine Display"};
+    std::string name {"LizardByte"};
   };
 
   struct ProfileOptions: PermanentOptions {

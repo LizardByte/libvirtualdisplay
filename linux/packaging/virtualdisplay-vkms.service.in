@@ -1,0 +1,22 @@
+[Unit]
+Description=VirtualDisplay virtual display pool
+Documentation=https://docs.kernel.org/gpu/vkms.html
+Wants=virtualdisplay-drm-setup.service virtualdisplay-vkms-control.socket
+After=systemd-modules-load.service virtualdisplay-drm-setup.service
+Before=systemd-user-sessions.service display-manager.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+RuntimeDirectory=virtualdisplay/vkms-leases
+RuntimeDirectoryMode=0700
+ExecStartPre=@VIRTUALDISPLAY_PRIVILEGED_LIBEXEC_INSTALL_DIR@/virtualdisplay-drm-install status
+ExecStart=@VIRTUALDISPLAY_PRIVILEGED_LIBEXEC_INSTALL_DIR@/virtualdisplay-vkms start
+ExecStop=@VIRTUALDISPLAY_PRIVILEGED_LIBEXEC_INSTALL_DIR@/virtualdisplay-vkms stop
+ExecStopPost=@VIRTUALDISPLAY_PRIVILEGED_LIBEXEC_INSTALL_DIR@/virtualdisplay-vkms-quiesce
+TimeoutStartSec=30s
+TimeoutStopSec=30s
+UMask=0022
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,12 @@
+[Unit]
+Description=Build and install VirtualDisplay HDR DRM module
+Documentation=https://github.com/LizardByte/libvirtualdisplay
+After=local-fs.target
+Before=virtualdisplay-vkms.service display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=@VIRTUALDISPLAY_PRIVILEGED_LIBEXEC_INSTALL_DIR@/virtualdisplay-drm-install install
+SuccessExitStatus=4 5
+TimeoutStartSec=10min
+UMask=0022

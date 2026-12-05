@@ -1,0 +1,402 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+SCRIPT_UNDER_TEST=${1:?usage: test-virtualdisplay-vkms.sh /path/to/virtualdisplay-vkms}
+PACKAGING_DIR=$(dirname -- "$SCRIPT_UNDER_TEST")
+SOCKET_UNIT="$PACKAGING_DIR/virtualdisplay-vkms-control.socket.in"
+CONNECTION_SERVICE="$PACKAGING_DIR/virtualdisplay-vkms-control@.service.in"
+SYSUSERS_FILE="$PACKAGING_DIR/virtualdisplay-vkms.sysusers"
+QUIESCE_HELPER="$PACKAGING_DIR/virtualdisplay-vkms-quiesce"
+SERVICE_UNIT="$PACKAGING_DIR/virtualdisplay-vkms.service.in"
+SETUP_SERVICE="$PACKAGING_DIR/virtualdisplay-drm-setup.service.in"
+TEST_ROOT=$(mktemp -d)
+
+cleanup_test_root() {
+  rm -rf -- "$TEST_ROOT"
+}
+trap cleanup_test_root EXIT
+
+# shellcheck source=/dev/null
+source "$SCRIPT_UNDER_TEST"
+
+fail() {
+  printf 'FAIL: %s\n' "$*" >&2
+  exit 1
+}
+
+[[ -f "$SOCKET_UNIT" ]] || fail "missing socket unit: ${SOCKET_UNIT}"
+[[ -f "$CONNECTION_SERVICE" ]] || fail "missing connection service: ${CONNECTION_SERVICE}"
+[[ -f "$SYSUSERS_FILE" ]] || fail "missing sysusers file: ${SYSUSERS_FILE}"
+[[ -x "$QUIESCE_HELPER" ]] || fail "missing quiesce helper: ${QUIESCE_HELPER}"
+grep -Fq '/virtualdisplay-vkms-quiesce' "$SERVICE_UNIT" || fail 'pool service must quiesce the driver after its shutdown-aware stop'
+grep -Fq 'Before=systemd-user-sessions.service display-manager.service' "$SERVICE_UNIT" || \
+  fail 'pool service must remain active until all graphical user sessions have stopped'
+grep -Fxq 'RuntimeDirectory=virtualdisplay/vkms-leases' "$SERVICE_UNIT" || \
+  fail 'pool service must provision the broker lease directory before accepting connections'
+grep -Fxq 'RuntimeDirectoryMode=0700' "$SERVICE_UNIT" || \
+  fail 'broker lease directory must remain root-private'
+grep -Fxq 'g virtualdisplay-vkms - -' "$SYSUSERS_FILE" || fail 'sysusers file must provision the dedicated socket group'
+grep -Fxq 'Accept=yes' "$SOCKET_UNIT" || fail 'control socket must use one service instance per connection'
+grep -Fxq 'SocketGroup=virtualdisplay-vkms' "$SOCKET_UNIT" || fail 'control socket must use its dedicated access group'
+grep -Fxq 'MaxConnections=16' "$SOCKET_UNIT" || fail 'control socket must cap concurrent root helpers'
+grep -Fxq 'MaxConnectionsPerSource=4' "$SOCKET_UNIT" || fail 'control socket must cap each peer source'
+grep -Fxq 'RuntimeMaxSec=5s' "$CONNECTION_SERVICE" || fail 'control helper must have a runtime deadline'
+grep -Fxq 'TimeoutStopSec=1s' "$CONNECTION_SERVICE" || fail 'control helper must have a bounded stop deadline'
+grep -Fxq 'KillMode=control-group' "$CONNECTION_SERVICE" || fail 'control helper must revoke its complete request cgroup'
+grep -Fxq 'SendSIGKILL=yes' "$CONNECTION_SERVICE" || fail 'control helper must not outlive the client mutation deadline'
+grep -Fxq 'MemoryMax=32M' "$CONNECTION_SERVICE" || fail 'control helper must have a memory ceiling'
+grep -Fxq 'SuccessExitStatus=4 5' "$SETUP_SERVICE" || fail 'expected reboot and enrollment outcomes must not latch setup failed'
+if grep -Fq 'TriggerLimit' "$SOCKET_UNIT"; then
+  fail 'control socket must not enter a persistent failed state after a request burst'
+fi
+if grep -Fxq 'SocketGroup=video' "$SOCKET_UNIT"; then
+  fail 'control socket must not grant every video-group member mutation access'
+fi
+if grep -Eq '^Service=' "$SOCKET_UNIT"; then
+  fail 'Accept=yes control socket must derive its matching @.service template'
+fi
+grep -Fq '/virtualdisplay-vkms-peercred ' "$CONNECTION_SERVICE" || fail 'control service must obtain peer credentials before invoking the broker'
+if grep -Fxq 'ExecStart=@VIRTUALDISPLAY_PRIVILEGED_LIBEXEC_INSTALL_DIR@/virtualdisplay-vkms control' "$CONNECTION_SERVICE"; then
+  fail 'control service must not invoke the root broker without peer credentials'
+fi
+
+assert_file_value() {
+  local path=$1
+  local expected=$2
+  local actual
+
+  [[ -f "$path" ]] || fail "missing file: ${path}"
+  actual=$(<"$path")
+  [[ "$actual" == "$expected" ]] || fail "${path}: expected '${expected}', found '${actual}'"
+}
+
+assert_link_target() {
+  local path=$1
+  local expected=$2
+  local actual
+
+  [[ -L "$path" ]] || fail "missing symbolic link: ${path}"
+  actual=$(readlink -f -- "$path") || fail "could not resolve ${path}"
+  [[ "$actual" == "$expected" ]] || fail "${path}: expected target ${expected}, found ${actual}"
+}
+
+CONFIGFS_TEST_ROOT="$TEST_ROOT/configfs"
+mkdir -p -- "$CONFIGFS_TEST_ROOT/virtualdisplay-drm"
+configure_paths "$CONFIGFS_TEST_ROOT"
+configure_lease_paths "$TEST_ROOT/vkms-leases"
+# The sourced helper functions consume this test-only switch.
+# shellcheck disable=SC2034
+FAKE_CONFIGFS=1
+
+[[ $VKMS_OUTPUT_COUNT -eq 8 ]] || fail "new pools must support eight client identities"
+# The sourced pool helper calls this override.
+# shellcheck disable=SC2329
+configfs_is_mounted() { return 0; }
+OWNER_UID=11001
+OTHER_UID=11002
+
+# Upgrading the helper must not unplug a legacy pool or steal its live leases.
+VKMS_OUTPUT_COUNT=4
+create_pool || fail "legacy pool fixture creation failed"
+response=$(printf 'connect Virtual-4\n' | control_connection "$OWNER_UID") || fail "legacy ownership fixture failed"
+VKMS_OUTPUT_COUNT=8
+create_pool || fail "legacy pool upgrade validation failed"
+status_pool || fail "retained legacy pool was reported unavailable"
+assert_file_value "$VKMS_DEVICE_DIR/connectors/Virtual-4/status" "$CONNECTOR_STATUS_CONNECTED"
+assert_file_value "$LEASE_ROOT/Virtual-4.owner" "$OWNER_UID"
+[[ ! -e "$VKMS_DEVICE_DIR/connectors/Virtual-5" ]] || fail "upgrade mutated the live legacy pool"
+if response=$(printf 'connect Virtual-6\n' | control_connection "$OWNER_UID"); then
+  fail "legacy pool advertised an unprovisioned output"
+fi
+[[ "$response" == "ERROR invalid connector" ]] || fail "unexpected legacy-capacity rejection: $response"
+remove_pool || fail "safe legacy fixture removal failed"
+[[ ! -e "$LEASE_ROOT/Virtual-4.owner" ]] || fail "legacy removal left an ownership lease"
+
+ensure_display_backend || fail "preferred backend selection failed"
+create_pool || fail "initial pool creation failed"
+assert_file_value "$VKMS_DEVICE_DIR/enabled" 1
+
+for ((pipeline = 0; pipeline < VKMS_OUTPUT_COUNT; ++pipeline)); do
+  plane="$VKMS_DEVICE_DIR/planes/plane${pipeline}"
+  crtc="$VKMS_DEVICE_DIR/crtcs/crtc${pipeline}"
+  encoder="$VKMS_DEVICE_DIR/encoders/encoder${pipeline}"
+  connector="$VKMS_DEVICE_DIR/connectors/Virtual-$((pipeline + 1))"
+
+  assert_file_value "$plane/type" 1
+  assert_file_value "$crtc/writeback" 0
+  assert_file_value "$connector/status" "$CONNECTOR_STATUS_DISCONNECTED"
+  assert_file_value "$connector/requested_mode" "0 0 0"
+  assert_link_target "$plane/possible_crtcs/crtc${pipeline}" "$crtc"
+  assert_link_target "$encoder/possible_crtcs/crtc${pipeline}" "$crtc"
+  assert_link_target "$connector/possible_encoders/encoder${pipeline}" "$encoder"
+done
+
+# The socket broker may connect and disconnect one provisioned output without
+# rebuilding the DRM device or disturbing the other dormant connectors.
+configfs_is_mounted() {
+  return 0
+}
+OWNER_UID=11001
+OTHER_UID=11002
+LEASE_PATH="$LEASE_ROOT/Virtual-2.owner"
+response=$(printf 'connect Virtual-2\n' | control_connection "$OWNER_UID") || fail "connect request failed"
+[[ "$response" == "OK connected Virtual-2" ]] || fail "unexpected connect response: ${response}"
+assert_file_value "$VKMS_DEVICE_DIR/connectors/Virtual-2/status" "$CONNECTOR_STATUS_CONNECTED"
+assert_file_value "$LEASE_PATH" "$OWNER_UID"
+response=$(printf 'mode Virtual-2 3024 1890 90000\n' | control_connection "$OWNER_UID") || fail "mode request failed"
+[[ "$response" == "OK mode Virtual-2 3024 1890 90000" ]] || fail "unexpected mode response: ${response}"
+assert_file_value "$VKMS_DEVICE_DIR/connectors/Virtual-2/requested_mode" "3024 1890 90000"
+if response=$(printf 'mode Virtual-2 3024 1890 120000\n' | control_connection "$OTHER_UID"); then
+  fail "cross-uid mode request succeeded"
+fi
+[[ "$response" == "ERROR connector not owned by caller" ]] || fail "unexpected cross-uid mode response: ${response}"
+response=$(printf 'status Virtual-2\n' | control_connection "$OTHER_UID") || fail "status request failed"
+[[ "$response" == "STATUS connected Virtual-2" ]] || fail "unexpected status response: ${response}"
+assert_file_value "$LEASE_PATH" "$OWNER_UID"
+
+if response=$(printf 'connect Virtual-2\n' | control_connection "$OTHER_UID"); then
+  fail "cross-uid connect request succeeded"
+fi
+[[ "$response" == "ERROR connector owned by another uid" ]] || fail "unexpected cross-uid connect response: ${response}"
+if response=$(printf 'disconnect Virtual-2\n' | control_connection "$OTHER_UID"); then
+  fail "cross-uid disconnect request succeeded"
+fi
+[[ "$response" == "ERROR connector owned by another uid" ]] || fail "unexpected cross-uid disconnect response: ${response}"
+assert_file_value "$VKMS_DEVICE_DIR/connectors/Virtual-2/status" "$CONNECTOR_STATUS_CONNECTED"
+assert_file_value "$LEASE_PATH" "$OWNER_UID"
+validate_topology || fail "live connected topology was rejected"
+
+# A second start must retain the exact eight-pipeline object graph and must not
+# reset a live connector back to dormant.
+create_pool || fail "idempotent pool creation failed"
+assert_file_value "$VKMS_DEVICE_DIR/connectors/Virtual-2/status" "$CONNECTOR_STATUS_CONNECTED"
+for group in planes crtcs encoders connectors; do
+  count=0
+  for entry in "$VKMS_DEVICE_DIR/$group"/*; do
+    [[ -e "$entry" || -L "$entry" ]] || continue
+    ((count += 1))
+  done
+  [[ $count -eq $VKMS_OUTPUT_COUNT ]] || fail "${group}: expected ${VKMS_OUTPUT_COUNT} items after restart, found ${count}"
+done
+
+response=$(printf 'disconnect Virtual-2\n' | control_connection 0) || fail "root handoff disconnect failed"
+[[ "$response" == "OK disconnected Virtual-2" ]] || fail "unexpected root handoff response: ${response}"
+assert_file_value "$VKMS_DEVICE_DIR/connectors/Virtual-2/status" "$CONNECTOR_STATUS_DISCONNECTED"
+[[ ! -e "$LEASE_PATH" ]] || fail "root handoff left the prior ownership lease behind"
+
+response=$(printf 'connect Virtual-2\n' | control_connection "$OTHER_UID") || fail "new owner connect failed"
+assert_file_value "$LEASE_PATH" "$OTHER_UID"
+response=$(printf 'disconnect Virtual-2\n' | control_connection "$OTHER_UID") || fail "owner release failed"
+[[ "$response" == "OK disconnected Virtual-2" ]] || fail "unexpected owner release response: ${response}"
+[[ ! -e "$LEASE_PATH" ]] || fail "owner release left its lease behind"
+
+# Model an interrupted disconnect: configfs reached disconnected, but the
+# owner file was not removed. The next connect may safely reclaim it because a
+# disconnected output cannot still be controlled by the old session.
+response=$(printf 'connect Virtual-2\n' | control_connection "$OWNER_UID") || fail "stale lease setup failed"
+printf '%s\n' "$CONNECTOR_STATUS_DISCONNECTED" >"$VKMS_DEVICE_DIR/connectors/Virtual-2/status"
+assert_file_value "$LEASE_PATH" "$OWNER_UID"
+response=$(printf 'connect Virtual-2\n' | control_connection "$OTHER_UID") || fail "stale lease reclamation failed"
+[[ "$response" == "OK connected Virtual-2" ]] || fail "unexpected stale lease response: ${response}"
+assert_file_value "$LEASE_PATH" "$OTHER_UID"
+response=$(printf 'disconnect Virtual-2\n' | control_connection "$OTHER_UID") || fail "stale lease test cleanup failed"
+[[ ! -e "$LEASE_PATH" ]] || fail "stale lease test cleanup left an owner file"
+
+response=$(printf 'status Virtual-2\n' | control_connection "$OWNER_UID") || fail "disconnected status request failed"
+[[ "$response" == "STATUS disconnected Virtual-2" ]] || fail "unexpected disconnected status: ${response}"
+
+if response=$(printf 'status Virtual-2\n' | control_connection); then
+  fail "request without trusted peer credentials succeeded"
+fi
+[[ "$response" == "ERROR peer credentials unavailable" ]] || fail "unexpected missing-peer response: ${response}"
+
+for invalid_request in 'connect Virtual-0' 'connect Virtual-01' 'status Virtual-8 extra' 'connect Virtual-1 extra' 'CONNECT Virtual-1'; do
+  if response=$(printf '%s\n' "$invalid_request" | control_connection "$OWNER_UID"); then
+    fail "invalid control request succeeded: ${invalid_request}"
+  fi
+  [[ "$response" == "ERROR malformed request" ]] || fail "unexpected protocol error: ${response}"
+done
+
+for unmapped_connector in Virtual-9 Virtual-10; do
+  if response=$(printf 'connect %s\n' "$unmapped_connector" | control_connection "$OWNER_UID"); then
+    fail "unmapped public connector unexpectedly resolved: $unmapped_connector"
+  fi
+  [[ "$response" == "ERROR invalid connector" ]] || fail "unexpected unmapped connector response: ${response}"
+done
+
+for invalid_mode in \
+  'mode Virtual-0 3024 1890 90000' \
+  'mode Virtual-9 3024 1890 90000' \
+  'mode Virtual-2 63 1890 90000' \
+  'mode Virtual-2 3024 1890 0' \
+  'mode Virtual-2 3024 1890 1000001'; do
+  if response=$(printf '%s\n' "$invalid_mode" | control_connection "$OWNER_UID"); then
+    fail "invalid mode request succeeded: ${invalid_mode}"
+  fi
+done
+
+oversized_request=$(printf '%0130d' 0)
+if response=$(printf '%s\n' "$oversized_request" | control_connection "$OWNER_UID"); then
+  fail 'oversized control request succeeded'
+fi
+[[ "$response" == "ERROR request too large" ]] || fail "unexpected oversized-request response: ${response}"
+
+# Expanded connectors have the same peer ownership, mode and release policy.
+for connector in Virtual-5 Virtual-6 Virtual-7 Virtual-8; do
+  response=$(printf 'connect %s\n' "$connector" | control_connection "$OWNER_UID") || fail "expanded connector acquisition failed: $connector"
+  [[ "$response" == "OK connected $connector" ]] || fail "unexpected expanded connect response"
+  assert_file_value "$LEASE_ROOT/$connector.owner" "$OWNER_UID"
+  response=$(printf 'mode %s 2560 1440 120000\n' "$connector" | control_connection "$OWNER_UID") || fail "expanded connector mode request failed"
+  assert_file_value "$VKMS_DEVICE_DIR/connectors/$connector/requested_mode" "2560 1440 120000"
+  if response=$(printf 'disconnect %s\n' "$connector" | control_connection "$OTHER_UID"); then
+    fail "expanded connector accepted cross-uid disconnect"
+  fi
+  [[ "$response" == "ERROR connector owned by another uid" ]] || fail "expanded lease was not protected"
+  if response=$(printf 'mode %s 1920 1080 60000\n' "$connector" | control_connection "$OTHER_UID"); then
+    fail "expanded connector accepted cross-uid mode"
+  fi
+  assert_file_value "$VKMS_DEVICE_DIR/connectors/$connector/requested_mode" "2560 1440 120000"
+  response=$(printf 'status %s\n' "$connector" | control_connection "$OTHER_UID") || fail "expanded status request failed"
+  [[ "$response" == "STATUS connected $connector" ]] || fail "expanded connector was not reported connected"
+  response=$(printf 'disconnect %s\n' "$connector" | control_connection "$OWNER_UID") || fail "expanded owner release failed"
+  [[ ! -e "$LEASE_ROOT/$connector.owner" ]] || fail "expanded release retained a lease"
+done
+
+# Public DRM connector names can be globally offset by virtual connectors on
+# other DRM devices. Resolve them from the driver's read-only configfs mapping,
+# and keep all paths and ownership leases bounded to the managed pool slots.
+for ((slot = 1; slot <= VKMS_OUTPUT_COUNT; ++slot)); do
+  public_id=$((slot + 2))
+  if ((slot == 1)); then
+    public_id=2
+  fi
+  printf 'Virtual-%s\n' "$public_id" >"$VKMS_DEVICE_DIR/connectors/Virtual-${slot}/drm_name"
+done
+response=$(printf 'connect Virtual-2\n' | control_connection "$OWNER_UID") || fail "offset public connector failed to map"
+[[ "$response" == "OK connected Virtual-2" ]] || fail "broker did not echo public DRM name"
+assert_file_value "$VKMS_DEVICE_DIR/connectors/Virtual-1/status" "$CONNECTOR_STATUS_CONNECTED"
+assert_file_value "$LEASE_ROOT/Virtual-1.owner" "$OWNER_UID"
+[[ ! -e "$LEASE_ROOT/Virtual-2.owner" ]] || fail "lease used public name instead of resolved pool slot"
+response=$(printf 'mode Virtual-2 3024 1890 90000\n' | control_connection "$OWNER_UID") || fail "offset public mode request failed"
+[[ "$response" == "OK mode Virtual-2 3024 1890 90000" ]] || fail "mode reply did not echo public DRM name"
+assert_file_value "$VKMS_DEVICE_DIR/connectors/Virtual-1/requested_mode" "3024 1890 90000"
+response=$(printf 'status Virtual-2\n' | control_connection "$OTHER_UID") || fail "offset public status request failed"
+[[ "$response" == "STATUS connected Virtual-2" ]] || fail "status reply did not echo public DRM name"
+response=$(printf 'disconnect Virtual-2\n' | control_connection "$OWNER_UID") || fail "offset public release failed"
+[[ "$response" == "OK disconnected Virtual-2" ]] || fail "disconnect reply did not echo public DRM name"
+[[ ! -e "$LEASE_ROOT/Virtual-1.owner" ]] || fail "resolved logical-slot lease remained after disconnect"
+if response=$(printf 'connect Virtual-1\n' | control_connection "$OWNER_UID"); then
+  fail "unmapped Virtual-1 fell back to a same-name logical slot"
+fi
+[[ "$response" == "ERROR invalid connector" ]] || fail "unexpected unmapped Virtual-1 response"
+if response=$(printf 'connect Virtual-3\n' | control_connection "$OWNER_UID"); then
+  fail "noncontiguous mapping accepted an absent public DRM name"
+fi
+[[ "$response" == "ERROR invalid connector" ]] || fail "unexpected noncontiguous mapping response"
+response=$(printf 'connect Virtual-10\n' | control_connection "$OWNER_UID") || fail "highest offset pool name did not map"
+[[ "$response" == "OK connected Virtual-10" ]] || fail "highest offset response was not preserved"
+assert_file_value "$VKMS_DEVICE_DIR/connectors/Virtual-8/status" "$CONNECTOR_STATUS_CONNECTED"
+assert_file_value "$LEASE_ROOT/Virtual-8.owner" "$OWNER_UID"
+response=$(printf 'mode Virtual-10 2560 1440 120000\n' | control_connection "$OWNER_UID") || fail "highest offset mode request failed"
+assert_file_value "$VKMS_DEVICE_DIR/connectors/Virtual-8/requested_mode" "2560 1440 120000"
+response=$(printf 'disconnect Virtual-10\n' | control_connection "$OWNER_UID") || fail "highest offset release failed"
+
+# Missing mapping data (including an older loaded driver) and duplicate DRM
+# names must fail closed without touching any connector or lease.
+mv -- "$VKMS_DEVICE_DIR/connectors/Virtual-8/drm_name" "$TEST_ROOT/Virtual-8.drm_name"
+if response=$(printf 'connect Virtual-2\n' | control_connection "$OWNER_UID"); then
+  fail "control continued with an incomplete DRM-name mapping"
+fi
+[[ "$response" == "ERROR invalid connector" ]] || fail "unexpected missing-mapping response"
+mv -- "$TEST_ROOT/Virtual-8.drm_name" "$VKMS_DEVICE_DIR/connectors/Virtual-8/drm_name"
+printf 'Virtual-2\n' >"$VKMS_DEVICE_DIR/connectors/Virtual-2/drm_name"
+if response=$(printf 'connect Virtual-2\n' | control_connection "$OWNER_UID"); then
+  fail "control accepted a duplicate DRM-name mapping"
+fi
+[[ "$response" == "ERROR invalid connector" ]] || fail "unexpected duplicate-mapping response"
+assert_file_value "$VKMS_DEVICE_DIR/connectors/Virtual-1/status" "$CONNECTOR_STATUS_DISCONNECTED"
+[[ ! -e "$LEASE_ROOT/Virtual-1.owner" ]] || fail "ambiguous mapping created a lease"
+for ((slot = 1; slot <= VKMS_OUTPUT_COUNT; ++slot)); do
+  printf 'Virtual-%s\n' "$slot" >"$VKMS_DEVICE_DIR/connectors/Virtual-${slot}/drm_name"
+done
+
+# Control must never follow a connector attribute symlink in the test model.
+mv -- "$VKMS_DEVICE_DIR/connectors/Virtual-3/status" "$TEST_ROOT/Virtual-3.status"
+printf 'outside' >"$TEST_ROOT/outside-status"
+ln -s -- "$TEST_ROOT/outside-status" "$VKMS_DEVICE_DIR/connectors/Virtual-3/status"
+if response=$(printf 'connect Virtual-3\n' | control_connection "$OWNER_UID"); then
+  fail "control followed a symbolic-link status attribute"
+fi
+[[ "$response" == "ERROR unsafe connector path" ]] || fail "unexpected unsafe-path response: ${response}"
+assert_file_value "$TEST_ROOT/outside-status" outside
+unlink -- "$VKMS_DEVICE_DIR/connectors/Virtual-3/status"
+mv -- "$TEST_ROOT/Virtual-3.status" "$VKMS_DEVICE_DIR/connectors/Virtual-3/status"
+
+# Cleanup must refuse to touch an instance containing paths it does not own.
+mkdir -- "$VKMS_DEVICE_DIR/connectors/unmanaged"
+if remove_pool; then
+  fail "cleanup accepted an unmanaged connector"
+fi
+assert_file_value "$VKMS_DEVICE_DIR/enabled" 1
+[[ -d "$VKMS_DEVICE_DIR/connectors/Virtual-1" ]] || fail "safe cleanup changed a managed connector"
+rmdir -- "$VKMS_DEVICE_DIR/connectors/unmanaged"
+
+# A managed-looking name must not be allowed to redirect cleanup elsewhere.
+mv -- "$VKMS_DEVICE_DIR/connectors/Virtual-1" "$TEST_ROOT/Virtual-1.saved"
+mkdir -- "$TEST_ROOT/outside"
+printf 'keep' >"$TEST_ROOT/outside/sentinel"
+ln -s -- "$TEST_ROOT/outside" "$VKMS_DEVICE_DIR/connectors/Virtual-1"
+if remove_pool; then
+  fail "cleanup followed a managed-name symbolic link"
+fi
+assert_file_value "$TEST_ROOT/outside/sentinel" keep
+unlink -- "$VKMS_DEVICE_DIR/connectors/Virtual-1"
+mv -- "$TEST_ROOT/Virtual-1.saved" "$VKMS_DEVICE_DIR/connectors/Virtual-1"
+
+# A global shutdown must leave the DRM object graph alive until KWin and other
+# clients have closed their file descriptors. Manual service stops retain the
+# normal full cleanup behavior used by hot reload and package removal.
+response=$(printf 'connect Virtual-4\n' | control_connection "$OWNER_UID") || fail "pool cleanup lease setup failed"
+assert_file_value "$LEASE_ROOT/Virtual-4.owner" "$OWNER_UID"
+# The sourced stop_pool function calls this override.
+# shellcheck disable=SC2329
+system_is_stopping() {
+  return 0
+}
+stop_pool || fail "shutdown-aware stop failed"
+assert_file_value "$VKMS_DEVICE_DIR/enabled" 1
+[[ -d "$VKMS_DEVICE_DIR/connectors/Virtual-1" ]] || fail "global shutdown removed the live DRM pool"
+assert_file_value "$LEASE_ROOT/Virtual-4.owner" "$OWNER_UID"
+
+QUIESCE_TEST_PATH="$TEST_ROOT/sysfs/virtualdisplay/quiesce"
+mkdir -p -- "$(dirname -- "$QUIESCE_TEST_PATH")"
+printf '0\n' >"$QUIESCE_TEST_PATH"
+VIRTUALDISPLAY_SYSTEM_STATE=running VIRTUALDISPLAY_VKMS_QUIESCE_PATH="$QUIESCE_TEST_PATH" \
+  "$QUIESCE_HELPER" || fail "non-shutdown quiesce helper failed"
+assert_file_value "$QUIESCE_TEST_PATH" 0
+VIRTUALDISPLAY_SYSTEM_STATE=stopping VIRTUALDISPLAY_VKMS_QUIESCE_PATH="$QUIESCE_TEST_PATH" \
+  "$QUIESCE_HELPER" || fail "shutdown quiesce helper failed"
+assert_file_value "$QUIESCE_TEST_PATH" 1
+
+system_is_stopping() {
+  return 1
+}
+stop_pool || fail "manual stop pool removal failed"
+[[ ! -e "$VKMS_DEVICE_DIR" ]] || fail "manual stop left the managed instance behind"
+[[ ! -e "$LEASE_ROOT/Virtual-4.owner" ]] || fail "manual stop left a connector ownership lease behind"
+
+remove_pool || fail "idempotent pool removal failed"
+
+# Unsupported systems fail without silently creating a CPU-backed stock-VKMS pool.
+rmdir -- "$VKMS_CONFIGFS_ROOT"
+# shellcheck disable=SC2329
+modprobe() {
+  return 1
+}
+if ensure_display_backend >/dev/null 2>&1; then
+  fail "backend detection succeeded without virtualdisplay_drm"
+fi
+[[ ! -e "$VKMS_DEVICE_DIR" ]] || fail "managed pool appeared on module failure"
+
+printf 'PASS: virtualdisplay-vkms shell tests\n'

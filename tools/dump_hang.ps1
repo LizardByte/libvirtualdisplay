@@ -1,5 +1,5 @@
-# dump_hang.ps1 - Capture full dumps of a wedged Sunshine stream and its virtual-display
-# driver host, the moment an alt-tab freezes the stream. Uses the built-in comsvcs MiniDump
+# dump_hang.ps1 - Capture a full dump of the virtual display driver host when it hangs.
+# Uses the built-in comsvcs MiniDump
 # (no procdump required). RUN ELEVATED.
 #
 #   powershell -ExecutionPolicy Bypass -File D:\sources\libvirtualdisplay\tools\dump_hang.ps1
@@ -24,17 +24,10 @@ function Save-ProcessDump([int]$ProcId, [string]$Tag) {
     }
 }
 
-# 1) The stream host.
-$hosts = Get-Process sunshine, vibeshine -ErrorAction SilentlyContinue
-if (-not $hosts) {
-    Write-Information "WARNING: no sunshine/vibeshine process found." -InformationAction Continue
-}
-foreach ($p in $hosts) { Save-ProcessDump $p.Id $p.Name }
-
-# 2) The WUDFHost that hosts the virtual-display driver (find it by loaded module).
+# Find the WUDFHost that hosts the virtual display driver by its loaded module.
 $found = $false
 try {
-    $rows = tasklist /m SunshineVirtualDisplayDriver.dll /fo csv 2>$null | ConvertFrom-Csv
+    $rows = tasklist /m LizardByteVirtualDisplay.dll /fo csv 2>$null | ConvertFrom-Csv
     foreach ($r in $rows) {
         if ($r.PID -match '^\d+$') {
             Save-ProcessDump ([int]$r.PID) 'WUDFHost_vdd'

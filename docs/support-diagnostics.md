@@ -5,7 +5,7 @@ HDR, color profile, swapchain, or driver restart issues.
 
 ## Driver ETW Trace
 
-The UMDF driver registers the `Sunshine.VirtualDisplayDriver` TraceLogging
+The UMDF driver registers the `LizardByte.VirtualDisplay` TraceLogging
 provider:
 
 - Provider GUID: `{3d5d3bd9-8500-4523-9334-583f4b5e6f80}`
@@ -37,10 +37,10 @@ recent in-memory trace ring with:
 ## Broker And Helper Events
 
 The broker and active-session helper write Windows Event Log entries through
-the `SunshineVirtualDisplayBroker` source. Capture recent entries with:
+the `LizardByteVirtualDisplayBroker` source. Capture recent entries with:
 
 ```powershell
-wevtutil qe Application /q:"*[System[Provider[@Name='SunshineVirtualDisplayBroker']]]" /f:text /c:100
+wevtutil qe Application /q:"*[System[Provider[@Name='LizardByteVirtualDisplayBroker']]]" /f:text /c:100
 ```
 
 Include these helper command outputs when they are relevant:

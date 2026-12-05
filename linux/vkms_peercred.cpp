@@ -10,7 +10,7 @@
 namespace {
 
   int fail(const char *message) {
-    std::fprintf(stderr, "vibeshine-vkms-peercred: %s: %s\n", message, std::strerror(errno));
+    std::fprintf(stderr, "virtualdisplay-vkms-peercred: %s: %s\n", message, std::strerror(errno));
     return 1;
   }
 
@@ -18,7 +18,7 @@ namespace {
 
 int main(int argc, char **argv) {
   if (argc < 2 || argv[1][0] != '/') {
-    std::fputs("vibeshine-vkms-peercred: an absolute broker path is required\n", stderr);
+    std::fputs("virtualdisplay-vkms-peercred: an absolute broker path is required\n", stderr);
     return 2;
   }
 
@@ -28,7 +28,7 @@ int main(int argc, char **argv) {
     return fail("standard input is not a socket");
   }
   if (local_address.ss_family != AF_UNIX) {
-    std::fputs("vibeshine-vkms-peercred: standard input is not an AF_UNIX socket\n", stderr);
+    std::fputs("virtualdisplay-vkms-peercred: standard input is not an AF_UNIX socket\n", stderr);
     return 1;
   }
 
@@ -38,7 +38,7 @@ int main(int argc, char **argv) {
     return fail("could not obtain peer credentials");
   }
   if (peer_size != sizeof(peer) || peer.pid <= 0 || peer.uid == static_cast<uid_t>(-1)) {
-    std::fputs("vibeshine-vkms-peercred: incomplete peer credentials\n", stderr);
+    std::fputs("virtualdisplay-vkms-peercred: incomplete peer credentials\n", stderr);
     return 1;
   }
 

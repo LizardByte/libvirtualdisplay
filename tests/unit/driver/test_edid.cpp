@@ -17,7 +17,7 @@ namespace {
     options.physical_width_mm = 590;
     options.physical_height_mm = 330;
     options.refresh_rate_millihz = 120'000;
-    options.monitor_name = "Sunshine HDR";
+    options.monitor_name = "HDR Display";
     options.hdr_supported = true;
     return options;
   }
@@ -146,11 +146,13 @@ TEST(VirtualDisplayDriverEdid, SdrPreservesOriginalRec709ChromaticityBytes) {
 }
 
 TEST(VirtualDisplayDriverEdid, StopsMonitorNameAtDescriptorTerminator) {
-  auto edid = vdd::create_edid(default_options());
+  auto options = default_options();
+  options.monitor_name = "Desk Display";
+  auto edid = vdd::create_edid(options);
   edid[90 + 5 + 4] = std::byte {'\n'};
   edid[90 + 5 + 5] = std::byte {'X'};
 
-  EXPECT_EQ(vdd::read_monitor_name(edid), "Suns");
+  EXPECT_EQ(vdd::read_monitor_name(edid), "Desk");
 }
 
 TEST(VirtualDisplayDriverEdid, RejectsUnsafeMonitorNameCharacters) {

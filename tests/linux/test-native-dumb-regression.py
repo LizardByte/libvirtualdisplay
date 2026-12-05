@@ -31,20 +31,20 @@ def main() -> int:
     source = output / "source"
     source.mkdir(parents=True, exist_ok=False)
     archive = subprocess.check_output(
-        ["git", "-C", str(repo), "archive", args.baseline_ref, "linux/vibeshine-drm"])
+        ["git", "-C", str(repo), "archive", args.baseline_ref, "linux/virtualdisplay-drm"])
     with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
         tar.extractall(source, filter="data")
-    driver = source / "linux/vibeshine-drm"
+    driver = source / "linux/virtualdisplay-drm"
     original = driver / "vkms_drv.c"
     expected_blob = subprocess.check_output(
-        ["git", "-C", str(repo), "rev-parse", f"{args.baseline_ref}:linux/vibeshine-drm/vkms_drv.c"],
+        ["git", "-C", str(repo), "rev-parse", f"{args.baseline_ref}:linux/virtualdisplay-drm/vkms_drv.c"],
         text=True).strip()
     actual_blob = subprocess.check_output(["git", "hash-object", str(original)], text=True).strip()
     if actual_blob != expected_blob:
         raise RuntimeError("historical driver differs from its Git blob")
     shutil.copyfile(tests / "native-dumb-baseline-probe.c", driver / "baseline-probe.c")
-    (driver / "vibeshine_drm_version.h").write_text(
-        '#define VIBESHINE_DRM_VERSION "baseline-component-test"\n', encoding="utf-8")
+    (driver / "virtualdisplay_drm_version.h").write_text(
+        '#define VIRTUALDISPLAY_DRM_VERSION "baseline-component-test"\n', encoding="utf-8")
     (driver / "Makefile").write_text(
         "obj-m += baseline-probe.o\n"
         "CFLAGS_REMOVE_baseline-probe.o += -pg -mfentry -mrecord-mcount "
@@ -61,9 +61,9 @@ def main() -> int:
     # ftrace patch-location metadata lets normal linker section GC remove code
     # unreachable from the callback. No instruction section is modified.
     subprocess.run(
-        ["objcopy", "--strip-debug", "--keep-global-symbol=vibeshine_baseline_dumb_create",
+        ["objcopy", "--strip-debug", "--keep-global-symbol=virtualdisplay_baseline_dumb_create",
          "--remove-section=__patchable_function_entries", str(compiled), str(userspace)], check=True)
-    section = ".text.vibeshine_baseline_dumb_create"
+    section = ".text.virtualdisplay_baseline_dumb_create"
     instruction_files = []
     for name, obj in (("before", compiled), ("after", userspace)):
         instructions = output / f"callback-{name}.bin"
@@ -74,7 +74,7 @@ def main() -> int:
     disassembly = subprocess.check_output(["objdump", "-dr", f"--section={section}", str(userspace)], text=True)
     (output / "callback-disassembly.txt").write_text(disassembly, encoding="utf-8")
     runner = [sys.executable, str(tests / "test-native-dumb-allocation.py"),
-              str(repo / "linux/vibeshine-drm")]
+              str(repo / "linux/virtualdisplay-drm")]
     red = subprocess.run(runner + ["--baseline-object", str(userspace), "--output-dir", str(output / "red")],
                          capture_output=True, text=True)
     (output / "red.log").write_text(red.stdout + red.stderr, encoding="utf-8")
@@ -99,7 +99,7 @@ def main() -> int:
         "baseline_observed_pitch": 13760,
         "corrected_observed_pitch": 13824,
         "logical_resolution": [3440, 1440],
-        "corrected_production_source": "linux/vibeshine-drm/vibeshine_drm_dumb.c",
+        "corrected_production_source": "linux/virtualdisplay-drm/virtualdisplay_drm_dumb.c",
         "corrected_component_exit": green.returncode,
         "amd_runtime_tested": False,
     }

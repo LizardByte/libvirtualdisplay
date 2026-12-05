@@ -1,0 +1,34 @@
+[Unit]
+Description=VirtualDisplay virtual-display control connection
+Requires=virtualdisplay-vkms.service
+After=virtualdisplay-vkms.service
+# Let an admitted connector request finish before the machine host completes
+# its shutdown fence; the bounded request cgroup still ends before the
+# client's longer protocol deadline.
+Before=virtualdisplay.service
+
+[Service]
+Type=exec
+User=root
+ExecStart=@VIRTUALDISPLAY_PRIVILEGED_LIBEXEC_INSTALL_DIR@/virtualdisplay-vkms-peercred @VIRTUALDISPLAY_PRIVILEGED_LIBEXEC_INSTALL_DIR@/virtualdisplay-vkms control
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+UMask=0077
+RuntimeMaxSec=5s
+TimeoutStopSec=1s
+KillMode=control-group
+SendSIGKILL=yes
+MemoryMax=32M
+TasksMax=16
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=-/sys/kernel/config/virtualdisplay-drm -/sys/kernel/config/vkms /run/virtualdisplay/vkms-leases
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX

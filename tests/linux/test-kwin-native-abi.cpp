@@ -9,7 +9,7 @@
 #include <unistd.h>
 
 namespace {
-  using vibeshine::kwin::native_abi_result;
+  using virtualdisplay::kwin::native_abi_result;
   int allocator;
   void *mapped_allocator;
 
@@ -65,13 +65,13 @@ namespace {
   };
 
   auto probe() {
-    return vibeshine::kwin::probe_native_abi("allocator", "libkwin.so.6.8.0", lookup, address);
+    return virtualdisplay::kwin::probe_native_abi("allocator", "libkwin.so.6.8.0", lookup, address);
   }
 
-  std::string diagnostic(const vibeshine::kwin::native_abi_probe &result) {
+  std::string diagnostic(const virtualdisplay::kwin::native_abi_probe &result) {
     FILE *file = tmpfile();
     require(file != nullptr, "diagnostic capture failed");
-    vibeshine::kwin::report_native_abi_failure(file, result, "libkwin.so.6.8.0");
+    virtualdisplay::kwin::report_native_abi_failure(file, result, "libkwin.so.6.8.0");
     rewind(file);
     std::string output;
     char buffer[256];
@@ -132,7 +132,7 @@ int main(int argc, char **argv) {
     unlink(files.link.c_str());
     require(symlink(argv[2], files.link.c_str()) == 0, "mapped fixture retarget failed");
     require(value() == 680, "retarget unexpectedly replaced mapped code");
-    result = vibeshine::kwin::probe_native_abi("kwin_abi_fixture", "libkwin.so.6.8.0", lookup_mapped);
+    result = virtualdisplay::kwin::probe_native_abi("kwin_abi_fixture", "libkwin.so.6.8.0", lookup_mapped);
     require(result.result == native_abi_result::different_library, "retarget must retain guard rejection");
     const auto mapped_message = diagnostic(result);
     require(mapped_message.find("resolved current pathname libkwin.so.6.8.1") != std::string::npos, "diagnostic must describe the current pathname target");

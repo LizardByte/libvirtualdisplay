@@ -46,7 +46,7 @@ namespace {
     request.hdr_max_luminance_nits = 2000;
     request.refresh_rate_millihz = 60'000;
     request.requested_timeout_ms = 30'000;
-    set_display_name(request.display_name, "Sunshine Display");
+    set_display_name(request.display_name, "LizardByte");
     return request;
   }
 
@@ -91,7 +91,7 @@ TEST(VirtualDisplayDriverLeaseStore, CreatesTemporaryDisplayWithConnectorIndex) 
   EXPECT_EQ(record->physical_height_mm, 300u);
   EXPECT_EQ(record->hdr_max_luminance_nits, 2000u);
   EXPECT_EQ(record->refresh_rate_millihz, 60'000u);
-  EXPECT_EQ(record->display_name, "Sunshine Display");
+  EXPECT_EQ(record->display_name, "LizardByte");
 }
 
 TEST(VirtualDisplayDriverLeaseStore, ReclaimsOwnedDisplayWithoutChangingIdentity) {

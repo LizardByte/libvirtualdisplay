@@ -41,7 +41,7 @@ namespace virtual_display::driver {
                                        record.identity_display_id;
 
     EdidOptions options {};
-    options.manufacturer_id = kSunshineDriverManufacturerId;
+    options.manufacturer_id = kVirtualDisplayManufacturerId;
     options.product_code = product_code_from_display_id(identity_display_id);
     options.serial_number = serial_number_from_display_id(identity_display_id);
     options.width = record.width;

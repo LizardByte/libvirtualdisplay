@@ -46,9 +46,9 @@ namespace {
   }
 
 #ifdef _WIN32
-  constexpr wchar_t kBrokerPipeName[] = L"\\\\.\\pipe\\SunshineVirtualDisplayBroker";
+  constexpr wchar_t kBrokerPipeName[] = L"\\\\.\\pipe\\LizardByteVirtualDisplayBroker";
   constexpr const wchar_t *kBrokerServiceName = vdd::kBrokerServiceNameW.data();
-  constexpr wchar_t kBrokerServiceDisplayName[] = L"Sunshine Virtual Display Broker";
+  constexpr wchar_t kBrokerServiceDisplayName[] = L"LizardByte Virtual Display Broker";
   constexpr wchar_t kBrokerServiceSecurityDescriptor[] = L"D:P(A;;GA;;;SY)(A;;GA;;;BA)";
   constexpr wchar_t kBrokerServiceRequiredPrivileges[] =
     L"SeAssignPrimaryTokenPrivilege\0"
@@ -907,9 +907,9 @@ namespace {
 
     const auto tool_dir = std::filesystem::path {executable}.parent_path();
     const std::vector<std::filesystem::path> candidates {
-      tool_dir.parent_path() / "driver" / "SunshineVirtualDisplayDriver.inf",
-      tool_dir / "windows_driver" / "SunshineVirtualDisplayDriver.inf",
-      tool_dir / "SunshineVirtualDisplayDriver.inf"
+      tool_dir.parent_path() / "driver" / "LizardByteVirtualDisplay.inf",
+      tool_dir / "windows_driver" / "LizardByteVirtualDisplay.inf",
+      tool_dir / "LizardByteVirtualDisplay.inf"
     };
 
     for (const auto &candidate : candidates) {
@@ -1013,7 +1013,7 @@ namespace {
         continue;
       }
 
-      if (multi_sz_contains(buffer.data(), required_size, L"Root\\SunshineVirtualDisplay")) {
+      if (multi_sz_contains(buffer.data(), required_size, L"Root\\LizardByteVirtualDisplay")) {
         native_error = ERROR_SUCCESS;
         return true;
       }
@@ -1047,7 +1047,7 @@ namespace {
     device_info.cbSize = sizeof(device_info);
     if (!SetupDiCreateDeviceInfoW(
           devices.value,
-          L"SunshineVirtualDisplay",
+          L"LizardByteVirtualDisplay",
           &display_class_guid,
           nullptr,
           nullptr,
@@ -1058,7 +1058,7 @@ namespace {
       return false;
     }
 
-    const wchar_t hardware_id[] = L"Root\\SunshineVirtualDisplay\0";
+    const wchar_t hardware_id[] = L"Root\\LizardByteVirtualDisplay\0";
     if (!SetupDiSetDeviceRegistryPropertyW(
           devices.value,
           &device_info,
@@ -1104,7 +1104,7 @@ namespace {
     BOOL reboot_required = FALSE;
     if (!UpdateDriverForPlugAndPlayDevicesW(
           nullptr,
-          L"Root\\SunshineVirtualDisplay",
+          L"Root\\LizardByteVirtualDisplay",
           inf_path->wstring().c_str(),
           INSTALLFLAG_FORCE,
           &reboot_required
@@ -1119,7 +1119,7 @@ namespace {
   }
 
   constexpr wchar_t kVulkanImplicitLayersKey[] = L"SOFTWARE\\Khronos\\Vulkan\\ImplicitLayers";
-  constexpr wchar_t kVulkanLayerJsonFileName[] = L"VkLayer_sunshine_hdr.json";
+  constexpr wchar_t kVulkanLayerJsonFileName[] = L"VkLayer_lizardbyte_hdr.json";
 
   std::optional<std::filesystem::path> resolve_vulkan_layer_json(const std::vector<std::string> &args) {
     for (std::size_t i = 1; i + 1 < args.size(); ++i) {

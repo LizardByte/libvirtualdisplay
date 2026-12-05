@@ -159,7 +159,7 @@ namespace {
     request.height = height;
     request.refresh_rate_millihz = vdd::refresh_millihz_from_hz(refresh_hz);
     request.requested_timeout_ms = 10'000;
-    std::strncpy(request.display_name, "Sunshine Probe", sizeof(request.display_name) - 1);
+    std::strncpy(request.display_name, "Probe Display", sizeof(request.display_name) - 1);
     return request;
   }
 
@@ -2432,7 +2432,7 @@ int main(const int argc, char **argv) {
     first_request.lease_id = first_lease_id;
     first_request.display_id = stable_display_id;
     first_request.requested_timeout_ms = timeout_ms;
-    std::strncpy(first_request.display_name, "Sunshine Retain", sizeof(first_request.display_name) - 1);
+    std::strncpy(first_request.display_name, "Retain Check", sizeof(first_request.display_name) - 1);
 
     const auto first = client.create_temporary_display(first_request);
     if (!first.ok()) {
@@ -2548,7 +2548,7 @@ int main(const int argc, char **argv) {
     second_request.lease_id = second_lease_id;
     second_request.display_id = stable_display_id;
     second_request.requested_timeout_ms = timeout_ms;
-    std::strncpy(second_request.display_name, "Sunshine Retain", sizeof(second_request.display_name) - 1);
+    std::strncpy(second_request.display_name, "Retain Check", sizeof(second_request.display_name) - 1);
 
     const auto second = client.create_temporary_display(second_request);
     if (!second.ok()) {

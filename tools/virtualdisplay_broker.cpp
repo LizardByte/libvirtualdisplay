@@ -35,9 +35,9 @@ namespace vdd = virtual_display::driver;
 
 namespace {
   constexpr const wchar_t *kServiceName = vdd::kBrokerServiceNameW.data();
-  constexpr wchar_t kPipeName[] = L"\\\\.\\pipe\\SunshineVirtualDisplayBroker";
+  constexpr wchar_t kPipeName[] = L"\\\\.\\pipe\\LizardByteVirtualDisplayBroker";
   constexpr wchar_t kPipeSecurityDescriptor[] = L"D:P(A;;GA;;;SY)(A;;GA;;;BA)";
-  constexpr wchar_t kBrokerStateSubkey[] = L"SOFTWARE\\Sunshine\\VirtualDisplayBroker";
+  constexpr wchar_t kBrokerStateSubkey[] = L"SOFTWARE\\LizardByte\\VirtualDisplayBroker";
   constexpr wchar_t kBrokerDisplayManifestValue[] = L"DisplayManifest";
   constexpr wchar_t kBrokerRegistrySecurityDescriptor[] = L"D:P(A;;GA;;;SY)(A;;GA;;;BA)";
   constexpr wchar_t kSessionHelperExecutable[] = L"virtualdisplay_probe.exe";

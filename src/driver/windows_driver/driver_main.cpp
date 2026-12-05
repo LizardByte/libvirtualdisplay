@@ -52,13 +52,13 @@ namespace vdd = virtual_display::driver;
 
 TRACELOGGING_DEFINE_PROVIDER(
   g_trace_provider,
-  "Sunshine.VirtualDisplayDriver",
+  "LizardByte.VirtualDisplay",
   (0x3d5d3bd9, 0x8500, 0x4523, 0x93, 0x34, 0x58, 0x3f, 0x4b, 0x5e, 0x6f, 0x80)
 );
 
 #define WPP_CONTROL_GUIDS \
   WPP_DEFINE_CONTROL_GUID( \
-    SunshineVirtualDisplayDriverWpp, \
+    LizardByteVirtualDisplayWpp, \
     (b0dcb744, 045b, 463b, 9c2f, 6a3c897d3458), \
     WPP_DEFINE_BIT(TRACE_DRIVER) \
       WPP_DEFINE_BIT(TRACE_DEVICE) \
@@ -976,7 +976,7 @@ namespace {
     const auto display_id = vdd::permanent_display_id(index);
 
     vdd::EdidOptions options {};
-    options.manufacturer_id = vdd::kSunshineDriverManufacturerId;
+    options.manufacturer_id = vdd::kVirtualDisplayManufacturerId;
     options.product_code = vdd::permanent_product_code(index);
     options.serial_number = vdd::serial_number_from_display_id(display_id);
     options.width = settings.width;
@@ -1156,7 +1156,7 @@ namespace {
     }
 
     vdd::EdidOptions options {};
-    options.manufacturer_id = vdd::read_manufacturer_id(descriptor.edid).value_or(vdd::kSunshineDriverManufacturerId);
+    options.manufacturer_id = vdd::read_manufacturer_id(descriptor.edid).value_or(vdd::kVirtualDisplayManufacturerId);
     options.product_code = vdd::read_product_code(descriptor.edid);
     options.serial_number = vdd::read_serial_number(descriptor.edid);
     options.width = descriptor.width;
@@ -1165,7 +1165,7 @@ namespace {
     options.physical_height_mm = descriptor.physical_height_mm;
     options.refresh_rate_millihz = descriptor.refresh_rate_millihz;
     const auto monitor_name = vdd::read_monitor_name(descriptor.edid);
-    options.monitor_name = monitor_name.value_or("Sunshine Display");
+    options.monitor_name = monitor_name.value_or("LizardByte");
     options.hdr_supported = false;
 
     auto downgraded = descriptor;
@@ -2024,7 +2024,7 @@ namespace {
       // a D3D11 device on the render adapter (create_dxgi_device_for_luid ->
       // D3D11CreateDevice) while that callback is in flight serializes against the OS
       // display stack and deadlocks with concurrent D3D11CreateDevice calls coming from a
-      // capture client on the same adapter (e.g. Sunshine's capture reinit when the
+      // capture client on the same adapter (e.g. capture reinitialization when the
       // virtual display topology changes). That stalls D3D11CreateDevice in
       // ZwWaitForAlertByThreadId, wedges capture reinit, and ultimately trips the host's
       // session-teardown watchdog. The WDK IddCx sample likewise starts the worker and
@@ -2899,9 +2899,9 @@ namespace {
                                                 IDDCX_FEATURE_IMPLEMENTATION_SOFTWARE :
                                                 IDDCX_FEATURE_IMPLEMENTATION_NONE;
       caps.EndPointDiagnostics.TransmissionType = IDDCX_TRANSMISSION_TYPE_WIRED_OTHER;
-      caps.EndPointDiagnostics.pEndPointFriendlyName = const_cast<PWSTR>(L"Sunshine Virtual Display Adapter");
-      caps.EndPointDiagnostics.pEndPointManufacturerName = const_cast<PWSTR>(L"Sunshine");
-      caps.EndPointDiagnostics.pEndPointModelName = const_cast<PWSTR>(L"SunshineVirtualDisplay");
+      caps.EndPointDiagnostics.pEndPointFriendlyName = const_cast<PWSTR>(L"LizardByte Virtual Display");
+      caps.EndPointDiagnostics.pEndPointManufacturerName = const_cast<PWSTR>(L"LizardByte");
+      caps.EndPointDiagnostics.pEndPointModelName = const_cast<PWSTR>(L"LizardByteVirtualDisplay");
       caps.EndPointDiagnostics.pHardwareVersion = &endpoint_version;
       caps.EndPointDiagnostics.pFirmwareVersion = &endpoint_version;
 
@@ -3411,7 +3411,7 @@ namespace {
       // Hardware cursor polling uses IddCxMonitorQueryHardwareCursor* on a worker tied to the
       // raw IDDCX_MONITOR. Those calls cannot be cancelled safely during mode/topology churn, and
       // a worker that outlives IddCxMonitorDeparture can use the departed monitor. Do not arm this
-      // optional path; Sunshine renders/captures the cursor independently.
+      // optional path; the capture client renders and captures the cursor independently.
       TraceLoggingWrite(g_trace_provider, "HardwareCursorDisabledForTopologySafety");
       TraceEvents(TRACE_LEVEL_INFORMATION, TRACE_CURSOR, "HardwareCursorDisabledForTopologySafety");
       return STATUS_SUCCESS;
@@ -4887,23 +4887,23 @@ namespace {
 }  // namespace
 
 extern "C" DRIVER_INITIALIZE DriverEntry;
-EVT_WDF_DRIVER_UNLOAD SunshineEvtDriverUnload;
-EVT_WDF_DRIVER_DEVICE_ADD SunshineEvtDeviceAdd;
-EVT_WDF_DEVICE_D0_ENTRY SunshineEvtDeviceD0Entry;
-EVT_IDD_CX_DEVICE_IO_CONTROL SunshineEvtIddCxDeviceIoControl;
-EVT_IDD_CX_ADAPTER_INIT_FINISHED SunshineEvtAdapterInitFinished;
-EVT_IDD_CX_MONITOR_GET_DEFAULT_DESCRIPTION_MODES SunshineEvtGetDefaultDescriptionModes;
-EVT_IDD_CX_PARSE_MONITOR_DESCRIPTION SunshineEvtParseMonitorDescription;
-EVT_IDD_CX_MONITOR_QUERY_TARGET_MODES SunshineEvtQueryTargetModes;
-EVT_IDD_CX_ADAPTER_COMMIT_MODES SunshineEvtCommitModes;
-EVT_IDD_CX_PARSE_MONITOR_DESCRIPTION2 SunshineEvtParseMonitorDescription2;
-EVT_IDD_CX_ADAPTER_QUERY_TARGET_INFO SunshineEvtAdapterQueryTargetInfo;
-EVT_IDD_CX_ADAPTER_COMMIT_MODES2 SunshineEvtCommitModes2;
-EVT_IDD_CX_MONITOR_SET_DEFAULT_HDR_METADATA SunshineEvtSetDefaultHdrMetadata;
-EVT_IDD_CX_MONITOR_QUERY_TARGET_MODES2 SunshineEvtQueryTargetModes2;
-EVT_IDD_CX_MONITOR_SET_GAMMA_RAMP SunshineEvtSetGammaRamp;
-EVT_IDD_CX_MONITOR_ASSIGN_SWAPCHAIN SunshineEvtAssignSwapChain;
-EVT_IDD_CX_MONITOR_UNASSIGN_SWAPCHAIN SunshineEvtUnassignSwapChain;
+EVT_WDF_DRIVER_UNLOAD VirtualDisplayEvtDriverUnload;
+EVT_WDF_DRIVER_DEVICE_ADD VirtualDisplayEvtDeviceAdd;
+EVT_WDF_DEVICE_D0_ENTRY VirtualDisplayEvtDeviceD0Entry;
+EVT_IDD_CX_DEVICE_IO_CONTROL VirtualDisplayEvtIddCxDeviceIoControl;
+EVT_IDD_CX_ADAPTER_INIT_FINISHED VirtualDisplayEvtAdapterInitFinished;
+EVT_IDD_CX_MONITOR_GET_DEFAULT_DESCRIPTION_MODES VirtualDisplayEvtGetDefaultDescriptionModes;
+EVT_IDD_CX_PARSE_MONITOR_DESCRIPTION VirtualDisplayEvtParseMonitorDescription;
+EVT_IDD_CX_MONITOR_QUERY_TARGET_MODES VirtualDisplayEvtQueryTargetModes;
+EVT_IDD_CX_ADAPTER_COMMIT_MODES VirtualDisplayEvtCommitModes;
+EVT_IDD_CX_PARSE_MONITOR_DESCRIPTION2 VirtualDisplayEvtParseMonitorDescription2;
+EVT_IDD_CX_ADAPTER_QUERY_TARGET_INFO VirtualDisplayEvtAdapterQueryTargetInfo;
+EVT_IDD_CX_ADAPTER_COMMIT_MODES2 VirtualDisplayEvtCommitModes2;
+EVT_IDD_CX_MONITOR_SET_DEFAULT_HDR_METADATA VirtualDisplayEvtSetDefaultHdrMetadata;
+EVT_IDD_CX_MONITOR_QUERY_TARGET_MODES2 VirtualDisplayEvtQueryTargetModes2;
+EVT_IDD_CX_MONITOR_SET_GAMMA_RAMP VirtualDisplayEvtSetGammaRamp;
+EVT_IDD_CX_MONITOR_ASSIGN_SWAPCHAIN VirtualDisplayEvtAssignSwapChain;
+EVT_IDD_CX_MONITOR_UNASSIGN_SWAPCHAIN VirtualDisplayEvtUnassignSwapChain;
 
 extern "C" NTSTATUS DriverEntry(PDRIVER_OBJECT driver_object, PUNICODE_STRING registry_path) {
   WPP_INIT_TRACING(driver_object, registry_path);
@@ -4913,8 +4913,8 @@ extern "C" NTSTATUS DriverEntry(PDRIVER_OBJECT driver_object, PUNICODE_STRING re
   TraceLoggingWrite(g_trace_provider, "DriverEntry");
 
   WDF_DRIVER_CONFIG config;
-  WDF_DRIVER_CONFIG_INIT(&config, SunshineEvtDeviceAdd);
-  config.EvtDriverUnload = SunshineEvtDriverUnload;
+  WDF_DRIVER_CONFIG_INIT(&config, VirtualDisplayEvtDeviceAdd);
+  config.EvtDriverUnload = VirtualDisplayEvtDriverUnload;
 
   const NTSTATUS status = WdfDriverCreate(
     driver_object,
@@ -4935,42 +4935,42 @@ extern "C" NTSTATUS DriverEntry(PDRIVER_OBJECT driver_object, PUNICODE_STRING re
   return status;
 }
 
-void SunshineEvtDriverUnload(WDFDRIVER driver) {
+void VirtualDisplayEvtDriverUnload(WDFDRIVER driver) {
   TraceLoggingWrite(g_trace_provider, "DriverUnload");
   TraceLoggingUnregister(g_trace_provider);
   TraceEvents(TRACE_LEVEL_INFORMATION, TRACE_DRIVER, "DriverUnload");
   WPP_CLEANUP(WdfDriverWdmGetDriverObject(driver));
 }
 
-NTSTATUS SunshineEvtDeviceAdd(WDFDRIVER driver, PWDFDEVICE_INIT device_init) {
+NTSTATUS VirtualDisplayEvtDeviceAdd(WDFDRIVER driver, PWDFDEVICE_INIT device_init) {
   TraceLoggingWrite(g_trace_provider, "DeviceAdd");
   TraceEvents(TRACE_LEVEL_INFORMATION, TRACE_DEVICE, "DeviceAdd");
 
   WDF_PNPPOWER_EVENT_CALLBACKS pnp_callbacks;
   WDF_PNPPOWER_EVENT_CALLBACKS_INIT(&pnp_callbacks);
-  pnp_callbacks.EvtDeviceD0Entry = SunshineEvtDeviceD0Entry;
+  pnp_callbacks.EvtDeviceD0Entry = VirtualDisplayEvtDeviceD0Entry;
   WdfDeviceInitSetPnpPowerEventCallbacks(device_init, &pnp_callbacks);
 
   IDD_CX_CLIENT_CONFIG idd_config;
   IDD_CX_CLIENT_CONFIG_INIT(&idd_config);
-  idd_config.EvtIddCxDeviceIoControl = SunshineEvtIddCxDeviceIoControl;
-  idd_config.EvtIddCxAdapterInitFinished = SunshineEvtAdapterInitFinished;
-  idd_config.EvtIddCxMonitorGetDefaultDescriptionModes = SunshineEvtGetDefaultDescriptionModes;
-  idd_config.EvtIddCxMonitorAssignSwapChain = SunshineEvtAssignSwapChain;
-  idd_config.EvtIddCxMonitorUnassignSwapChain = SunshineEvtUnassignSwapChain;
+  idd_config.EvtIddCxDeviceIoControl = VirtualDisplayEvtIddCxDeviceIoControl;
+  idd_config.EvtIddCxAdapterInitFinished = VirtualDisplayEvtAdapterInitFinished;
+  idd_config.EvtIddCxMonitorGetDefaultDescriptionModes = VirtualDisplayEvtGetDefaultDescriptionModes;
+  idd_config.EvtIddCxMonitorAssignSwapChain = VirtualDisplayEvtAssignSwapChain;
+  idd_config.EvtIddCxMonitorUnassignSwapChain = VirtualDisplayEvtUnassignSwapChain;
   if (IDD_IS_FIELD_AVAILABLE(IDD_CX_CLIENT_CONFIG, EvtIddCxMonitorSetGammaRamp)) {
-    idd_config.EvtIddCxMonitorSetGammaRamp = SunshineEvtSetGammaRamp;
+    idd_config.EvtIddCxMonitorSetGammaRamp = VirtualDisplayEvtSetGammaRamp;
   }
   if (has_hdr_iddcx_ddi()) {
-    idd_config.EvtIddCxParseMonitorDescription2 = SunshineEvtParseMonitorDescription2;
-    idd_config.EvtIddCxAdapterQueryTargetInfo = SunshineEvtAdapterQueryTargetInfo;
-    idd_config.EvtIddCxAdapterCommitModes2 = SunshineEvtCommitModes2;
-    idd_config.EvtIddCxMonitorSetDefaultHdrMetaData = SunshineEvtSetDefaultHdrMetadata;
-    idd_config.EvtIddCxMonitorQueryTargetModes2 = SunshineEvtQueryTargetModes2;
+    idd_config.EvtIddCxParseMonitorDescription2 = VirtualDisplayEvtParseMonitorDescription2;
+    idd_config.EvtIddCxAdapterQueryTargetInfo = VirtualDisplayEvtAdapterQueryTargetInfo;
+    idd_config.EvtIddCxAdapterCommitModes2 = VirtualDisplayEvtCommitModes2;
+    idd_config.EvtIddCxMonitorSetDefaultHdrMetaData = VirtualDisplayEvtSetDefaultHdrMetadata;
+    idd_config.EvtIddCxMonitorQueryTargetModes2 = VirtualDisplayEvtQueryTargetModes2;
   } else {
-    idd_config.EvtIddCxParseMonitorDescription = SunshineEvtParseMonitorDescription;
-    idd_config.EvtIddCxMonitorQueryTargetModes = SunshineEvtQueryTargetModes;
-    idd_config.EvtIddCxAdapterCommitModes = SunshineEvtCommitModes;
+    idd_config.EvtIddCxParseMonitorDescription = VirtualDisplayEvtParseMonitorDescription;
+    idd_config.EvtIddCxMonitorQueryTargetModes = VirtualDisplayEvtQueryTargetModes;
+    idd_config.EvtIddCxAdapterCommitModes = VirtualDisplayEvtCommitModes;
   }
 
   NTSTATUS status = IddCxDeviceInitConfig(device_init, &idd_config);
@@ -5020,7 +5020,7 @@ NTSTATUS SunshineEvtDeviceAdd(WDFDRIVER driver, PWDFDEVICE_INIT device_init) {
   return STATUS_SUCCESS;
 }
 
-NTSTATUS SunshineEvtDeviceD0Entry(WDFDEVICE device, WDF_POWER_DEVICE_STATE) {
+NTSTATUS VirtualDisplayEvtDeviceD0Entry(WDFDEVICE device, WDF_POWER_DEVICE_STATE) {
   auto *context = GetDeviceContext(device);
   if (!context || !context->state) {
     return STATUS_DEVICE_NOT_READY;
@@ -5031,7 +5031,7 @@ NTSTATUS SunshineEvtDeviceD0Entry(WDFDEVICE device, WDF_POWER_DEVICE_STATE) {
   return context->state->backend.initialize_adapter(device);
 }
 
-NTSTATUS SunshineEvtAdapterInitFinished(
+NTSTATUS VirtualDisplayEvtAdapterInitFinished(
   IDDCX_ADAPTER adapter,
   const IDARG_IN_ADAPTER_INIT_FINISHED *args
 ) {
@@ -5043,14 +5043,14 @@ NTSTATUS SunshineEvtAdapterInitFinished(
   return context->backend->adapter_init_finished(args);
 }
 
-NTSTATUS SunshineEvtParseMonitorDescription(
+NTSTATUS VirtualDisplayEvtParseMonitorDescription(
   const IDARG_IN_PARSEMONITORDESCRIPTION *input,
   IDARG_OUT_PARSEMONITORDESCRIPTION *output
 ) {
   return fill_monitor_modes(input, output);
 }
 
-NTSTATUS SunshineEvtGetDefaultDescriptionModes(
+NTSTATUS VirtualDisplayEvtGetDefaultDescriptionModes(
   IDDCX_MONITOR monitor,
   const IDARG_IN_GETDEFAULTDESCRIPTIONMODES *input,
   IDARG_OUT_GETDEFAULTDESCRIPTIONMODES *output
@@ -5064,7 +5064,7 @@ NTSTATUS SunshineEvtGetDefaultDescriptionModes(
   return fill_default_monitor_modes(input, output);
 }
 
-NTSTATUS SunshineEvtQueryTargetModes(
+NTSTATUS VirtualDisplayEvtQueryTargetModes(
   IDDCX_MONITOR monitor,
   const IDARG_IN_QUERYTARGETMODES *input,
   IDARG_OUT_QUERYTARGETMODES *output
@@ -5081,7 +5081,7 @@ NTSTATUS SunshineEvtQueryTargetModes(
   return fill_target_modes(input, output);
 }
 
-NTSTATUS SunshineEvtCommitModes(IDDCX_ADAPTER adapter, const IDARG_IN_COMMITMODES *args) {
+NTSTATUS VirtualDisplayEvtCommitModes(IDDCX_ADAPTER adapter, const IDARG_IN_COMMITMODES *args) {
   auto *context = GetAdapterContext(adapter);
   if (!context || !context->backend) {
     return STATUS_DEVICE_NOT_READY;
@@ -5090,14 +5090,14 @@ NTSTATUS SunshineEvtCommitModes(IDDCX_ADAPTER adapter, const IDARG_IN_COMMITMODE
   return context->backend->commit_modes(args);
 }
 
-NTSTATUS SunshineEvtParseMonitorDescription2(
+NTSTATUS VirtualDisplayEvtParseMonitorDescription2(
   const IDARG_IN_PARSEMONITORDESCRIPTION2 *input,
   IDARG_OUT_PARSEMONITORDESCRIPTION *output
 ) {
   return fill_monitor_modes2(input, output);
 }
 
-NTSTATUS SunshineEvtAdapterQueryTargetInfo(
+NTSTATUS VirtualDisplayEvtAdapterQueryTargetInfo(
   IDDCX_ADAPTER,
   IDARG_IN_QUERYTARGET_INFO *,
   IDARG_OUT_QUERYTARGET_INFO *output
@@ -5114,7 +5114,7 @@ NTSTATUS SunshineEvtAdapterQueryTargetInfo(
   return STATUS_SUCCESS;
 }
 
-NTSTATUS SunshineEvtCommitModes2(IDDCX_ADAPTER adapter, const IDARG_IN_COMMITMODES2 *args) {
+NTSTATUS VirtualDisplayEvtCommitModes2(IDDCX_ADAPTER adapter, const IDARG_IN_COMMITMODES2 *args) {
   auto *context = GetAdapterContext(adapter);
   if (!context || !context->backend) {
     return STATUS_DEVICE_NOT_READY;
@@ -5123,7 +5123,7 @@ NTSTATUS SunshineEvtCommitModes2(IDDCX_ADAPTER adapter, const IDARG_IN_COMMITMOD
   return context->backend->commit_modes2(args);
 }
 
-NTSTATUS SunshineEvtSetDefaultHdrMetadata(
+NTSTATUS VirtualDisplayEvtSetDefaultHdrMetadata(
   IDDCX_MONITOR monitor,
   const IDARG_IN_MONITOR_SET_DEFAULT_HDR_METADATA *args
 ) {
@@ -5139,7 +5139,7 @@ NTSTATUS SunshineEvtSetDefaultHdrMetadata(
   return context->backend.load()->set_default_hdr_metadata(monitor, args);
 }
 
-NTSTATUS SunshineEvtSetGammaRamp(
+NTSTATUS VirtualDisplayEvtSetGammaRamp(
   IDDCX_MONITOR monitor,
   const IDARG_IN_SET_GAMMARAMP *args
 ) {
@@ -5155,7 +5155,7 @@ NTSTATUS SunshineEvtSetGammaRamp(
   return context->backend.load()->set_gamma_ramp(monitor, args);
 }
 
-NTSTATUS SunshineEvtQueryTargetModes2(
+NTSTATUS VirtualDisplayEvtQueryTargetModes2(
   IDDCX_MONITOR monitor,
   const IDARG_IN_QUERYTARGETMODES2 *input,
   IDARG_OUT_QUERYTARGETMODES *output
@@ -5172,7 +5172,7 @@ NTSTATUS SunshineEvtQueryTargetModes2(
   return fill_target_modes2(input, output);
 }
 
-NTSTATUS SunshineEvtAssignSwapChain(IDDCX_MONITOR monitor, const IDARG_IN_SETSWAPCHAIN *args) {
+NTSTATUS VirtualDisplayEvtAssignSwapChain(IDDCX_MONITOR monitor, const IDARG_IN_SETSWAPCHAIN *args) {
   // IddCx bugchecks on any assign return other than SUCCESS / ABANDON_SWAPCHAIN.
   // The null-backend case is reachable on a late callback after shutdown nulls
   // MonitorContext::backend, so it must decline via ABANDON rather than a generic
@@ -5189,7 +5189,7 @@ NTSTATUS SunshineEvtAssignSwapChain(IDDCX_MONITOR monitor, const IDARG_IN_SETSWA
   return context->backend.load()->assign_swapchain(monitor, args);
 }
 
-NTSTATUS SunshineEvtUnassignSwapChain(IDDCX_MONITOR monitor) {
+NTSTATUS VirtualDisplayEvtUnassignSwapChain(IDDCX_MONITOR monitor) {
   if (!monitor) {
     return STATUS_INVALID_PARAMETER;
   }
@@ -5202,7 +5202,7 @@ NTSTATUS SunshineEvtUnassignSwapChain(IDDCX_MONITOR monitor) {
   return context->backend.load()->unassign_swapchain(monitor);
 }
 
-void SunshineEvtIddCxDeviceIoControl(
+void VirtualDisplayEvtIddCxDeviceIoControl(
   WDFDEVICE device,
   WDFREQUEST request,
   const std::size_t output_buffer_length,

@@ -7,7 +7,7 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-DRIVER = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'linux/vibeshine-drm'
+DRIVER = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'linux/virtualdisplay-drm'
 SOURCE = r'''
 #include <assert.h>
 #include <stdbool.h>
@@ -57,7 +57,7 @@ int main(void) {
     return 0;
 }
 '''
-with tempfile.TemporaryDirectory(prefix='vibeshine-frame-fds-') as name:
+with tempfile.TemporaryDirectory(prefix='virtualdisplay-frame-fds-') as name:
     path = Path(name)
     (path / 'linux').mkdir()
     for header in ['fdtable.h', 'file.h']:

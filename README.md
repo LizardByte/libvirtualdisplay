@@ -51,7 +51,7 @@ and pass `-C Release` to CTest. Standalone GNU test builds enable coverage autom
 
 On Linux, the same build also tests the connector broker, module installer,
 kernel-source contract, deterministic HDR EDID, and the public
-`LinuxControlClient`. The `linux/vibeshine-drm` tree contains the GPL-licensed
+`LinuxControlClient`. The `linux/virtualdisplay-drm` tree contains the GPL-licensed
 out-of-tree DRM module derived from upstream VKMS; its source files retain the
 upstream SPDX identifiers. Service and installer assets live under
 `linux/packaging`.
@@ -81,13 +81,13 @@ cmake --build cmake-build-driver --target package --parallel
 
 The ZIP contains:
 
-- `driver/SunshineVirtualDisplayDriver.inf`
-- `driver/SunshineVirtualDisplayDriver.cat`
-- `driver/SunshineVirtualDisplayDriver.dll`
+- `driver/LizardByteVirtualDisplay.inf`
+- `driver/LizardByteVirtualDisplay.cat`
+- `driver/LizardByteVirtualDisplay.dll`
 - `tools/virtualdisplay.exe`
 - `tools/virtualdisplay_broker.exe`
 - `tools/virtualdisplay_probe.exe`
-- `vulkan-layer/VkLayer_sunshine_hdr.dll` and `vulkan-layer/VkLayer_sunshine_hdr.json`
+- `vulkan-layer/VkLayer_lizardbyte_hdr.dll` and `vulkan-layer/VkLayer_lizardbyte_hdr.json`
 - `README.md` and `LICENSE`
 
 Support traces and Event Log capture should follow
@@ -115,7 +115,7 @@ For a local developer build, the same command can be run from the build output:
 
 `driver install` self-elevates through the Windows UAC prompt when it is not
 already running as administrator. By default it installs
-`driver\SunshineVirtualDisplayDriver.inf` from the same extracted release
+`driver\LizardByteVirtualDisplay.inf` from the same extracted release
 directory. To install a different INF:
 
 ```powershell
@@ -204,7 +204,7 @@ correctly when asked (verified by reading back DWM's FP16 scRGB composition
 through Desktop Duplication). DirectX HDR is unaffected; this gap is specific
 to Vulkan surface-format enumeration.
 
-`VK_LAYER_SUNSHINE_virtual_hdr` is an implicit Vulkan layer that closes the
+`VK_LAYER_LIZARDBYTE_virtual_hdr` is an implicit Vulkan layer that closes the
 gap: it appends the two missing HDR format pairs to
 `vkGetPhysicalDeviceSurfaceFormats(2)KHR` results when the surface's monitor
 reports HDR support in Windows and the ICD did not already advertise them.
@@ -221,10 +221,10 @@ Register it system-wide with:
 tree. Pass `--json PATH` to register a different manifest.
 
 The layer injects HDR formats while a host signals an active HDR session using
-the Windows event `Global\SunshineVirtualHdrActive` or its local equivalent
-`Local\SunshineVirtualHdrActive`. Other queries pass through unchanged.
-Set `DISABLE_SUNSHINE_VIRTUAL_HDR=1` to disable the layer for a process.
-Set `SUNSHINE_VHDR_FORCE=1` to bypass the monitor HDR capability check while
+the Windows event `Global\LizardByteVirtualHdrActive` or its local equivalent
+`Local\LizardByteVirtualHdrActive`. Other queries pass through unchanged.
+Set `DISABLE_LIBVIRTUALDISPLAY_HDR_LAYER=1` to disable the layer for a process.
+Set `LIBVIRTUALDISPLAY_HDR_FORCE=1` to bypass the monitor HDR capability check while
 the event is signaled.
 
 Use `virtualdisplay_probe.exe` for diagnostics and runtime validation rather

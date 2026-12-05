@@ -17,7 +17,7 @@ namespace {
       120'000,
       30'000,
       8,
-      "Sunshine HDR",
+      "HDR Display",
       std::chrono::steady_clock::now()
     };
   }
@@ -65,7 +65,7 @@ TEST(VirtualDisplayDriverDisplayIdentity, BuildsHdrEdidOptionsFromDisplayRecord)
   record.hdr_max_luminance_nits = 2000;
   const auto options = vdd::edid_options_for_temporary_display(record);
 
-  EXPECT_EQ(options.manufacturer_id, vdd::kSunshineDriverManufacturerId);
+  EXPECT_EQ(options.manufacturer_id, vdd::kVirtualDisplayManufacturerId);
   EXPECT_EQ(options.product_code, vdd::product_code_from_display_id(record.display_id));
   EXPECT_EQ(options.serial_number, vdd::serial_number_from_display_id(record.display_id));
   EXPECT_EQ(options.width, record.width);

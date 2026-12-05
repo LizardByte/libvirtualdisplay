@@ -134,7 +134,7 @@ namespace {
     request.physical_height_mm = 330;
     request.refresh_rate_millihz = 120'000;
     request.requested_timeout_ms = 30'000;
-    set_display_name(request.display_name, "Sunshine HDR");
+    set_display_name(request.display_name, "HDR Display");
     return request;
   }
 
@@ -747,7 +747,7 @@ TEST(VirtualDisplayDriverController, ReapExpiredDepartsWithTheSnapshotGeneration
 }
 
 TEST(VirtualDisplayDriverController, SecureReclaimKeepsGenerationFenceValidForDeparturesAndRecreation) {
-  // Field flow (Vibepollo recovery): a host that lost sight of its display
+  // Host recovery: a host that lost sight of its display
   // securely reclaims it under a fresh lease, decides the reclaimed display is
   // not reusable, removes it, and recreates the same display_id. The departure
   // issued after the reclaim must still carry the original record generation
@@ -797,7 +797,7 @@ TEST(VirtualDisplayDriverController, SecureReclaimKeepsGenerationFenceValidForDe
 }
 
 TEST(VirtualDisplayDriverController, PersistentDepartFailureLeavesOwnerAnEscapePathWithoutDriverRestart) {
-  // Field wedge (vibeshine#253 family; Vibepollo 1.18.3-stable.4 reports):
+  // Lost display after reclaim:
   // when the backend departure fails persistently (wedged IddCx teardown),
   // every owner-facing path for the display_id fail-closes:
   //   - remove marks the record pending_departure and fails,

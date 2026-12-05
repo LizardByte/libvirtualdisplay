@@ -17,7 +17,7 @@ def main() -> int:
     args = parser.parse_args()
     tests = Path(__file__).resolve().parent
     driver = args.driver_root.resolve()
-    with tempfile.TemporaryDirectory(prefix="vibeshine-dumb-component-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="virtualdisplay-dumb-component-") as temporary:
         output = args.output_dir.resolve() if args.output_dir else Path(temporary)
         output.mkdir(parents=True, exist_ok=True)
         versions = ((7, 2),) if args.baseline_object else ((6, 16), (6, 17), (6, 18), (7, 2))
@@ -31,10 +31,10 @@ def main() -> int:
                            f"-DPAGE_SIZE={page_size}U",
                            f"-DLINUX_VERSION_CODE={(major << 16) + (minor << 8)}",
                            "-I", str(tests / "kernel-shim"), "-I", str(driver),
-                           str(driver / "vibeshine_drm_dumb.c"),
+                           str(driver / "virtualdisplay_drm_dumb.c"),
                            str(tests / "test-native-dumb-allocation.c")]
                 if args.baseline_object:
-                    command += ["-DVIBESHINE_TEST_BASELINE", str(args.baseline_object.resolve())]
+                    command += ["-DVIRTUALDISPLAY_TEST_BASELINE", str(args.baseline_object.resolve())]
                 command += ["-Wl,--gc-sections", "-o", str(binary)]
                 subprocess.run(command, check=True)
                 result = subprocess.run([str(binary)], capture_output=True, text=True)

@@ -1,0 +1,13 @@
+[Unit]
+Description=VirtualDisplay virtual-display control socket
+PartOf=virtualdisplay-vkms.service
+
+[Socket]
+ListenStream=/run/virtualdisplay/vkms-control.sock
+SocketMode=0660
+SocketGroup=virtualdisplay-vkms
+DirectoryMode=0755
+Accept=yes
+RemoveOnStop=yes
+MaxConnections=16
+MaxConnectionsPerSource=4

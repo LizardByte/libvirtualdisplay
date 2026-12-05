@@ -78,7 +78,7 @@ namespace {
     request.physical_height_mm = 300;
     request.refresh_rate_millihz = 60'000;
     request.requested_timeout_ms = 30'000;
-    set_display_name(request.display_name, "Sunshine");
+    set_display_name(request.display_name, "LizardByte");
     return request;
   }
 

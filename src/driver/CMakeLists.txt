@@ -27,11 +27,11 @@ if(WIN32)
 endif()
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    add_executable(vibeshine_vkms_peercred
+    add_executable(virtualdisplay_vkms_peercred
             "${_LIBVIRTUALDISPLAY_LINUX_ROOT}/vkms_peercred.cpp")
-    set_target_properties(vibeshine_vkms_peercred PROPERTIES
-            OUTPUT_NAME vibeshine-vkms-peercred)
-    target_compile_features(vibeshine_vkms_peercred PRIVATE cxx_std_20)
+    set_target_properties(virtualdisplay_vkms_peercred PROPERTIES
+            OUTPUT_NAME virtualdisplay-vkms-peercred)
+    target_compile_features(virtualdisplay_vkms_peercred PRIVATE cxx_std_20)
 endif()
 
 if(_libvirtualdisplay_build_kwin_bridge)
@@ -42,12 +42,12 @@ if(_libvirtualdisplay_build_kwin_bridge)
     pkg_check_modules(LIBVIRTUALDISPLAY_KWIN_DRM REQUIRED IMPORTED_TARGET libdrm>=2.4.127)
     pkg_check_modules(LIBVIRTUALDISPLAY_KWIN_GBM REQUIRED IMPORTED_TARGET gbm)
 
-    add_library(vibeshine_kwin_gpu SHARED
+    add_library(virtualdisplay_kwin_gpu SHARED
             "${_LIBVIRTUALDISPLAY_LINUX_ROOT}/kwin_gpu_interposer.cpp")
-    set_target_properties(vibeshine_kwin_gpu PROPERTIES
-            OUTPUT_NAME vibeshine-kwin-gpu)
-    target_compile_features(vibeshine_kwin_gpu PRIVATE cxx_std_20)
-    target_link_libraries(vibeshine_kwin_gpu PRIVATE
+    set_target_properties(virtualdisplay_kwin_gpu PROPERTIES
+            OUTPUT_NAME virtualdisplay-kwin-gpu)
+    target_compile_features(virtualdisplay_kwin_gpu PRIVATE cxx_std_20)
+    target_link_libraries(virtualdisplay_kwin_gpu PRIVATE
             PkgConfig::LIBVIRTUALDISPLAY_KWIN_DRM
             PkgConfig::LIBVIRTUALDISPLAY_KWIN_GBM
             lizardbyte::common
@@ -65,11 +65,11 @@ if(_libvirtualdisplay_build_kwin_bridge)
         # This is the reviewed GraphicsBufferOptions layout. New minor versions
         # remain on the native safe path until their allocator contract is reviewed.
         if(_kwin_library_name MATCHES "^libkwin\\.so\\.6\\.8\\.[0-9]+$")
-            target_include_directories(vibeshine_kwin_gpu PRIVATE "${LIBVIRTUALDISPLAY_KWIN_INCLUDE_DIR}")
-            target_link_libraries(vibeshine_kwin_gpu PRIVATE Qt6::Core)
-            target_compile_definitions(vibeshine_kwin_gpu PRIVATE
-                    VIBESHINE_KWIN_NATIVE_ALLOCATOR=1
-                    VIBESHINE_KWIN_NATIVE_LIBRARY_NAME="${_kwin_library_name}")
+            target_include_directories(virtualdisplay_kwin_gpu PRIVATE "${LIBVIRTUALDISPLAY_KWIN_INCLUDE_DIR}")
+            target_link_libraries(virtualdisplay_kwin_gpu PRIVATE Qt6::Core)
+            target_compile_definitions(virtualdisplay_kwin_gpu PRIVATE
+                    VIRTUALDISPLAY_KWIN_NATIVE_ALLOCATOR=1
+                    VIRTUALDISPLAY_KWIN_NATIVE_LIBRARY_NAME="${_kwin_library_name}")
         endif()
     endif()
 
@@ -80,29 +80,29 @@ if(_libvirtualdisplay_build_kwin_bridge)
     # way instead of stripping KWin's capability: KWin keeps realtime
     # scheduling and the vendor binary is never modified. The bit is a trust
     # marker only; a shared object is never executed with it.
-    set(VIBESHINE_KWIN_GPU_LIBRARY_INSTALL_DIR "${CMAKE_INSTALL_FULL_LIBDIR}" CACHE PATH
-            "Trusted system library directory for the Vibeshine KWin GPU bridge")
-    set(VIBESHINE_KWIN_GPU_SYSTEMD_USER_INSTALL_DIR "/usr/lib/systemd/user" CACHE PATH
-            "Systemd user-unit directory for the Vibeshine KWin GPU bridge drop-in")
-    set(VIBESHINE_KWIN_GPU_LIBRARY_NAME "libvibeshine-kwin-gpu.so")
+    set(VIRTUALDISPLAY_KWIN_GPU_LIBRARY_INSTALL_DIR "${CMAKE_INSTALL_FULL_LIBDIR}" CACHE PATH
+            "Trusted system library directory for the VirtualDisplay KWin GPU bridge")
+    set(VIRTUALDISPLAY_KWIN_GPU_SYSTEMD_USER_INSTALL_DIR "/usr/lib/systemd/user" CACHE PATH
+            "Systemd user-unit directory for the VirtualDisplay KWin GPU bridge drop-in")
+    set(VIRTUALDISPLAY_KWIN_GPU_LIBRARY_NAME "libvirtualdisplay-kwin-gpu.so")
     configure_file(
-            "${_LIBVIRTUALDISPLAY_LINUX_ROOT}/packaging/vibeshine-kwin-gpu.conf.in"
-            "${CMAKE_CURRENT_BINARY_DIR}/vibeshine-kwin-gpu.conf" @ONLY)
+            "${_LIBVIRTUALDISPLAY_LINUX_ROOT}/packaging/virtualdisplay-kwin-gpu.conf.in"
+            "${CMAKE_CURRENT_BINARY_DIR}/virtualdisplay-kwin-gpu.conf" @ONLY)
     configure_file(
-            "${_LIBVIRTUALDISPLAY_LINUX_ROOT}/packaging/vibeshine-login-kwin-gpu.conf.in"
-            "${CMAKE_CURRENT_BINARY_DIR}/vibeshine-login-kwin-gpu.conf" @ONLY)
+            "${_LIBVIRTUALDISPLAY_LINUX_ROOT}/packaging/virtualdisplay-login-kwin-gpu.conf.in"
+            "${CMAKE_CURRENT_BINARY_DIR}/virtualdisplay-login-kwin-gpu.conf" @ONLY)
 
-    install(TARGETS vibeshine_kwin_gpu
-            LIBRARY DESTINATION "${VIBESHINE_KWIN_GPU_LIBRARY_INSTALL_DIR}"
+    install(TARGETS virtualdisplay_kwin_gpu
+            LIBRARY DESTINATION "${VIRTUALDISPLAY_KWIN_GPU_LIBRARY_INSTALL_DIR}"
             PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE
                         WORLD_READ WORLD_EXECUTE SETUID)
-    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/vibeshine-kwin-gpu.conf"
+    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/virtualdisplay-kwin-gpu.conf"
             DESTINATION
-            "${VIBESHINE_KWIN_GPU_SYSTEMD_USER_INSTALL_DIR}/plasma-kwin_wayland.service.d")
-    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/vibeshine-login-kwin-gpu.conf"
-            RENAME vibeshine-kwin-gpu.conf
+            "${VIRTUALDISPLAY_KWIN_GPU_SYSTEMD_USER_INSTALL_DIR}/plasma-kwin_wayland.service.d")
+    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/virtualdisplay-login-kwin-gpu.conf"
+            RENAME virtualdisplay-kwin-gpu.conf
             DESTINATION
-            "${VIBESHINE_KWIN_GPU_SYSTEMD_USER_INSTALL_DIR}/plasma-login-kwin_wayland.service.d")
+            "${VIRTUALDISPLAY_KWIN_GPU_SYSTEMD_USER_INSTALL_DIR}/plasma-login-kwin_wayland.service.d")
 endif()
 
 option(BUILD_VIRTUALDISPLAY_WINDOWS_DRIVER "Build the Windows UMDF/IddCx virtual display driver" OFF)
@@ -124,10 +124,10 @@ unset(_libvirtualdisplay_tool_default)
 # build. `regen_driver_inf` rewrites the committed INF; the test suite runs it in --check
 # mode (see tests/CMakeLists.txt) so the shipped INF can never drift from the C++ constants.
 if(CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME OR BUILD_VIRTUALDISPLAY_WINDOWS_DRIVER)
-    set(SUNSHINE_DRIVER_INF_TEMPLATE
-            "${CMAKE_CURRENT_SOURCE_DIR}/windows_driver/SunshineVirtualDisplayDriver.inf.in")
-    set(SUNSHINE_DRIVER_INF_COMMITTED
-            "${CMAKE_CURRENT_SOURCE_DIR}/windows_driver/SunshineVirtualDisplayDriver.inf")
+    set(VDD_DRIVER_INF_TEMPLATE
+            "${CMAKE_CURRENT_SOURCE_DIR}/windows_driver/LizardByteVirtualDisplay.inf.in")
+    set(VDD_DRIVER_INF_COMMITTED
+            "${CMAKE_CURRENT_SOURCE_DIR}/windows_driver/LizardByteVirtualDisplay.inf")
 
     add_executable(gen_driver_inf "${PROJECT_SOURCE_DIR}/tools/gen_driver_inf.cpp")
     target_link_libraries(gen_driver_inf PRIVATE libvirtualdisplay::driver)
@@ -135,9 +135,9 @@ if(CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME OR BUILD_VIRTUALDISPLAY_WINDOWS_DRIV
 
     add_custom_target(regen_driver_inf
             COMMAND gen_driver_inf
-                "${SUNSHINE_DRIVER_INF_TEMPLATE}"
-                "${SUNSHINE_DRIVER_INF_COMMITTED}"
-            COMMENT "Regenerating SunshineVirtualDisplayDriver.inf from device_identity")
+                "${VDD_DRIVER_INF_TEMPLATE}"
+                "${VDD_DRIVER_INF_COMMITTED}"
+            COMMENT "Regenerating LizardByteVirtualDisplay.inf from device_identity")
 
     set(_libvirtualdisplay_driver_version_source "${LIBVIRTUALDISPLAY_PACKAGE_VERSION}")
     string(REGEX REPLACE "^v" "" _libvirtualdisplay_driver_version_source "${_libvirtualdisplay_driver_version_source}")
@@ -156,32 +156,32 @@ if(CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME OR BUILD_VIRTUALDISPLAY_WINDOWS_DRIV
         set(_libvirtualdisplay_driver_version "${CMAKE_MATCH_1}.${CMAKE_MATCH_2}.${CMAKE_MATCH_3}.${CMAKE_MATCH_5}")
     endif()
     set(LIBVIRTUALDISPLAY_DRIVER_VERSION "${_libvirtualdisplay_driver_version}" CACHE STRING
-            "Four-part Windows DriverVer version for SunshineVirtualDisplayDriver.inf" FORCE)
+            "Four-part Windows DriverVer version for LizardByteVirtualDisplay.inf" FORCE)
     set(LIBVIRTUALDISPLAY_DRIVER_DATE "" CACHE STRING
-            "Windows DriverVer date for SunshineVirtualDisplayDriver.inf, formatted MM/DD/YYYY")
+            "Windows DriverVer date for LizardByteVirtualDisplay.inf, formatted MM/DD/YYYY")
     if(NOT LIBVIRTUALDISPLAY_DRIVER_DATE)
         string(TIMESTAMP LIBVIRTUALDISPLAY_DRIVER_DATE "%m/%d/%Y" UTC)
         set(LIBVIRTUALDISPLAY_DRIVER_DATE "${LIBVIRTUALDISPLAY_DRIVER_DATE}" CACHE STRING
-                "Windows DriverVer date for SunshineVirtualDisplayDriver.inf, formatted MM/DD/YYYY" FORCE)
+                "Windows DriverVer date for LizardByteVirtualDisplay.inf, formatted MM/DD/YYYY" FORCE)
     endif()
     if(NOT LIBVIRTUALDISPLAY_DRIVER_DATE MATCHES "^[0-9][0-9]/[0-9][0-9]/[0-9][0-9][0-9][0-9]$")
         message(FATAL_ERROR
                 "LIBVIRTUALDISPLAY_DRIVER_DATE must be formatted MM/DD/YYYY, got '${LIBVIRTUALDISPLAY_DRIVER_DATE}'")
     endif()
 
-    set(SUNSHINE_DRIVER_INF_GENERATED "${CMAKE_CURRENT_BINARY_DIR}/windows_driver/SunshineVirtualDisplayDriver.inf")
-    add_custom_command(OUTPUT "${SUNSHINE_DRIVER_INF_GENERATED}"
+    set(VDD_DRIVER_INF_GENERATED "${CMAKE_CURRENT_BINARY_DIR}/windows_driver/LizardByteVirtualDisplay.inf")
+    add_custom_command(OUTPUT "${VDD_DRIVER_INF_GENERATED}"
             COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/windows_driver"
             COMMAND gen_driver_inf
                 --driverver-date "${LIBVIRTUALDISPLAY_DRIVER_DATE}"
                 --driverver-version "${LIBVIRTUALDISPLAY_DRIVER_VERSION}"
-                "${SUNSHINE_DRIVER_INF_TEMPLATE}"
-                "${SUNSHINE_DRIVER_INF_GENERATED}"
-            DEPENDS gen_driver_inf "${SUNSHINE_DRIVER_INF_TEMPLATE}"
-            COMMENT "Generating the versioned SunshineVirtualDisplayDriver.inf"
+                "${VDD_DRIVER_INF_TEMPLATE}"
+                "${VDD_DRIVER_INF_GENERATED}"
+            DEPENDS gen_driver_inf "${VDD_DRIVER_INF_TEMPLATE}"
+            COMMENT "Generating the versioned LizardByteVirtualDisplay.inf"
             VERBATIM)
     add_custom_target(gen_driver_package_inf
-            DEPENDS "${SUNSHINE_DRIVER_INF_GENERATED}"
+            DEPENDS "${VDD_DRIVER_INF_GENERATED}"
             COMMENT "Prepare the driver package INF")
 endif()
 
@@ -213,7 +213,7 @@ if(WIN32 AND BUILD_VIRTUALDISPLAY_TOOLS)
     list(APPEND _libvirtualdisplay_tool_targets virtualdisplay_broker)
 
     # Alt-tab / teardown brute-force stress harness: creates its own temporary virtual
-    # display, captures it like Sunshine (recreating the capture device on every mode
+    # display, captures it (recreating the capture device on every mode
     # change), churns the mode + connect/disconnect, and watchdogs for hangs.
     add_executable(alttab_stress "${PROJECT_SOURCE_DIR}/tools/alttab_stress.cpp")
     target_link_libraries(alttab_stress PRIVATE libvirtualdisplay::driver advapi32 d3d11 dxgi)
@@ -222,18 +222,18 @@ if(WIN32 AND BUILD_VIRTUALDISPLAY_TOOLS)
 endif()
 
 if(WIN32 AND BUILD_VIRTUALDISPLAY_VULKAN_LAYER)
-    add_library(vk_layer_sunshine_hdr SHARED vulkan_layer/vk_layer_sunshine_hdr.cpp)
-    set_target_properties(vk_layer_sunshine_hdr PROPERTIES OUTPUT_NAME "VkLayer_sunshine_hdr" PREFIX "")
-    target_link_libraries(vk_layer_sunshine_hdr PRIVATE user32)
-    target_compile_features(vk_layer_sunshine_hdr PRIVATE cxx_std_20)
-    add_custom_command(TARGET vk_layer_sunshine_hdr POST_BUILD
+    add_library(vk_layer_lizardbyte_hdr SHARED vulkan_layer/vk_layer_lizardbyte_hdr.cpp)
+    set_target_properties(vk_layer_lizardbyte_hdr PROPERTIES OUTPUT_NAME "VkLayer_lizardbyte_hdr" PREFIX "")
+    target_link_libraries(vk_layer_lizardbyte_hdr PRIVATE user32)
+    target_compile_features(vk_layer_lizardbyte_hdr PRIVATE cxx_std_20)
+    add_custom_command(TARGET vk_layer_lizardbyte_hdr POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${CMAKE_CURRENT_SOURCE_DIR}/vulkan_layer/VkLayer_sunshine_hdr.json"
-            "$<TARGET_FILE_DIR:vk_layer_sunshine_hdr>/VkLayer_sunshine_hdr.json"
+            "${CMAKE_CURRENT_SOURCE_DIR}/vulkan_layer/VkLayer_lizardbyte_hdr.json"
+            "$<TARGET_FILE_DIR:vk_layer_lizardbyte_hdr>/VkLayer_lizardbyte_hdr.json"
         COMMENT "Copying the Vulkan HDR layer manifest")
-    install(TARGETS vk_layer_sunshine_hdr RUNTIME DESTINATION vulkan-layer)
-    install(FILES vulkan_layer/VkLayer_sunshine_hdr.json DESTINATION vulkan-layer)
-    list(APPEND _libvirtualdisplay_tool_targets vk_layer_sunshine_hdr)
+    install(TARGETS vk_layer_lizardbyte_hdr RUNTIME DESTINATION vulkan-layer)
+    install(FILES vulkan_layer/VkLayer_lizardbyte_hdr.json DESTINATION vulkan-layer)
+    list(APPEND _libvirtualdisplay_tool_targets vk_layer_lizardbyte_hdr)
 endif()
 
 if(_libvirtualdisplay_tool_targets)

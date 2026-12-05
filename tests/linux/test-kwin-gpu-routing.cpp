@@ -78,7 +78,7 @@ namespace {
   bool reject_render_type;
   bool legacy_allocator_symbol;
   bool native_allocator_symbol;
-#ifdef VIBESHINE_KWIN_NATIVE_ALLOCATOR
+#ifdef VIRTUALDISPLAY_KWIN_NATIVE_ALLOCATOR
   std::function<void *(const void *, drmDevicePtr)> render_device_body;
 
   void *native_render_device(const void *manager, drmDevicePtr device) {
@@ -156,7 +156,7 @@ namespace {
     real_gbm_device_get_fd = +[](gbm_device *device) {
       return device->fd;
     };
-#ifdef VIBESHINE_KWIN_NATIVE_ALLOCATOR
+#ifdef VIRTUALDISPLAY_KWIN_NATIVE_ALLOCATOR
     real_native_render_device = native_render_device;
     real_native_allocate = native_allocate;
     software_allocation = false;
@@ -172,7 +172,7 @@ namespace {
     renumbered_device = nullptr;
     reject_render_gbm = reject_render_type = false;
     legacy_allocator_symbol = native_allocator_symbol = false;
-    lizardbyte::common::unset_env("VIBESHINE_KWIN_RENDER_PCI");
+    lizardbyte::common::unset_env("VIRTUALDISPLAY_KWIN_RENDER_PCI");
   }
 
   void require_original_devices() {
@@ -228,7 +228,7 @@ extern "C" int drmGetNodeTypeFromFd(int fd) {
 int main() {
   try {
     std::string env_value;
-    device_fixture virtual_kms(DRM_BUS_FAUX, 0, 0, "vibeshine");
+    device_fixture virtual_kms(DRM_BUS_FAUX, 0, 0, "virtualdisplay");
     device_fixture virtio(DRM_BUS_PCI, 0x1af4, 3);
     device_fixture nvidia_one(DRM_BUS_PCI, 0x10de, 1);
     device_fixture nvidia_two(DRM_BUS_PCI, 0x10de, 2);
@@ -251,15 +251,15 @@ int main() {
     });
     run("a preload marker cannot enable hooks in a wrapper or another process", [&] {
       hooks_enabled = false;
-      lizardbyte::common::set_env("VIBESHINE_KWIN_GPU_PRELOAD_ACTIVE", "1");
-      lizardbyte::common::set_env("LD_PRELOAD", "libvibeshine-kwin-gpu.so");
+      lizardbyte::common::set_env("VIRTUALDISPLAY_KWIN_GPU_PRELOAD_ACTIVE", "1");
+      lizardbyte::common::set_env("LD_PRELOAD", "libvirtualdisplay-kwin-gpu.so");
       stop_kwin_preload_inheritance();
       require(!hooks_enabled && lizardbyte::common::get_env("LD_PRELOAD", env_value), "hook enabled outside actual KWin");
       lizardbyte::common::unset_env("LD_PRELOAD");
-      lizardbyte::common::unset_env("VIBESHINE_KWIN_GPU_PRELOAD_ACTIVE");
+      lizardbyte::common::unset_env("VIRTUALDISPLAY_KWIN_GPU_PRELOAD_ACTIVE");
     });
     run("Virtio console GBM keeps its original fd despite an explicit NVIDIA choice", [&] {
-      lizardbyte::common::set_env("VIBESHINE_KWIN_RENDER_PCI", "0000:01:00.0");
+      lizardbyte::common::set_env("VIRTUALDISPLAY_KWIN_RENDER_PCI", "0000:01:00.0");
       errno = EBUSY;
       auto *device = gbm_create_device(virtio.fd);
       require(device->fd == virtio.fd && enumerations == 0 && errno == EBUSY, "physical seat allocator was routed or changed errno");
@@ -275,11 +275,11 @@ int main() {
     });
     run("unmatched native KWin library retains its complete native allocation path", [&] {
       native_allocator_symbol = true;
-      lizardbyte::common::set_env("VIBESHINE_KWIN_GPU_PRELOAD_ACTIVE", "1");
-      lizardbyte::common::set_env("LD_PRELOAD", "libvibeshine-kwin-gpu.so");
+      lizardbyte::common::set_env("VIRTUALDISPLAY_KWIN_GPU_PRELOAD_ACTIVE", "1");
+      lizardbyte::common::set_env("LD_PRELOAD", "libvirtualdisplay-kwin-gpu.so");
       configure_allocator_routing(lookup_allocator, false);
       require(!hooks_enabled, "native scanout allocator was routed to a render node");
-      require(!lizardbyte::common::get_env("LD_PRELOAD", env_value) && !lizardbyte::common::get_env("VIBESHINE_KWIN_GPU_PRELOAD_ACTIVE", env_value), "native allocator path leaked preload into compositor children");
+      require(!lizardbyte::common::get_env("LD_PRELOAD", env_value) && !lizardbyte::common::get_env("VIRTUALDISPLAY_KWIN_GPU_PRELOAD_ACTIVE", env_value), "native allocator path leaked preload into compositor children");
       require_fallback();
       require(lookups == 0 && enumerations == 0, "native KMS allocation inspected other GPUs");
       auto *physical = gbm_create_device(nvidia_one.fd);
@@ -303,12 +303,12 @@ int main() {
     });
     run("explicit PCI chooses one of two NVIDIA devices without changing seat metadata", [&] {
       native_devices = {&nvidia_two, &virtio, &virtual_kms, &nvidia_one};
-      lizardbyte::common::set_env("VIBESHINE_KWIN_RENDER_PCI", "0000:01:00.0");
+      lizardbyte::common::set_env("VIRTUALDISPLAY_KWIN_RENDER_PCI", "0000:01:00.0");
       require_routed(gbm_create_device(virtual_kms.fd), nvidia_one);
     });
     run("the second NVIDIA can be chosen independently of enumeration order", [&] {
       native_devices.push_back(&nvidia_two);
-      lizardbyte::common::set_env("VIBESHINE_KWIN_RENDER_PCI", "0000:02:00.0");
+      lizardbyte::common::set_env("VIRTUALDISPLAY_KWIN_RENDER_PCI", "0000:02:00.0");
       require_routed(gbm_create_device(virtual_kms.fd), nvidia_two);
     });
     run("multiple NVIDIA devices automatically use the lowest PCI address", [&] {
@@ -331,20 +331,20 @@ int main() {
     });
     run("empty override uses the stable automatic multi-GPU selection", [&] {
       native_devices = {&nvidia_two, &virtual_kms, &virtio, &nvidia_one};
-      lizardbyte::common::set_env("VIBESHINE_KWIN_RENDER_PCI", "");
+      lizardbyte::common::set_env("VIRTUALDISPLAY_KWIN_RENDER_PCI", "");
       require_routed(gbm_create_device(virtual_kms.fd), nvidia_one);
     });
     run("invalid PCI override safely preserves original virtual and seat allocators", [&] {
-      lizardbyte::common::set_env("VIBESHINE_KWIN_RENDER_PCI", "0000:01:00.0junk");
+      lizardbyte::common::set_env("VIRTUALDISPLAY_KWIN_RENDER_PCI", "0000:01:00.0junk");
       require_fallback();
     });
     run("an unmatched explicit PCI override does not silently pick another GPU", [&] {
-      lizardbyte::common::set_env("VIBESHINE_KWIN_RENDER_PCI", "0000:02:00.0");
+      lizardbyte::common::set_env("VIRTUALDISPLAY_KWIN_RENDER_PCI", "0000:02:00.0");
       require_fallback();
     });
     run("an unmatched explicit override also refuses the automatic multi-GPU default", [&] {
       native_devices.push_back(&nvidia_two);
-      lizardbyte::common::set_env("VIBESHINE_KWIN_RENDER_PCI", "0000:03:00.0");
+      lizardbyte::common::set_env("VIRTUALDISPLAY_KWIN_RENDER_PCI", "0000:03:00.0");
       require_fallback();
     });
     run("render-node renumbering is rejected after open", [&] {
@@ -378,7 +378,7 @@ int main() {
       native_devices = {&virtual_kms, &virtio};
       require_fallback();
     });
-#ifdef VIBESHINE_KWIN_NATIVE_ALLOCATOR
+#ifdef VIRTUALDISPLAY_KWIN_NATIVE_ALLOCATOR
     run("native compatibility selects NVIDIA only for the managed virtual output", [&] {
       int manager, selected;
       render_device_body = [&](const void *actual, drmDevicePtr device) -> void * {
@@ -386,7 +386,7 @@ int main() {
         require(device == &nvidia_one.record, "virtual output did not query the real NVIDIA renderer");
         return &selected;
       };
-      require(vibeshine_kwin_render_device(&manager, &virtual_kms.record) == &selected, "virtual output lost its NVIDIA render association");
+      require(virtualdisplay_kwin_render_device(&manager, &virtual_kms.record) == &selected, "virtual output lost its NVIDIA render association");
       require_original_devices();
       require(owned_render_fds.empty() && fcntl(last_node_fd, F_GETFD) == -1, "compatibility query leaked its temporary render fd");
       for (auto *physical : {&virtio, &nvidia_one, &unrelated_faux}) {
@@ -395,12 +395,12 @@ int main() {
           return &selected;
         };
         const int before = enumerations;
-        require(vibeshine_kwin_render_device(&manager, &physical->record) == &selected && enumerations == before, "unrelated compatibility query inspected other GPUs");
+        require(virtualdisplay_kwin_render_device(&manager, &physical->record) == &selected && enumerations == before, "unrelated compatibility query inspected other GPUs");
       }
     });
     run("native compatibility honors PCI choice and falls back when renderer is absent", [&] {
       native_devices.push_back(&nvidia_two);
-      lizardbyte::common::set_env("VIBESHINE_KWIN_RENDER_PCI", "0000:02:00.0");
+      lizardbyte::common::set_env("VIRTUALDISPLAY_KWIN_RENDER_PCI", "0000:02:00.0");
       int original;
       unsigned calls = 0;
       render_device_body = [&](const void *, drmDevicePtr device) -> void * {
@@ -411,10 +411,10 @@ int main() {
         require(device == &virtual_kms.record, "missing render device selected another GPU");
         return &original;
       };
-      require(vibeshine_kwin_render_device(nullptr, &virtual_kms.record) == &original && calls == 2, "missing render device did not preserve native virtual compatibility");
-      lizardbyte::common::set_env("VIBESHINE_KWIN_RENDER_PCI", "bad");
+      require(virtualdisplay_kwin_render_device(nullptr, &virtual_kms.record) == &original && calls == 2, "missing render device did not preserve native virtual compatibility");
+      lizardbyte::common::set_env("VIRTUALDISPLAY_KWIN_RENDER_PCI", "bad");
       calls = 0;
-      require(vibeshine_kwin_render_device(nullptr, &virtual_kms.record) == &original && calls == 1, "invalid PCI choice did not preserve native compatibility");
+      require(virtualdisplay_kwin_render_device(nullptr, &virtual_kms.record) == &original && calls == 1, "invalid PCI choice did not preserve native compatibility");
       require_original_devices();
     });
     run("unmatched native ABI leaves render compatibility unchanged", [&] {
@@ -424,7 +424,7 @@ int main() {
         require(device == &virtual_kms.record, "ABI fallback changed renderer lookup");
         return &original;
       };
-      require(vibeshine_kwin_render_device(nullptr, &virtual_kms.record) == &original && enumerations == 0, "ABI fallback routed render compatibility");
+      require(virtualdisplay_kwin_render_device(nullptr, &virtual_kms.record) == &original && enumerations == 0, "ABI fallback routed render compatibility");
     });
     run("matching native allocator uses NVIDIA hardware and original KMS software allocation", [&] {
       native_allocator_symbol = true;
@@ -438,10 +438,10 @@ int main() {
       };
       KWin::GraphicsBufferOptions options;
       options.software = true;
-      vibeshine_kwin_allocate(nullptr, options);
+      virtualdisplay_kwin_allocate(nullptr, options);
       require(!software_allocation && nvidia_one.matches_fd(gbm_device_get_fd(device)), "software scope escaped into EGL rendering");
       options.software = false;
-      vibeshine_kwin_allocate(nullptr, options);
+      virtualdisplay_kwin_allocate(nullptr, options);
       require_routed(device, nvidia_one);
     });
     run("native software scope leaves physical seat and unrelated threads unchanged", [&] {
@@ -459,7 +459,7 @@ int main() {
       };
       KWin::GraphicsBufferOptions options;
       options.software = true;
-      vibeshine_kwin_allocate(nullptr, options);
+      virtualdisplay_kwin_allocate(nullptr, options);
       gbm_device_destroy(physical);
       require_routed(device, nvidia_one);
     });
@@ -470,7 +470,7 @@ int main() {
           require(virtual_kms.matches_fd(gbm_device_get_fd(device)), "outer KMS scope missing");
           KWin::GraphicsBufferOptions hardware;
           hardware.software = false;
-          vibeshine_kwin_allocate(nullptr, hardware);
+          virtualdisplay_kwin_allocate(nullptr, hardware);
           require(virtual_kms.matches_fd(gbm_device_get_fd(device)), "nested allocation lost outer KMS scope");
         } else {
           require(nvidia_one.matches_fd(gbm_device_get_fd(device)), "nested hardware allocation used KMS fd");
@@ -479,7 +479,7 @@ int main() {
       };
       KWin::GraphicsBufferOptions options;
       options.software = true;
-      vibeshine_kwin_allocate(nullptr, options);
+      virtualdisplay_kwin_allocate(nullptr, options);
       require(!software_allocation, "nested software scope leaked");
       require_routed(device, nvidia_one);
     });
@@ -490,14 +490,14 @@ int main() {
       KWin::GraphicsBufferOptions options;
       options.software = true;
       try {
-        vibeshine_kwin_allocate(nullptr, options);
+        virtualdisplay_kwin_allocate(nullptr, options);
         require(false, "allocation unexpectedly succeeded");
       } catch (const std::runtime_error &) {
         require(!software_allocation, "failed allocation leaked software scope");
       }
     });
 #endif
-    require(vibeshine_kwin_gpu_interposer_abi() == 7, "unexpected bridge ABI");
+    require(virtualdisplay_kwin_gpu_interposer_abi() == 7, "unexpected bridge ABI");
     return 0;
   } catch (const std::exception &error) {
     std::cerr << "FAIL: " << error.what() << '\n';

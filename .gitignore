@@ -7,11 +7,11 @@ build-*/
 cmake-build-*/
 
 # Generated Linux DRM module build outputs.
-/linux/vibeshine-drm/*.o
-/linux/vibeshine-drm/.*.cmd
-/linux/vibeshine-drm/*.ko
-/linux/vibeshine-drm/*.mod
-/linux/vibeshine-drm/*.mod.c
-/linux/vibeshine-drm/Module.symvers
-/linux/vibeshine-drm/modules.order
-/linux/vibeshine-drm/vibeshine_drm_version.h
+/linux/virtualdisplay-drm/*.o
+/linux/virtualdisplay-drm/.*.cmd
+/linux/virtualdisplay-drm/*.ko
+/linux/virtualdisplay-drm/*.mod
+/linux/virtualdisplay-drm/*.mod.c
+/linux/virtualdisplay-drm/Module.symvers
+/linux/virtualdisplay-drm/modules.order
+/linux/virtualdisplay-drm/virtualdisplay_drm_version.h

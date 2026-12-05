@@ -8,7 +8,7 @@
   #include <string_view>
 
 namespace virtual_display::driver {
-  inline constexpr std::string_view kDefaultLinuxControlSocketPath = "/run/vibeshine/vkms-control.sock";
+  inline constexpr std::string_view kDefaultLinuxControlSocketPath = "/run/virtualdisplay/vkms-control.sock";
 
   enum class LinuxControlStatus {
     Success,

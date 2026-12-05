@@ -270,7 +270,7 @@ TEST(VirtualDisplayDriverControlClient, PermanentDisplayOperationsReturnCounts) 
   request.physical_width_mm = 530;
   request.physical_height_mm = 300;
   request.refresh_rate_millihz = 60'000;
-  std::memcpy(request.display_name, "Sunshine Display", 16);
+  std::memcpy(request.display_name, "LizardByte", sizeof("LizardByte") - 1);
 
   const auto set_result = client.set_permanent_display_count(request);
   const auto query_result = client.query_permanent_display_count();

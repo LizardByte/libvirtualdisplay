@@ -6,7 +6,7 @@
 #include <cstdint>
 
 namespace virtual_display::driver {
-  inline constexpr std::array<char, 3> kSunshineDriverManufacturerId {'S', 'D', 'D'};
+  inline constexpr std::array<char, 3> kVirtualDisplayManufacturerId {'S', 'D', 'D'};
   inline constexpr std::uint64_t kPermanentDisplayIdBase = 0x7000000000000000ull;
   inline constexpr std::uint16_t kPermanentDisplayProductCodeBase = 0x4000;
   inline constexpr std::uint16_t kTemporaryDisplayProductCodeBase = 0x5000;
