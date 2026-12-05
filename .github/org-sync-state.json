@@ -7,6 +7,11 @@
       "sha": "782d1575c6671b069aaf7324ad76a17162e6e6e7",
       "permissions": "100644"
     },
+    ".flake8": {
+      "mode": "sync",
+      "sha": "a8948ef1e66919174b432792faca9a97e3da6f23",
+      "permissions": "100644"
+    },
     ".github/dependabot.yml": {
       "mode": "sync",
       "sha": "0b364513353fb5e5ebc5ba4e7e76c987229b28c0",
