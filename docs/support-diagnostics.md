@@ -18,9 +18,9 @@ provider:
 Collect a live trace with:
 
 ```powershell
-logman start SunshineVDD -p "{3d5d3bd9-8500-4523-9334-583f4b5e6f80}" 0xffffffff 0xff -ets
+logman start VirtualDisplayDriver -p "{3d5d3bd9-8500-4523-9334-583f4b5e6f80}" 0xffffffff 0xff -ets
 # Reproduce the issue.
-logman stop SunshineVDD -ets
+logman stop VirtualDisplayDriver -ets
 ```
 
 Export or archive the generated ETL with the matching driver package, PDB, and

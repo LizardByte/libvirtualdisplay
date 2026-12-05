@@ -1,5 +1,5 @@
 if(NOT WIN32 OR NOT MSVC)
-    message(FATAL_ERROR "BUILD_SUNSHINE_VIRTUAL_DISPLAY_DRIVER requires a Windows MSVC/WDK build environment")
+    message(FATAL_ERROR "BUILD_VIRTUALDISPLAY_WINDOWS_DRIVER requires a Windows MSVC/WDK build environment")
 endif()
 
 set(SUNSHINE_DRIVER_TARGET SunshineVirtualDisplayDriver)

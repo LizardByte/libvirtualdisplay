@@ -1,9 +1,8 @@
 # KWin virtual rendering bridge
 
-The native Linux package preloads `libvibeshine-kwin-gpu.so` into the KDE
-desktop and login compositors. Only `/usr/bin/kwin_wayland` enables its hooks;
-other processes pass through unchanged and compositor children do not inherit
-the preload.
+The optional bridge loads `libvibeshine-kwin-gpu.so` into the KDE desktop and
+login compositors. Its hooks activate in `/usr/bin/kwin_wayland`, and the
+compositor's children run without the preload.
 
 For KWin's recognized legacy GBM allocator ABI (including KWin 6.7), the
 bridge gives a Vibeshine faux KMS device a GBM allocator opened on a real
@@ -71,9 +70,9 @@ setting. These settings take effect when the corresponding compositor next
 starts. No monitor or dummy plug is required by the bridge. An unrelated seat
 GPU, including a VM's Virtio console, retains its own GBM device.
 
-`VIBESHINE_KWIN_RENDER_PCI` selects **virtual-output rendering**. Vibeshine's
-`adapter_name` selects **capture/encoding** and must not implicitly change the
-compositor's seat primary. To use the same GPU for both, resolve the chosen
+`VIBESHINE_KWIN_RENDER_PCI` selects the GPU for virtual-output rendering.
+Applications choose their capture and encoding GPU independently of the
+compositor's primary GPU. To use the same GPU for both, resolve the chosen
 render node's `/sys/class/drm/renderD*/device` to its PCI identity and configure
 the virtual renderer deliberately. The automatic default does not infer the
 encoder or KWin's eventual primary renderer: KWin constructs these allocators

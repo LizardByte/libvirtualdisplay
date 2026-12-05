@@ -12,6 +12,7 @@
 
 ## Style and workflows
 
+- Keep public APIs and driver behavior independent of host applications. Document the requirements of optional integrations.
 - Follow the repository's clang-format configuration. The VKMS-derived subtree follows the upstream kernel configuration.
 - Document new and changed C/C++ APIs with Doxygen comments. Keep platform-specific tests under the applicable guards.
 - Pin external GitHub Actions to full commit hashes. Declare empty workflow permissions and grant required permissions

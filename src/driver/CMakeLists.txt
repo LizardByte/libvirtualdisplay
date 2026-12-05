@@ -105,7 +105,11 @@ if(_libvirtualdisplay_build_kwin_bridge)
             "${VIBESHINE_KWIN_GPU_SYSTEMD_USER_INSTALL_DIR}/plasma-login-kwin_wayland.service.d")
 endif()
 
-option(BUILD_SUNSHINE_VIRTUAL_DISPLAY_DRIVER "Build the Windows UMDF/IddCx Sunshine virtual display driver" OFF)
+# Honor the original option when a consumer has not set the new one.
+if(DEFINED BUILD_SUNSHINE_VIRTUAL_DISPLAY_DRIVER AND NOT DEFINED BUILD_VIRTUALDISPLAY_WINDOWS_DRIVER)
+    set(BUILD_VIRTUALDISPLAY_WINDOWS_DRIVER "${BUILD_SUNSHINE_VIRTUAL_DISPLAY_DRIVER}")
+endif()
+option(BUILD_VIRTUALDISPLAY_WINDOWS_DRIVER "Build the Windows UMDF/IddCx virtual display driver" OFF)
 if(CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME)
     set(_libvirtualdisplay_tool_default ON)
 else()
@@ -123,7 +127,7 @@ unset(_libvirtualdisplay_tool_default)
 # source of truth. It is pure C++ (no Win32), so it builds and runs in the normal/test
 # build. `regen_driver_inf` rewrites the committed INF; the test suite runs it in --check
 # mode (see tests/CMakeLists.txt) so the shipped INF can never drift from the C++ constants.
-if(CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME OR BUILD_SUNSHINE_VIRTUAL_DISPLAY_DRIVER)
+if(CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME OR BUILD_VIRTUALDISPLAY_WINDOWS_DRIVER)
     set(SUNSHINE_DRIVER_INF_TEMPLATE
             "${CMAKE_CURRENT_SOURCE_DIR}/windows_driver/SunshineVirtualDisplayDriver.inf.in")
     set(SUNSHINE_DRIVER_INF_COMMITTED
@@ -185,7 +189,7 @@ if(CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME OR BUILD_SUNSHINE_VIRTUAL_DISPLAY_DR
             COMMENT "Prepare the driver package INF")
 endif()
 
-if(BUILD_SUNSHINE_VIRTUAL_DISPLAY_DRIVER)
+if(BUILD_VIRTUALDISPLAY_WINDOWS_DRIVER)
     add_subdirectory(windows_driver)
 endif()
 

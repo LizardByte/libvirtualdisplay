@@ -91,7 +91,7 @@ def main() -> int:
         "Environment=KWIN_DISABLE_UDMABUF_IMPORT=1",
     ), login_dropin_path.name)
     require("ExecStart=" not in login_dropin, "login drop-in replaces the vendor KWin command")
-    require("option(BUILD_VIBESHINE_KWIN_GPU_BRIDGE" in project_cmake
+    require("option(BUILD_VIRTUALDISPLAY_KWIN_GPU_BRIDGE" in project_cmake
             and "if(_libvirtualdisplay_build_kwin_bridge)" in cmake,
             "KWin bridge is not guarded by an explicit build option")
     require("plasma-login-kwin_wayland.service.d" in cmake,
