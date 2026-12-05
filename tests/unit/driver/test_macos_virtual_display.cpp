@@ -8,6 +8,7 @@
   #include <atomic>
   #include <chrono>
   #include <functional>
+  #include <future>
   #include <gmock/gmock.h>
   #include <lizardbyte/common/testing.h>
   #include <mutex>
@@ -40,6 +41,7 @@ namespace {
     MOCK_METHOD(bool, remove_display, (std::uint32_t), (override));
     MOCK_METHOD(std::optional<std::uint32_t>, prevent_display_sleep, (), (override));
     MOCK_METHOD(void, allow_display_sleep, (std::uint32_t), (override));
+    MOCK_METHOD(bool, wake_displays, (), (override));
   };
 
   /**
@@ -169,6 +171,15 @@ TEST_F(MacVirtualDisplayTest, RejectsInvalidRequests) {
   request = request_;
   request.display_name = std::string(vdd::kDisplayNameChars, 'x');
   EXPECT_EQ(display.create_temporary_display(request).detail, "the display name is too long");
+
+  request = request_;
+  request.physical_width_mm = 600;
+  EXPECT_EQ(display.create_temporary_display(request).detail, "the physical size needs both dimensions");
+
+  request = request_;
+  request.physical_width_mm = 5;
+  request.physical_height_mm = 340;
+  EXPECT_EQ(display.create_temporary_display(request).detail, "the physical size is out of range");
 }
 
 TEST_F(MacVirtualDisplayTest, CreatesDisplayWithStableIdentity) {
@@ -335,12 +346,13 @@ TEST_F(MacVirtualDisplayTest, KeepsPendingDisplayForSameRequest) {
   display.remove_temporary_display();
   ASSERT_TRUE(display.is_removal_pending());
 
-  // Unlocked again before the removal ran, e.g. the client reconnected.
-  locked_ = false;
+  // Asked for the same display before the removal ran, e.g. the client reconnected. Reusing it adds and removes
+  // nothing, so it's fine while still locked.
   EXPECT_CALL(*system_, prevent_display_sleep()).WillOnce(Return(8));
   EXPECT_EQ(display.create_temporary_display(request_).os_display_id, 42u);
   EXPECT_FALSE(display.is_removal_pending());
   EXPECT_EQ(display.os_display_id(), std::optional<std::uint32_t> {42});
+  locked_ = false;
   std::this_thread::sleep_for(100ms);
   EXPECT_EQ(removed_, 0);
 
@@ -380,6 +392,89 @@ TEST(MacDisplaySystem, MakesCoreGraphicsSystem) {
   static_cast<void>(system->is_available());
   static_cast<void>(system->is_session_locked());
   static_cast<void>(system->are_displays_asleep());
+}
+
+TEST_F(MacVirtualDisplayTest, SameRequestWhileLockedKeepsDisplay) {
+  vdd::MacVirtualDisplay display {system_, options()};
+  expect_create(42, 7);
+  EXPECT_TRUE(display.create_temporary_display(request_).ok());
+  locked_ = true;
+  const auto result = display.create_temporary_display(request_);
+  EXPECT_TRUE(result.ok());
+  EXPECT_EQ(result.os_display_id, 42u);
+  locked_ = false;
+  expect_remove(42, 7);
+}
+
+TEST_F(MacVirtualDisplayTest, AnotherDisplayWaitsWhileRemovalSettles) {
+  auto settling = options();
+  settling.after_unlock_delay = 10s;
+  EXPECT_CALL(*system_, remove_display(42)).WillOnce(Invoke([this](auto) {
+    ++removed_;
+    return true;
+  }));
+  {
+    vdd::MacVirtualDisplay display {system_, settling};
+    expect_create(42, 7);
+    EXPECT_TRUE(display.create_temporary_display(request_).ok());
+    locked_ = true;
+    EXPECT_CALL(*system_, allow_display_sleep(7));
+    display.remove_temporary_display();
+    locked_ = false;
+
+    auto other = request_;
+    other.width = 2560;
+    other.height = 1440;
+    const auto result = display.create_temporary_display(other);
+    EXPECT_EQ(result.status, vdd::MacDisplayStatus::Settling);
+    EXPECT_EQ(result.detail, "virtual display 42 is still being removed");
+    EXPECT_TRUE(display.is_removal_pending());
+  }
+  EXPECT_EQ(removed_, 1);
+}
+
+TEST_F(MacVirtualDisplayTest, WakesDisplaysUnlessRemovalIsPending) {
+  vdd::MacVirtualDisplay display {system_, options()};
+  EXPECT_CALL(*system_, wake_displays()).WillOnce(Return(true)).WillOnce(Return(false));
+  EXPECT_EQ(display.wake_displays(), vdd::MacDisplayStatus::Success);
+  EXPECT_EQ(display.wake_displays(), vdd::MacDisplayStatus::Failed);
+
+  expect_create(42, 7);
+  EXPECT_TRUE(display.create_temporary_display(request_).ok());
+  asleep_ = true;
+  EXPECT_CALL(*system_, allow_display_sleep(7));
+  display.remove_temporary_display();
+  EXPECT_EQ(display.wake_displays(), vdd::MacDisplayStatus::RemovalPending);
+
+  EXPECT_CALL(*system_, remove_display(42)).WillOnce(Return(true));
+  asleep_ = false;
+  EXPECT_TRUE(eventually([&]() {
+    return !display.is_removal_pending();
+  }));
+}
+
+TEST_F(MacVirtualDisplayTest, CreatingDoesNotBlockOtherCalls) {
+  vdd::MacVirtualDisplay display {system_, options()};
+  std::promise<void> entered;
+  std::promise<void> finish;
+  auto finished = finish.get_future().share();
+  EXPECT_CALL(*system_, prevent_display_sleep()).WillOnce(Return(7));
+  EXPECT_CALL(*system_, create_display(_, _)).WillOnce(Invoke([&](const auto &, auto &) {
+    entered.set_value();
+    finished.wait();
+    return std::optional<std::uint32_t> {42};
+  }));
+  std::thread creator {[&]() {
+    EXPECT_TRUE(display.create_temporary_display(request_).ok());
+  }};
+  entered.get_future().wait();
+  // macOS is still bringing the display up; these must not wait for it.
+  EXPECT_FALSE(display.is_removal_pending());
+  EXPECT_EQ(display.os_display_id(), std::nullopt);
+  finish.set_value();
+  creator.join();
+  EXPECT_EQ(display.os_display_id(), std::optional<std::uint32_t> {42});
+  expect_remove(42, 7);
 }
 
 #endif

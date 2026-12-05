@@ -23,6 +23,8 @@ namespace virtual_display::driver {
     std::uint32_t product_id {};  ///< Product id, part of the display's identity.
     std::uint32_t serial_number {};  ///< Serial number, part of the display's identity.
     std::string display_name {};  ///< Name shown in System Settings.
+    std::uint32_t physical_width_mm {};  ///< Physical width; zero claims a 96 ppi panel.
+    std::uint32_t physical_height_mm {};  ///< Physical height; zero claims a 96 ppi panel.
   };
 
   /**
@@ -82,6 +84,12 @@ namespace virtual_display::driver {
      * @param assertion_id The assertion.
      */
     virtual void allow_display_sleep(std::uint32_t assertion_id) = 0;
+
+    /**
+     * @brief Wake the displays, as user activity would.
+     * @return True if macOS accepted it.
+     */
+    virtual bool wake_displays() = 0;
   };
 
   /**
