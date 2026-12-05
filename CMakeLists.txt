@@ -34,7 +34,6 @@ endif()
 
 if(CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME)
     option(BUILD_TESTS "Build tests" ON)
-    option(LIBVIRTUALDISPLAY_ENABLE_COVERAGE "Instrument the test build for GNU coverage" OFF)
 endif()
 
 option(BUILD_VIBESHINE_KWIN_GPU_BRIDGE
@@ -48,11 +47,6 @@ endif()
 set(_libvirtualdisplay_build_tests OFF)
 if(CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME AND BUILD_TESTS)
     set(_libvirtualdisplay_build_tests ON)
-endif()
-
-if(LIBVIRTUALDISPLAY_ENABLE_COVERAGE AND
-        (NOT _libvirtualdisplay_build_tests OR NOT CMAKE_CXX_COMPILER_ID STREQUAL "GNU"))
-    message(FATAL_ERROR "LIBVIRTUALDISPLAY_ENABLE_COVERAGE requires a standalone GNU build with BUILD_TESTS enabled")
 endif()
 
 if((_libvirtualdisplay_build_tests OR _libvirtualdisplay_build_kwin_bridge) AND NOT TARGET lizardbyte::common)

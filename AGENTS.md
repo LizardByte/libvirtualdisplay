@@ -8,7 +8,7 @@
 - Use MSYS2 UCRT64 for normal Windows builds. On Windows, prefix UCRT64 commands with
   `C:\msys64\msys2_shell.cmd -defterm -here -no-start -ucrt64 -c`. Use MSVC and the WDK for the Windows driver package.
 - Use `<lizardbyte/common/testing.h>` for GoogleTest and the shared fixtures. Add regression tests for changes in behavior
-  and aim for full coverage of changed code. Use a dedicated GNU test build for coverage.
+  and aim for full coverage of changed code. Standalone GNU test builds enable coverage automatically.
 
 ## Style and workflows
 

@@ -10,7 +10,7 @@ add_library(${MODULE_ALIAS} ALIAS ${MODULE})
 target_include_directories(${MODULE} PUBLIC include)
 target_compile_features(${MODULE} PUBLIC cxx_std_20)
 
-if(LIBVIRTUALDISPLAY_ENABLE_COVERAGE)
+if(_libvirtualdisplay_build_tests AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     target_compile_options(${MODULE} PRIVATE --coverage -O0 -g)
     target_link_options(${MODULE} INTERFACE --coverage)
 endif()

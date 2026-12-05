@@ -53,8 +53,7 @@ ctest --test-dir cmake-build-tests --output-on-failure
 The test suite uses lizardbyte-common's pinned GoogleTest and shared test helpers.
 On Windows, use the MSYS2 UCRT64 shell for Ninja builds. With MSVC, configure
 with `-G "Visual Studio 17 2022" -A x64`, build with `--config Release`,
-and pass `-C Release` to CTest. Add `-DLIBVIRTUALDISPLAY_ENABLE_COVERAGE=ON`
-to instrument a GNU test build for coverage.
+and pass `-C Release` to CTest. Standalone GNU test builds enable coverage automatically.
 
 On Linux, the same build also tests the connector broker, module installer,
 kernel-source contract, deterministic HDR EDID, and the public
@@ -98,8 +97,9 @@ The ZIP contains:
 - `vulkan-layer/VkLayer_sunshine_hdr.dll` and `vulkan-layer/VkLayer_sunshine_hdr.json`
 - `README.md` and `LICENSE`
 
-GitHub Actions publishes the same Windows x64 ZIP when a `v*` tag is pushed,
-for example `v0.1.0`.
+Successful builds on `master` create a draft GitHub release containing the
+Windows x64 ZIP and its release evidence. The driver catalog is signed using
+Azure Trusted Signing, and the ZIP includes the public signing certificate.
 
 Production driver releases must satisfy the gates in
 `docs/release-validation.md` before they are treated as supported builds.

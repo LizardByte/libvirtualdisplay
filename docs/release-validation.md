@@ -5,9 +5,9 @@ Sunshine virtual display stack.
 
 ## Signing Channel
 
-- Release packages use the project's self-signed driver package.
-- Consumers must install the driver in environments that accept this package
-  signing model.
+- The release workflow signs and verifies the Windows driver catalog with Azure
+  Trusted Signing before creating a draft release.
+- Pull request packages use a temporary CI test certificate.
 
 ## Release Evidence
 

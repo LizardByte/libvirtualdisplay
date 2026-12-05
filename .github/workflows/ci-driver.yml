@@ -5,20 +5,37 @@ permissions: {}
 on:
   workflow_call:
     inputs:
-      commit:
+      azure_signing_account:
         type: string
         default: ''
-      tag:
+      azure_signing_cert_profile:
         type: string
         default: ''
-      version:
+      azure_signing_endpoint:
         type: string
-        default: '0.0.0'
+        default: ''
+      publish_release:
+        type: string
+        required: true
+      release_commit:
+        type: string
+        required: true
+      release_tag:
+        type: string
+        required: true
+      release_version:
+        type: string
+        required: true
     secrets:
-      VDD_SIGNING_CERT_PFX_BASE64:
+      AZURE_CLIENT_ID:
         required: false
-      VDD_SIGNING_CERT_PASSWORD:
+      AZURE_CLIENT_SECRET:
         required: false
+      AZURE_TENANT_ID:
+        required: false
+
+env:
+  DRIVER_PACKAGE: cmake-build-driver/src/driver/windows_driver/Release/driver-package
 
 jobs:
   package:
@@ -30,7 +47,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          ref: ${{ inputs.commit }}
+          ref: ${{ inputs.release_commit }}
           persist-credentials: false
 
       - name: Set up Windows Driver Kit
@@ -71,7 +88,7 @@ jobs:
       - name: Configure Windows driver
         shell: pwsh
         env:
-          PACKAGE_VERSION: ${{ inputs.version }}
+          PACKAGE_VERSION: ${{ inputs.release_version }}
         run: >-
           cmake -S . -B cmake-build-driver
           -G "Visual Studio 18 2026"
@@ -86,73 +103,79 @@ jobs:
         shell: pwsh
         run: cmake --build cmake-build-driver --config Release --parallel
 
-      - name: Sign release driver catalog
-        if: inputs.tag != ''
+      - name: Locate Windows driver catalog
+        id: driver_catalog
+        shell: pwsh
+        run: |
+          $catalog = Resolve-Path -LiteralPath (Join-Path $env:DRIVER_PACKAGE 'sunshinevirtualdisplaydriver.cat')
+          "path=$($catalog.Path)" >> $env:GITHUB_OUTPUT
+
+      - name: Sign CI driver catalog with a local test certificate
+        if: inputs.publish_release != 'true'
+        shell: pwsh
+        env:
+          DRIVER_CATALOG: ${{ steps.driver_catalog.outputs.path }}
+        run: |
+          $certificate = New-SelfSignedCertificate `
+            -Subject 'CN=libvirtualdisplay CI Test Driver Signing' `
+            -Type CodeSigningCert `
+            -CertStoreLocation 'Cert:\CurrentUser\My' `
+            -KeyAlgorithm RSA `
+            -KeyLength 3072 `
+            -KeyUsage DigitalSignature `
+            -HashAlgorithm SHA256 `
+            -NotAfter (Get-Date).AddDays(7)
+          try {
+            $kitsBin = Join-Path $env:WindowsSdkDir "bin\$env:WindowsSDKVersion"
+            $signtool = Join-Path $kitsBin 'x64\signtool.exe'
+            & $signtool sign /fd SHA256 /sha1 $certificate.Thumbprint /s My $env:DRIVER_CATALOG
+            if ($LASTEXITCODE -ne 0) {
+              throw "signtool sign failed with exit code $LASTEXITCODE"
+            }
+          } finally {
+            Remove-Item -LiteralPath "Cert:\CurrentUser\My\$($certificate.Thumbprint)" -Force
+          }
+
+      - name: Sign release driver catalog with Azure Trusted Signing
+        if: inputs.publish_release == 'true'
+        uses: azure/trusted-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82  # v2.0.0
+        with:
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          certificate-profile-name: ${{ inputs.azure_signing_cert_profile }}
+          endpoint: ${{ inputs.azure_signing_endpoint }}
+          files: ${{ steps.driver_catalog.outputs.path }}
+          signing-account-name: ${{ inputs.azure_signing_account }}
+
+      - name: Validate driver signature and export public certificate
         id: signing
         shell: pwsh
         env:
-          VDD_SIGNING_CERT_PFX_BASE64: ${{ secrets.VDD_SIGNING_CERT_PFX_BASE64 }}
-          VDD_SIGNING_CERT_PASSWORD: ${{ secrets.VDD_SIGNING_CERT_PASSWORD }}
+          DRIVER_CATALOG: ${{ steps.driver_catalog.outputs.path }}
+          PUBLISH_RELEASE: ${{ inputs.publish_release }}
         run: |
-          if ([string]::IsNullOrWhiteSpace($env:VDD_SIGNING_CERT_PFX_BASE64)) {
-            throw 'VDD_SIGNING_CERT_PFX_BASE64 is required for release driver catalog signing.'
-          }
-          if ([string]::IsNullOrWhiteSpace($env:VDD_SIGNING_CERT_PASSWORD)) {
-            throw 'VDD_SIGNING_CERT_PASSWORD is required for release driver catalog signing.'
-          }
-
-          $pfx = Join-Path $env:RUNNER_TEMP 'driver-signing.pfx'
-          try {
-            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:VDD_SIGNING_CERT_PFX_BASE64))
-            $password = ConvertTo-SecureString $env:VDD_SIGNING_CERT_PASSWORD -AsPlainText -Force
-            $store = 'Cert:\CurrentUser\My'
-            $certificate = Import-PfxCertificate -FilePath $pfx -CertStoreLocation $store -Password $password
-          } finally {
-            if (Test-Path -LiteralPath $pfx) {
-              Remove-Item -LiteralPath $pfx -Force
-            }
-          }
-          if (-not $certificate.HasPrivateKey) {
-            throw 'Imported driver signing certificate has no private key.'
+          $signature = Get-AuthenticodeSignature -LiteralPath $env:DRIVER_CATALOG
+          if (!$signature.SignerCertificate -or
+              ($env:PUBLISH_RELEASE -eq 'true' -and $signature.Status -ne 'Valid')) {
+            throw "Windows driver catalog signature is invalid: $($signature.StatusMessage)"
           }
 
-          $kitsBin = Join-Path $env:WindowsSdkDir "bin\$env:WindowsSDKVersion"
-          $signtool = Join-Path $kitsBin 'x64\signtool.exe'
-          $driverBuild = 'cmake-build-driver/src/driver/windows_driver/Release/driver-package'
-          $catalog = Join-Path $driverBuild 'sunshinevirtualdisplaydriver.cat'
-          & $signtool sign /fd SHA256 /sha1 $certificate.Thumbprint $catalog
-          if ($LASTEXITCODE -ne 0) {
-            throw "signtool sign failed with exit code $LASTEXITCODE"
-          }
-
-          $verifyOutput = & $signtool verify /pa $catalog 2>&1
-          $verifyExitCode = $LASTEXITCODE
-          $verifyText = ($verifyOutput | ForEach-Object { [string]$_ }) -join "`n"
-          $untrustedRoot = 'terminated in a root\s+certificate which is not trusted'
-          if ($verifyExitCode -ne 0 -and $verifyText -notmatch $untrustedRoot) {
-            throw "signtool verify failed with exit code $verifyExitCode`n$verifyText"
-          }
-          $verifyText
-
-          $cer = Join-Path $env:RUNNER_TEMP 'SunshineVirtualDisplayDriver.cer'
-          Export-Certificate -Cert $certificate -FilePath $cer | Out-Null
-          "certificate=$cer" >> $env:GITHUB_OUTPUT
-          "thumbprint=$($certificate.Thumbprint)" >> $env:GITHUB_OUTPUT
-          # The self-signed chain may not be trusted on the runner.
-          exit 0
+          $cer = Join-Path $env:DRIVER_PACKAGE 'SunshineVirtualDisplayDriver.cer'
+          Export-Certificate -Cert $signature.SignerCertificate -FilePath $cer | Out-Null
+          "thumbprint=$($signature.SignerCertificate.Thumbprint)" >> $env:GITHUB_OUTPUT
 
       - name: Package driver and tools
         shell: pwsh
         run: cpack --config cmake-build-driver/CPackConfig.cmake -C Release -B _artifacts
 
-      - name: Attach release certificate and write evidence
-        if: inputs.tag != ''
+      - name: Write release evidence
+        if: inputs.publish_release == 'true'
         shell: pwsh
         env:
-          PACKAGE_TAG: ${{ inputs.tag }}
-          PACKAGE_VERSION: ${{ inputs.version }}
-          PACKAGE_COMMIT: ${{ inputs.commit }}
-          SIGNER_CERTIFICATE: ${{ steps.signing.outputs.certificate }}
+          PACKAGE_TAG: ${{ inputs.release_tag }}
+          PACKAGE_VERSION: ${{ inputs.release_version }}
+          PACKAGE_COMMIT: ${{ inputs.release_commit }}
           SIGNER_THUMBPRINT: ${{ steps.signing.outputs.thumbprint }}
         run: |
           $packages = @(Get-ChildItem -LiteralPath _artifacts -Filter 'libvirtualdisplay-*-windows-x64.zip' -File)
@@ -160,16 +183,6 @@ jobs:
             throw "Expected exactly one release package, found $($packages.Count)."
           }
           $package = $packages[0]
-          $extractRoot = Join-Path $env:RUNNER_TEMP 'libvirtualdisplay-release-package'
-          Expand-Archive -LiteralPath $package.FullName -DestinationPath $extractRoot
-          $packageRoot = Get-ChildItem -LiteralPath $extractRoot -Directory | Select-Object -First 1
-          $driverDirectory = Join-Path $packageRoot.FullName 'driver'
-          if (-not (Test-Path -LiteralPath $driverDirectory -PathType Container)) {
-            throw 'Release package driver directory was not found.'
-          }
-          Copy-Item -LiteralPath $env:SIGNER_CERTIFICATE -Destination $driverDirectory
-          Compress-Archive -Path (Join-Path $extractRoot '*') -DestinationPath $package.FullName -Force
-
           $hash = (Get-FileHash -LiteralPath $package.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
           $evidence = [ordered] @{
             tag = $env:PACKAGE_TAG
@@ -180,25 +193,13 @@ jobs:
             windows_sdk_version = $env:WindowsSDKVersion
             wdk_umdf_version = '2.25'
             signing = [ordered] @{
-              channel = 'self-signed'
+              channel = 'azure-trusted-signing'
               certificate_thumbprint = $env:SIGNER_THUMBPRINT
             }
-            driver_catalog = 'self-signed'
+            driver_catalog = 'azure-trusted-signing'
           }
           $evidencePath = Join-Path '_artifacts' "libvirtualdisplay-$env:PACKAGE_VERSION-evidence.json"
           $evidence | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $evidencePath -Encoding utf8
-
-          @(
-            'CI-built libvirtualdisplay package.'
-            ''
-            ('This package was built by GitHub Actions from ' + '`' + $env:PACKAGE_COMMIT + '`.')
-            ''
-            'Driver package signing model: self-signed catalog.'
-            ''
-            ('Driver catalog certificate thumbprint: ' + '`' + $env:SIGNER_THUMBPRINT + '`.')
-            ''
-            "Package SHA256: $hash"
-          ) | Set-Content -LiteralPath _artifacts/release-notes.md -Encoding utf8
 
       - name: Upload Windows package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
@@ -207,5 +208,4 @@ jobs:
           path: |
             _artifacts/libvirtualdisplay-*-windows-x64.zip
             _artifacts/libvirtualdisplay-*-evidence.json
-            _artifacts/release-notes.md
           if-no-files-found: error
