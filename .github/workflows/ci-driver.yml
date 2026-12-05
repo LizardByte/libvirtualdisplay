@@ -92,7 +92,7 @@ jobs:
           -G "Visual Studio 18 2026"
           -A "x64,version=$env:WindowsSDKVersion"
           -DBUILD_TESTS=OFF
-          -DBUILD_SUNSHINE_VIRTUAL_DISPLAY_DRIVER=ON
+          -DBUILD_VIRTUALDISPLAY_WINDOWS_DRIVER=ON
           -DBUILD_VIRTUALDISPLAY_TOOLS=ON
           -DBUILD_VIRTUALDISPLAY_PROBE=ON
           "-DLIBVIRTUALDISPLAY_PACKAGE_VERSION=$env:PACKAGE_VERSION"
@@ -105,7 +105,7 @@ jobs:
         id: driver_catalog
         shell: pwsh
         run: |
-          $catalog = Resolve-Path -LiteralPath (Join-Path $env:DRIVER_PACKAGE 'sunshinevirtualdisplaydriver.cat')
+          $catalog = Resolve-Path -LiteralPath (Join-Path $env:DRIVER_PACKAGE 'lizardbytevirtualdisplay.cat')
           "path=$($catalog.Path)" >> $env:GITHUB_OUTPUT
 
       - name: Sign CI driver catalog with a local test certificate
@@ -158,7 +158,7 @@ jobs:
             throw "Windows driver catalog signature is invalid: $($signature.StatusMessage)"
           }
 
-          $cer = Join-Path $env:DRIVER_PACKAGE 'SunshineVirtualDisplayDriver.cer'
+          $cer = Join-Path $env:DRIVER_PACKAGE 'LizardByteVirtualDisplay.cer'
           Export-Certificate -Cert $signature.SignerCertificate -FilePath $cer | Out-Null
 
       - name: Package driver and tools
@@ -175,17 +175,17 @@ jobs:
             'LICENSE'
             'README.md'
             'driver/'
-            'driver/SunshineVirtualDisplayDriver.cat'
-            'driver/SunshineVirtualDisplayDriver.cer'
-            'driver/SunshineVirtualDisplayDriver.dll'
-            'driver/SunshineVirtualDisplayDriver.inf'
+            'driver/LizardByteVirtualDisplay.cat'
+            'driver/LizardByteVirtualDisplay.cer'
+            'driver/LizardByteVirtualDisplay.dll'
+            'driver/LizardByteVirtualDisplay.inf'
             'tools/'
             'tools/virtualdisplay.exe'
             'tools/virtualdisplay_broker.exe'
             'tools/virtualdisplay_probe.exe'
             'vulkan-layer/'
-            'vulkan-layer/VkLayer_sunshine_hdr.dll'
-            'vulkan-layer/VkLayer_sunshine_hdr.json'
+            'vulkan-layer/VkLayer_lizardbyte_hdr.dll'
+            'vulkan-layer/VkLayer_lizardbyte_hdr.json'
           ) | ForEach-Object { "$env:WINDOWS_ARCHIVE_NAME/$_" }
 
           $package = Get-Item -LiteralPath "artifacts/$env:WINDOWS_ARCHIVE_NAME.zip"

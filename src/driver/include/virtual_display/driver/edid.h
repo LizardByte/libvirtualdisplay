@@ -1,5 +1,7 @@
 #pragma once
 
+#include "virtual_display/driver/display_defaults.h"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -22,7 +24,7 @@ namespace virtual_display::driver {
     std::uint32_t physical_height_mm {340};
     std::uint32_t refresh_rate_millihz {60'000};
     std::uint32_t hdr_max_luminance_nits {1000};
-    std::string_view monitor_name {"Sunshine Display"};
+    std::string_view monitor_name {kDefaultMonitorName};  ///< Monitor label advertised in the EDID name descriptor.
     bool hdr_supported {true};
   };
 

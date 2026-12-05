@@ -7,7 +7,7 @@
 #include <dlfcn.h>
 #include <limits.h>
 
-namespace vibeshine::kwin {
+namespace virtual_display::kwin {
   enum class native_abi_result {
     compatible,
     missing_allocator,
@@ -76,7 +76,7 @@ namespace vibeshine::kwin {
         break;
     }
     std::fprintf(output,
-                 "[vibeshine-kwin-gpu] native GPU bridge disabled: %s (built for %s; resolved current pathname %s; mapped library identity unverified). "
+                 "[virtualdisplay-kwin-gpu] native GPU bridge disabled: %s (built for %s; resolved current pathname %s; mapped library identity unverified). "
                  "Keeping native KMS allocation; virtual capture may fall back to CPU upload. "
                  "Install a bridge package rebuilt against the installed KWin, then log out and back in or reboot. "
                  "Restarting the streaming service alone does not reload the compositor bridge.\n",
@@ -84,4 +84,4 @@ namespace vibeshine::kwin {
                  expected_library,
                  probe.resolved_library[0] ? probe.resolved_library.data() : "unknown");
   }
-}  // namespace vibeshine::kwin
+}  // namespace virtual_display::kwin

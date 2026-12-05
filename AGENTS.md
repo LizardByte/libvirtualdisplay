@@ -12,6 +12,9 @@
 
 ## Style and workflows
 
+- Keep public APIs and driver behavior independent of host applications. Document the requirements of optional integrations.
+- Use `libvirtualdisplay` for the project and library, `virtualdisplay` for command and Linux component names, and
+  **LizardByte Virtual Display** for the Windows product. Use `LizardByte VD` as the short default EDID monitor name.
 - Follow the repository's clang-format configuration. The VKMS-derived subtree follows the upstream kernel configuration.
 - Document new and changed C/C++ APIs with Doxygen comments. Keep platform-specific tests under the applicable guards.
 - Pin external GitHub Actions to full commit hashes. Declare empty workflow permissions and grant required permissions

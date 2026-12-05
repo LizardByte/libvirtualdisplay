@@ -1,7 +1,7 @@
 // alttab_stress.cpp - Virtual-display alt-tab / teardown brute-force stress harness.
 //
 // Reproduces the virtual-display alt-tab deadlock/BSOD class by replicating, on a loop and
-// as intensively as possible, what a real Sunshine stream of a fullscreen GAME does when
+// as intensively as possible, what a capture session of a fullscreen game does when
 // the user alt-tabs between the game (on the virtual display) and the desktop:
 //
 //   connect  -> create a temporary virtual display via the libvirtualdisplay control IOCTLs
@@ -10,7 +10,7 @@
 //               SetFullscreenState on/off rapidly. Entering/leaving exclusive fullscreen is
 //               exactly the alt-tab transition: the OS rotates the IddCx swapchain (assign/
 //               unassign + the driver worker's DXGI_ERROR_ACCESS_LOST -> teardown/device path).
-//   capture  -> DDA-duplicate the virtual display like Sunshine, RECREATING the capture D3D11
+//   capture  -> DDA-duplicate the virtual display, RECREATING the capture D3D11
 //               device on every ACCESS_LOST. That capture device destroy/create is the host-
 //               side D3DKMTDestroyHwQueue / D3D11CreateDevice that the dump showed wedged; we
 //               issue it concurrently with the game's fullscreen transition, which is the race.
@@ -255,7 +255,7 @@ namespace {
   }
 
   // --------------------------------------------------------------- capture --
-  // Replicates Sunshine's DDA capture, recreating the device on ACCESS_LOST (the contending
+  // Exercises DDA capture, recreating the device on ACCESS_LOST (the contending
   // D3D11CreateDevice / D3DKMTDestroyHwQueue during the mode change).
 
   class CaptureWorker {

@@ -347,8 +347,8 @@ namespace virtual_display::driver {
     profile.display_id = permanent_display_id(slot);
     profile.container_id = container_guid_from_display_id(profile.display_id);
     std::copy(
-      std::begin(kSunshineDriverManufacturerId),
-      std::end(kSunshineDriverManufacturerId),
+      std::begin(kVirtualDisplayManufacturerId),
+      std::end(kVirtualDisplayManufacturerId),
       std::begin(profile.manufacturer_id)
     );
     profile.product_code = permanent_product_code(slot);

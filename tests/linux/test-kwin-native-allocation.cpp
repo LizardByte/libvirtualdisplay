@@ -38,7 +38,7 @@ int main(int argc, char **argv) {
     const int actual = drmGetDevices2(0, devices.data(), count);
     QString path;
     for (int i = 0; i < actual; ++i) {
-      if (is_vibeshine_display(devices[i]) && (devices[i]->available_nodes & (1 << DRM_NODE_PRIMARY))) {
+      if (is_virtualdisplay_display(devices[i]) && (devices[i]->available_nodes & (1 << DRM_NODE_PRIMARY))) {
         path = QString::fromLocal8Bit(devices[i]->nodes[DRM_NODE_PRIMARY]);
       }
     }
@@ -70,7 +70,7 @@ int main(int argc, char **argv) {
     std::cout << "KWin virtual-output hardware render selection: PASS\n";
     const auto &fds = owned_render_fds.at(device->gbmDevice());
     drmVersionPtr version = drmGetVersion(fds.kms);
-    require(version && std::string_view(version->name, version->name_len) == "vibeshine_drm", "software fd does not refer to virtual KMS");
+    require(version && std::string_view(version->name, version->name_len) == "virtualdisplay_drm", "software fd does not refer to virtual KMS");
     drmFreeVersion(version);
     KWin::GraphicsBufferOptions opts;
     opts.size = QSize(64, 64);

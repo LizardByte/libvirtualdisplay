@@ -189,13 +189,17 @@ namespace virtual_display::driver {
       data[offset + 3] = descriptor_type;
       data[offset + 4] = std::byte {0x00};
 
-      std::fill_n(data.begin() + static_cast<std::ptrdiff_t>(offset + 5), 13, std::byte {' '});
-      const auto safe_text = sanitized_edid_text(text, 12);
+      constexpr std::size_t kTextFieldSize = 13;
+      static_assert(kDefaultMonitorName.size() <= kTextFieldSize);
+      std::fill_n(data.begin() + static_cast<std::ptrdiff_t>(offset + 5), kTextFieldSize, std::byte {' '});
+      const auto safe_text = sanitized_edid_text(text, kTextFieldSize);
       const auto copy_size = safe_text.size();
       if (copy_size != 0) {
         std::memcpy(data.data() + offset + 5, safe_text.data(), copy_size);
       }
-      data[offset + 5 + copy_size] = std::byte {'\n'};
+      if (copy_size < kTextFieldSize) {
+        data[offset + 5 + copy_size] = std::byte {'\n'};
+      }
     }
 
     void write_edid_string_field(

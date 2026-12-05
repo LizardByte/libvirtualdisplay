@@ -19,7 +19,7 @@
 #include <vector>
 #include <xf86drm.h>
 
-#ifdef VIBESHINE_KWIN_NATIVE_ALLOCATOR
+#ifdef VIRTUALDISPLAY_KWIN_NATIVE_ALLOCATOR
   #include "kwin_native_abi.h"
 
   #include <core/graphicsbufferallocator.h>
@@ -32,8 +32,8 @@ namespace {
   using drm_get_devices2_fn = int (*)(std::uint32_t, drmDevicePtr[], int);
   using drm_get_device2_fn = int (*)(int, std::uint32_t, drmDevicePtr *);
 
-  constexpr std::string_view kRenderPciEnvironment = "VIBESHINE_KWIN_RENDER_PCI";
-  constexpr std::string_view kPreloadActiveEnvironment = "VIBESHINE_KWIN_GPU_PRELOAD_ACTIVE";
+  constexpr std::string_view kRenderPciEnvironment = "VIRTUALDISPLAY_KWIN_RENDER_PCI";
+  constexpr std::string_view kPreloadActiveEnvironment = "VIRTUALDISPLAY_KWIN_GPU_PRELOAD_ACTIVE";
 
   std::atomic<gbm_create_device_fn> real_gbm_create_device {nullptr};
   std::atomic<gbm_device_destroy_fn> real_gbm_device_destroy {nullptr};
@@ -56,7 +56,7 @@ namespace {
   std::unordered_map<gbm_device *, allocator_fds> owned_render_fds;
   thread_local bool software_allocation = false;
 
-#ifdef VIBESHINE_KWIN_NATIVE_ALLOCATOR
+#ifdef VIRTUALDISPLAY_KWIN_NATIVE_ALLOCATOR
   using native_allocate_fn = KWin::GraphicsBuffer *(*)(void *, const KWin::GraphicsBufferOptions &);
   std::atomic<native_allocate_fn> real_native_allocate {nullptr};
   constexpr char native_allocate_symbol[] = "_ZN4KWin26GbmGraphicsBufferAllocator8allocateERKNS_21GraphicsBufferOptionsE";
@@ -66,17 +66,17 @@ namespace {
 #endif
 
   bool native_allocator_runtime_compatible(bool report_failure = false) {
-#ifdef VIBESHINE_KWIN_NATIVE_ALLOCATOR
+#ifdef VIRTUALDISPLAY_KWIN_NATIVE_ALLOCATOR
     // GraphicsBufferOptions is a C++ ABI. Only read the layout of the exact
     // KWin library whose public headers were used to build this bridge.
-    const auto probe = vibeshine::kwin::probe_native_abi(
+    const auto probe = virtual_display::kwin::probe_native_abi(
       native_allocate_symbol,
-      VIBESHINE_KWIN_NATIVE_LIBRARY_NAME
+      VIRTUALDISPLAY_KWIN_NATIVE_LIBRARY_NAME
     );
     if (report_failure) {
-      vibeshine::kwin::report_native_abi_failure(stderr, probe, VIBESHINE_KWIN_NATIVE_LIBRARY_NAME);
+      virtual_display::kwin::report_native_abi_failure(stderr, probe, VIRTUALDISPLAY_KWIN_NATIVE_LIBRARY_NAME);
     }
-    return probe.result == vibeshine::kwin::native_abi_result::compatible;
+    return probe.result == virtual_display::kwin::native_abi_result::compatible;
 #else
     (void) report_failure;
 #endif
@@ -96,9 +96,9 @@ namespace {
     return function;
   }
 
-  bool is_vibeshine_display(const drmDevicePtr device) {
+  bool is_virtualdisplay_display(const drmDevicePtr device) {
     return device && device->bustype == DRM_BUS_FAUX && device->businfo.faux &&
-           std::strcmp(device->businfo.faux->name, "vibeshine") == 0;
+           std::strcmp(device->businfo.faux->name, "virtualdisplay") == 0;
   }
 
   bool is_nvidia_render_device(const drmDevicePtr device) {
@@ -149,7 +149,7 @@ namespace {
     if (!configured_value.empty() && !configured) {
       if (!ambiguous_gpu_logged.exchange(true, std::memory_order_relaxed)) {
         constexpr char message[] =
-          "[vibeshine-kwin-gpu] invalid VIBESHINE_KWIN_RENDER_PCI; refusing virtual GPU association\n";
+          "[virtualdisplay-kwin-gpu] invalid VIRTUALDISPLAY_KWIN_RENDER_PCI; refusing virtual GPU association\n";
         (void) write(STDERR_FILENO, message, sizeof(message) - 1);
       }
       return nullptr;
@@ -171,7 +171,7 @@ namespace {
     }
     if (matches > 1 && !ambiguous_gpu_logged.exchange(true, std::memory_order_relaxed)) {
       constexpr char message[] =
-        "[vibeshine-kwin-gpu] multiple NVIDIA render devices found; using lowest PCI address for virtual outputs unless VIBESHINE_KWIN_RENDER_PCI selects another\n";
+        "[virtualdisplay-kwin-gpu] multiple NVIDIA render devices found; using lowest PCI address for virtual outputs unless VIRTUALDISPLAY_KWIN_RENDER_PCI selects another\n";
       (void) write(STDERR_FILENO, message, sizeof(message) - 1);
     }
     // GBM allocators are created before KWin chooses its primary renderer.
@@ -228,7 +228,7 @@ namespace {
       return;
     }
     char message[224] {};
-    const auto length = std::snprintf(message, sizeof(message), "[vibeshine-kwin-gpu] virtual GBM uses NVIDIA render node %04x:%02x:%02x.%u; seat DRM devices unchanged\n", identity.domain, identity.bus, identity.dev, identity.func);
+    const auto length = std::snprintf(message, sizeof(message), "[virtualdisplay-kwin-gpu] virtual GBM uses NVIDIA render node %04x:%02x:%02x.%u; seat DRM devices unchanged\n", identity.domain, identity.bus, identity.dev, identity.func);
     if (length > 0) {
       (void) write(STDERR_FILENO, message, std::min(static_cast<std::size_t>(length), sizeof(message) - 1));
     }
@@ -260,7 +260,7 @@ namespace {
     const bool legacy_allocator = lookup(RTLD_DEFAULT, "_ZN4KWin26GbmGraphicsBufferAllocatorC1EP10gbm_devicem") != nullptr;
     const bool native_allocator = lookup(RTLD_DEFAULT, "_ZN4KWin26GbmGraphicsBufferAllocatorC1EPNS_9DrmDeviceE") != nullptr;
     bool native_supported = false;
-#ifdef VIBESHINE_KWIN_NATIVE_ALLOCATOR
+#ifdef VIRTUALDISPLAY_KWIN_NATIVE_ALLOCATOR
     native_supported = native_allocator && !legacy_allocator && native_abi_compatible;
 #endif
     native_hooks_enabled.store(native_supported, std::memory_order_release);
@@ -271,7 +271,7 @@ namespace {
     if (!hooks_enabled.load(std::memory_order_acquire)) {
       (void) native_allocator_runtime_compatible(true);
       constexpr char message[] =
-        "[vibeshine-kwin-gpu] preserving native KMS allocator for current KWin ABI\n";
+        "[virtualdisplay-kwin-gpu] preserving native KMS allocator for current KWin ABI\n";
       (void) write(STDERR_FILENO, message, sizeof(message) - 1);
     }
   }
@@ -305,7 +305,7 @@ extern "C" gbm_device *gbm_create_device(const int fd) {
   const auto get_device = resolve_real_function(real_drm_get_device2, "drmGetDevice2");
   drmDevicePtr device = nullptr;
   const bool virtual_display = get_device && get_device(fd, 0, &device) == 0 &&
-                               is_vibeshine_display(device);
+                               is_virtualdisplay_display(device);
   drmFreeDevice(&device);
   if (!virtual_display) {
     return pass_through();
@@ -386,16 +386,16 @@ extern "C" int gbm_device_get_fd(gbm_device *device) {
   return function(device);
 }
 
-#ifdef VIBESHINE_KWIN_NATIVE_ALLOCATOR
-extern "C" void *vibeshine_kwin_render_device(const void *, drmDevicePtr) asm("_ZNK4KWin10GpuManager26findCompatibleRenderDeviceEP10_drmDevice");
+#ifdef VIRTUALDISPLAY_KWIN_NATIVE_ALLOCATOR
+extern "C" void *virtualdisplay_kwin_render_device(const void *, drmDevicePtr) asm("_ZNK4KWin10GpuManager26findCompatibleRenderDeviceEP10_drmDevice");
 
-extern "C" void *vibeshine_kwin_render_device(const void *manager, drmDevicePtr device) {
+extern "C" void *virtualdisplay_kwin_render_device(const void *manager, drmDevicePtr device) {
   const auto function = resolve_real_function(real_native_render_device, native_render_device_symbol);
   if (!function) {
     errno = ENOSYS;
     return nullptr;
   }
-  if (native_hooks_enabled.load(std::memory_order_acquire) && is_vibeshine_display(device)) {
+  if (native_hooks_enabled.load(std::memory_order_acquire) && is_virtualdisplay_display(device)) {
     // KWin 6.8 chooses render devices independently of the scanout allocator.
     // Ask its normal compatibility policy about the verified NVIDIA device,
     // only for our virtual output. Never rewrite either device's identity.
@@ -418,9 +418,9 @@ extern "C" void *vibeshine_kwin_render_device(const void *manager, drmDevicePtr 
   return function(manager, device);
 }
 
-extern "C" KWin::GraphicsBuffer *vibeshine_kwin_allocate(void *, const KWin::GraphicsBufferOptions &) asm("_ZN4KWin26GbmGraphicsBufferAllocator8allocateERKNS_21GraphicsBufferOptionsE");
+extern "C" KWin::GraphicsBuffer *virtualdisplay_kwin_allocate(void *, const KWin::GraphicsBufferOptions &) asm("_ZN4KWin26GbmGraphicsBufferAllocator8allocateERKNS_21GraphicsBufferOptionsE");
 
-extern "C" KWin::GraphicsBuffer *vibeshine_kwin_allocate(void *allocator, const KWin::GraphicsBufferOptions &options) {
+extern "C" KWin::GraphicsBuffer *virtualdisplay_kwin_allocate(void *allocator, const KWin::GraphicsBufferOptions &options) {
   const auto function = resolve_real_function(real_native_allocate, native_allocate_symbol);
   if (!function) {
     errno = ENOSYS;
@@ -444,6 +444,6 @@ extern "C" KWin::GraphicsBuffer *vibeshine_kwin_allocate(void *allocator, const 
 }
 #endif
 
-extern "C" unsigned int vibeshine_kwin_gpu_interposer_abi() {
+extern "C" unsigned int virtualdisplay_kwin_gpu_interposer_abi() {
   return 7;
 }

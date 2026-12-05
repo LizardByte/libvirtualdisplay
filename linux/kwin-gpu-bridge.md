@@ -1,12 +1,11 @@
 # KWin virtual rendering bridge
 
-The native Linux package preloads `libvibeshine-kwin-gpu.so` into the KDE
-desktop and login compositors. Only `/usr/bin/kwin_wayland` enables its hooks;
-other processes pass through unchanged and compositor children do not inherit
-the preload.
+The optional bridge loads `libvirtualdisplay-kwin-gpu.so` into the KDE desktop and
+login compositors. Its hooks activate in `/usr/bin/kwin_wayland`, and the
+compositor's children run without the preload.
 
 For KWin's recognized legacy GBM allocator ABI (including KWin 6.7), the
-bridge gives a Vibeshine faux KMS device a GBM allocator opened on a real
+bridge gives a libvirtualdisplay faux KMS device a GBM allocator opened on a real
 NVIDIA render node. The original KMS fd remains the output's scanout endpoint.
 Physical DRM devices, libdrm identities and enumeration order are unchanged.
 KWin and EGL use their normal per-output GPU import path. This also avoids advertising the virtual card as a second copy of an
@@ -22,7 +21,7 @@ allocation keep the NVIDIA render fd. This scope is thread-local and restored
 after nested or failed allocations. Physical seat allocators retain their fds.
 
 KWin 6.8 also resolves each display's compatible render device independently
-of its GBM allocator. For the Vibeshine faux device alone, the bridge asks
+of its GBM allocator. For the libvirtualdisplay faux device alone, the bridge asks
 KWin's compatibility policy for the same verified NVIDIA render device. The
 physical seat and libdrm device identities are unchanged. If that renderer is
 unavailable, KWin's original compatibility policy remains the fallback. Merely
@@ -63,7 +62,7 @@ PCI identity explicitly for each intended KWin service:
 ```ini
 # /etc/systemd/user/plasma-kwin_wayland.service.d/90-virtual-renderer.conf
 [Service]
-Environment=VIBESHINE_KWIN_RENDER_PCI=0000:01:00.0
+Environment=VIRTUALDISPLAY_KWIN_RENDER_PCI=0000:01:00.0
 ```
 
 The login compositor uses `plasma-login-kwin_wayland.service.d` with the same
@@ -71,9 +70,9 @@ setting. These settings take effect when the corresponding compositor next
 starts. No monitor or dummy plug is required by the bridge. An unrelated seat
 GPU, including a VM's Virtio console, retains its own GBM device.
 
-`VIBESHINE_KWIN_RENDER_PCI` selects **virtual-output rendering**. Vibeshine's
-`adapter_name` selects **capture/encoding** and must not implicitly change the
-compositor's seat primary. To use the same GPU for both, resolve the chosen
+`VIRTUALDISPLAY_KWIN_RENDER_PCI` selects the GPU for virtual-output rendering.
+Applications choose their capture and encoding GPU independently of the
+compositor's primary GPU. To use the same GPU for both, resolve the chosen
 render node's `/sys/class/drm/renderD*/device` to its PCI identity and configure
 the virtual renderer deliberately. The automatic default does not infer the
 encoder or KWin's eventual primary renderer: KWin constructs these allocators

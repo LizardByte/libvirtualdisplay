@@ -1,5 +1,7 @@
 #pragma once
 
+#include "virtual_display/driver/display_defaults.h"
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -19,10 +21,10 @@ namespace virtual_display::driver {
   };
 
   inline constexpr Guid kDeviceInterfaceGuid {
-    0x5f894d6c,
-    0x3a69,
-    0x48a2,
-    {0x86, 0xef, 0xe4, 0xc6, 0x71, 0x93, 0x2d, 0x63}
+    0x7d18b61f,
+    0xbfaf,
+    0x43cc,
+    {0xb1, 0xb5, 0x49, 0xd2, 0x26, 0x31, 0x45, 0x95}
   };
 
   inline constexpr Guid kApiNamespaceGuid {
@@ -294,7 +296,7 @@ namespace virtual_display::driver {
     std::uint32_t physical_width_mm {kDefaultPhysicalWidthMillimeters};
     std::uint32_t physical_height_mm {kDefaultPhysicalHeightMillimeters};
     std::uint32_t refresh_rate_millihz {60'000};
-    char display_name[kDisplayNameChars] {"Sunshine Display"};
+    char display_name[kDisplayNameChars] {"LizardByte VD"};  ///< Monitor label to advertise in EDID.
   };
 
   struct PermanentDisplayCountResult {
@@ -307,8 +309,12 @@ namespace virtual_display::driver {
     std::uint32_t physical_width_mm {kDefaultPhysicalWidthMillimeters};
     std::uint32_t physical_height_mm {kDefaultPhysicalHeightMillimeters};
     std::uint32_t refresh_rate_millihz {60'000};
-    char display_name[kDisplayNameChars] {"Sunshine Display"};
+    char display_name[kDisplayNameChars] {"LizardByte VD"};  ///< Current monitor label advertised in EDID.
   };
+
+  // Raw protocol arrays require string literal initializers. Check both against the shared default.
+  static_assert(std::string_view {PermanentDisplayCountRequest {}.display_name} == kDefaultMonitorName);
+  static_assert(std::string_view {PermanentDisplayCountResult {}.display_name} == kDefaultMonitorName);
 
   struct DisplayStateEntry {
     std::uint32_t kind {};

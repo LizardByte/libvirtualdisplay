@@ -11,7 +11,7 @@ def fail(message: str) -> None:
 
 
 if len(sys.argv) != 2:
-    fail("usage: test-vkms-peercred.py /path/to/vibeshine-vkms-peercred")
+    fail("usage: test-vkms-peercred.py /path/to/virtualdisplay-vkms-peercred")
 
 helper = os.path.abspath(sys.argv[1])
 parent_socket, child_socket = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -44,4 +44,4 @@ result = subprocess.run(
 if result.returncode == 0:
     fail("non-socket standard input was accepted")
 
-print("PASS: vibeshine-vkms SO_PEERCRED tests")
+print("PASS: virtualdisplay-vkms SO_PEERCRED tests")

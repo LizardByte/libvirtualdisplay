@@ -37,7 +37,7 @@ namespace {
     request.physical_height_mm = 340;
     request.refresh_rate_millihz = 120'000;
     request.requested_timeout_ms = 30'000;
-    std::memcpy(request.display_name, "Sunshine Display", 16);
+    std::memcpy(request.display_name, "LizardByte", sizeof("LizardByte") - 1);
     return request;
   }
 
@@ -120,7 +120,7 @@ TEST(VirtualDisplayDriverControlProtocol, WindowsGuidAdapterPreservesProtocolGui
 TEST(VirtualDisplayDriverDeviceIdentity, FormatsControlInterfaceGuidAsInfBraceString) {
   EXPECT_EQ(
     vdd::format_inf_guid(vdd::kDeviceInterfaceGuid),
-    "{5f894d6c-3a69-48a2-86ef-e4c671932d63}"
+    "{7d18b61f-bfaf-43cc-b1b5-49d226314595}"
   );
 
   // Field grouping: the clock-seq bytes (data4[0..1]) follow the third hyphen and the node
@@ -139,12 +139,12 @@ TEST(VirtualDisplayDriverDeviceIdentity, DerivesBrokerServiceSidFromServiceName)
   // literal means a broker rename is caught here and the generated INF grant stays correct.
   EXPECT_EQ(
     vdd::derive_service_sid(vdd::kBrokerServiceName),
-    "S-1-5-80-2333729190-1599198784-3320592948-2337414441-3098439965"
+    "S-1-5-80-3783560142-4148583110-2407323759-1088457827-1263307299"
   );
 
   // Windows derives service SIDs from the upper-cased name, so derivation is case-insensitive.
   EXPECT_EQ(
-    vdd::derive_service_sid("sunshinevirtualdisplaybroker"),
+    vdd::derive_service_sid("lizardbytevirtualdisplaybroker"),
     vdd::derive_service_sid(vdd::kBrokerServiceName)
   );
 
@@ -163,7 +163,7 @@ TEST(VirtualDisplayDriverDeviceIdentity, BuildsProtectedSystemAndBrokerOnlySecur
   // verified against it by the driver_inf_in_sync ctest -- so the producer is asserted here.
   EXPECT_EQ(
     sddl,
-    "D:P(A;;GA;;;SY)(A;;GA;;;S-1-5-80-2333729190-1599198784-3320592948-2337414441-3098439965)"
+    "D:P(A;;GA;;;SY)(A;;GA;;;S-1-5-80-3783560142-4148583110-2407323759-1088457827-1263307299)"
   );
 
   // Composed from named principals (not a frozen blob): a protected DACL granting GENERIC_ALL
@@ -190,7 +190,7 @@ TEST(VirtualDisplayDriverControlProtocol, ValidatesCreateRequest) {
   EXPECT_EQ(validated.request.physical_width_mm, 600u);
   EXPECT_EQ(validated.request.physical_height_mm, 340u);
   EXPECT_EQ(validated.request.hdr_max_luminance_nits, vdd::kDefaultHdrMaxLuminanceNits);
-  EXPECT_EQ(validated.display_name, "Sunshine Display");
+  EXPECT_EQ(validated.display_name, "LizardByte");
 }
 
 TEST(VirtualDisplayDriverControlProtocol, CanonicalizesDisplayNames) {
@@ -210,13 +210,13 @@ TEST(VirtualDisplayDriverControlProtocol, ValidatedCreateCopiesRebindDisplayName
   ASSERT_EQ(vdd::validate_create_temporary_display(request, &validated), vdd::ValidationError::None);
 
   const auto copied = validated;
-  ASSERT_EQ(copied.display_name, "Sunshine Display");
+  ASSERT_EQ(copied.display_name, "LizardByte");
   EXPECT_EQ(copied.display_name.data(), copied.request.display_name);
   EXPECT_NE(copied.display_name.data(), validated.display_name.data());
 
   auto assigned = vdd::ValidatedCreateTemporaryDisplay {};
   assigned = validated;
-  ASSERT_EQ(assigned.display_name, "Sunshine Display");
+  ASSERT_EQ(assigned.display_name, "LizardByte");
   EXPECT_EQ(assigned.display_name.data(), assigned.request.display_name);
   EXPECT_NE(assigned.display_name.data(), validated.display_name.data());
 }
@@ -467,6 +467,17 @@ TEST(VirtualDisplayDriverControlProtocol, ValidatesPermanentDisplaySettings) {
   request.refresh_rate_millihz = 144'000;
   std::memset(request.display_name, ' ', sizeof(request.display_name));
   EXPECT_EQ(vdd::validate_permanent_display_count(request, 4), vdd::ValidationError::InvalidDisplayName);
+}
+
+TEST(VirtualDisplayDriverControlProtocol, DefaultsBlankPermanentDisplayName) {
+  vdd::PermanentDisplayCountRequest request {};
+  request.display_count = 1;
+  std::fill(std::begin(request.display_name), std::end(request.display_name), ' ');
+
+  vdd::set_default_permanent_display_settings(request);
+
+  EXPECT_EQ(vdd::trim_display_name(request.display_name), "LizardByte VD");
+  EXPECT_EQ(vdd::validate_permanent_display_count(request, 1), vdd::ValidationError::None);
 }
 
 TEST(VirtualDisplayDriverControlProtocol, ValidatesDisplayManifest) {

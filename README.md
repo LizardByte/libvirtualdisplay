@@ -13,17 +13,11 @@
   <a href="https://sonarcloud.io/project/overview?id=LizardByte_libvirtualdisplay"><img src="https://img.shields.io/sonar/quality_gate/LizardByte_libvirtualdisplay.svg?server=https%3A%2F%2Fsonarcloud.io&style=for-the-badge&logo=sonarqubecloud&label=sonarcloud" alt="SonarCloud"></a>
 </div>
 
-Cross-platform virtual display driver support for Sunshine.
-
-This repository owns Sunshine's dedicated virtual display control protocols,
-identity model, EDID generation, Windows UMDF/IddCx driver implementation, and
-Linux DRM virtual-display backend.
-It is intentionally separate from Sunshine's existing `libdisplaydevice`
-dependency, which remains only a display enumeration/settings library.
+libvirtualdisplay provides drivers, C++ control APIs, and tools for creating
+and managing virtual displays. It includes a Windows UMDF/IddCx driver and a
+Linux DRM backend that applications can use independently.
 
 ## Scope
-
-The driver is dedicated to Sunshine virtual-display use cases:
 
 - create and remove temporary displays through the control API
 - set and query a small permanent-display pool
@@ -57,19 +51,19 @@ and pass `-C Release` to CTest. Standalone GNU test builds enable coverage autom
 
 On Linux, the same build also tests the connector broker, module installer,
 kernel-source contract, deterministic HDR EDID, and the public
-`LinuxControlClient`. The `linux/vibeshine-drm` tree contains the GPL-licensed
+`LinuxControlClient`. The `linux/virtualdisplay-drm` tree contains the GPL-licensed
 out-of-tree DRM module derived from upstream VKMS; its source files retain the
 upstream SPDX identifiers. Service and installer assets live under
 `linux/packaging`.
 
-The optional KWin bridge (`-DBUILD_VIBESHINE_KWIN_GPU_BRIDGE=ON`) requires
+The optional KWin bridge (`-DBUILD_VIRTUALDISPLAY_KWIN_GPU_BRIDGE=ON`) requires
 libdrm 2.4.127 or newer and the GBM development package.
 
-To build only the Windows driver, CLI, and runtime probe:
+To build the Windows driver and tools:
 
 ```powershell
-cmake -S . -B build-driver -G Ninja -DBUILD_TESTS=OFF -DBUILD_SUNSHINE_VIRTUAL_DISPLAY_DRIVER=ON -DBUILD_VIRTUALDISPLAY_TOOLS=ON -DBUILD_VIRTUALDISPLAY_PROBE=ON
-cmake --build build-driver --target SunshineVirtualDisplayDriver virtualdisplay_tools -j 10
+cmake -S . -B cmake-build-driver -G Ninja -DBUILD_TESTS=OFF -DBUILD_VIRTUALDISPLAY_WINDOWS_DRIVER=ON -DBUILD_VIRTUALDISPLAY_TOOLS=ON -DBUILD_VIRTUALDISPLAY_PROBE=ON
+cmake --build cmake-build-driver --parallel
 ```
 
 The Windows driver build requires MSVC and the Windows Driver Kit. Packaging
@@ -81,19 +75,19 @@ developer environment.
 To build the release ZIP locally:
 
 ```powershell
-cmake -S . -B build-driver -G Ninja -DBUILD_TESTS=OFF -DBUILD_SUNSHINE_VIRTUAL_DISPLAY_DRIVER=ON -DBUILD_VIRTUALDISPLAY_TOOLS=ON -DBUILD_VIRTUALDISPLAY_PROBE=ON -DLIBVIRTUALDISPLAY_PACKAGE_VERSION=0.1.0
-cmake --build build-driver --target package -j 10
+cmake -S . -B cmake-build-driver -G Ninja -DBUILD_TESTS=OFF -DBUILD_VIRTUALDISPLAY_WINDOWS_DRIVER=ON -DBUILD_VIRTUALDISPLAY_TOOLS=ON -DBUILD_VIRTUALDISPLAY_PROBE=ON -DLIBVIRTUALDISPLAY_PACKAGE_VERSION=0.1.0
+cmake --build cmake-build-driver --target package --parallel
 ```
 
 The ZIP contains:
 
-- `driver/SunshineVirtualDisplayDriver.inf`
-- `driver/SunshineVirtualDisplayDriver.cat`
-- `driver/SunshineVirtualDisplayDriver.dll`
+- `driver/LizardByteVirtualDisplay.inf`
+- `driver/LizardByteVirtualDisplay.cat`
+- `driver/LizardByteVirtualDisplay.dll`
 - `tools/virtualdisplay.exe`
 - `tools/virtualdisplay_broker.exe`
 - `tools/virtualdisplay_probe.exe`
-- `vulkan-layer/VkLayer_sunshine_hdr.dll` and `vulkan-layer/VkLayer_sunshine_hdr.json`
+- `vulkan-layer/VkLayer_lizardbyte_hdr.dll` and `vulkan-layer/VkLayer_lizardbyte_hdr.json`
 - `README.md` and `LICENSE`
 
 Support traces and Event Log capture should follow
@@ -104,8 +98,7 @@ is intended for the driver, CLI, and probe tools.
 
 ## CLI usage
 
-`virtualdisplay.exe` is the user-facing command line tool. It talks to the
-installed driver through the same control interface Sunshine uses.
+`virtualdisplay.exe` manages the **LizardByte Virtual Display** driver through its control interface.
 
 After extracting the release ZIP, run commands from the extracted top-level
 directory. Install the driver with:
@@ -117,12 +110,12 @@ directory. Install the driver with:
 For a local developer build, the same command can be run from the build output:
 
 ```powershell
-.\build-driver\src\driver\virtualdisplay.exe driver install
+.\cmake-build-driver\src\driver\virtualdisplay.exe driver install
 ```
 
 `driver install` self-elevates through the Windows UAC prompt when it is not
 already running as administrator. By default it installs
-`driver\SunshineVirtualDisplayDriver.inf` from the same extracted release
+`driver\LizardByteVirtualDisplay.inf` from the same extracted release
 directory. To install a different INF:
 
 ```powershell
@@ -190,7 +183,8 @@ Supported settings:
 - `--physical-width-mm`: physical panel width advertised in EDID, in millimeters.
 - `--physical-height-mm`: physical panel height advertised in EDID, in millimeters.
 - `--refresh`: preferred refresh rate. Values up to `1000` are treated as Hz, so `120` means `120 Hz`; larger values are treated as millihertz.
-- `--name`: monitor name advertised in EDID, truncated to the protocol limit.
+- `--name` sets the monitor name advertised in EDID. The default is `LizardByte VD`.
+  The EDID name field holds up to 13 ASCII characters.
 
 The driver validates modes against the protocol range:
 
@@ -199,7 +193,7 @@ The driver validates modes against the protocol range:
 - physical width and height: `10 mm` through `2550 mm`
 - refresh: any positive millihertz value accepted by the protocol; the driver no longer applies a policy refresh-rate ceiling
 
-### Vulkan HDR layer
+### Optional Vulkan HDR layer
 
 Vendor Vulkan ICDs (NVIDIA, Intel) only advertise HDR surface formats for
 displays driven by their own display pipeline. Indirect (IddCx) displays are
@@ -211,7 +205,7 @@ correctly when asked (verified by reading back DWM's FP16 scRGB composition
 through Desktop Duplication). DirectX HDR is unaffected; this gap is specific
 to Vulkan surface-format enumeration.
 
-`VK_LAYER_SUNSHINE_virtual_hdr` is an implicit Vulkan layer that closes the
+`VK_LAYER_LIZARDBYTE_virtual_hdr` is an implicit Vulkan layer that closes the
 gap: it appends the two missing HDR format pairs to
 `vkGetPhysicalDeviceSurfaceFormats(2)KHR` results when the surface's monitor
 reports HDR support in Windows and the ICD did not already advertise them.
@@ -224,13 +218,15 @@ Register it system-wide with:
 ```
 
 `vulkan-layer install` self-elevates and registers the manifest from the
-`vulkan-layer` directory of the extracted release (or next to the CLI in a
-build tree); pass `--json PATH` to register a different manifest. Set
-The layer only injects HDR formats while Sunshine publishes an active HDR stream
-signal; outside an HDR stream it remains loaded but passes results through
-unchanged. Set `DISABLE_SUNSHINE_VIRTUAL_HDR=1` to disable it per-process, or
-`SUNSHINE_VHDR_FORCE=1` to inject the formats regardless of the monitor's
-reported HDR support while the Sunshine HDR stream signal is active.
+`vulkan-layer` directory of the extracted release or next to the CLI in a build
+tree. Pass `--json PATH` to register a different manifest.
+
+The layer injects HDR formats while a host signals an active HDR session using
+the Windows event `Global\LizardByteVirtualHdrActive` or its local equivalent
+`Local\LizardByteVirtualHdrActive`. Other queries pass through unchanged.
+Set `DISABLE_LIBVIRTUALDISPLAY_HDR_LAYER=1` to disable the layer for a process.
+Set `LIBVIRTUALDISPLAY_HDR_FORCE=1` to bypass the monitor HDR capability check while
+the event is signaled.
 
 Use `virtualdisplay_probe.exe` for diagnostics and runtime validation rather
 than normal display management. Common commands are:

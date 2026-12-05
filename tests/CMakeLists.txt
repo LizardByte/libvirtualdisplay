@@ -11,7 +11,7 @@ file(GLOB_RECURSE TEST_SOURCES CONFIGURE_DEPENDS
 add_executable(test_libvirtualdisplay ${TEST_SOURCES})
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_include_directories(test_libvirtualdisplay PRIVATE
-            "${_LIBVIRTUALDISPLAY_LINUX_ROOT}/vibeshine-drm")
+            "${_LIBVIRTUALDISPLAY_LINUX_ROOT}/virtualdisplay-drm")
 endif()
 target_link_libraries(test_libvirtualdisplay
         PRIVATE
@@ -29,8 +29,8 @@ gtest_discover_tests(test_libvirtualdisplay)
 # sync instead of scraping its text from a unit test.
 add_test(NAME driver_inf_in_sync
         COMMAND gen_driver_inf --check
-            "${PROJECT_SOURCE_DIR}/src/driver/windows_driver/SunshineVirtualDisplayDriver.inf.in"
-            "${PROJECT_SOURCE_DIR}/src/driver/windows_driver/SunshineVirtualDisplayDriver.inf")
+            "${PROJECT_SOURCE_DIR}/src/driver/windows_driver/LizardByteVirtualDisplay.inf.in"
+            "${PROJECT_SOURCE_DIR}/src/driver/windows_driver/LizardByteVirtualDisplay.inf")
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_executable(test_kwin_native_abi "${PROJECT_SOURCE_DIR}/tests/linux/test-kwin-native-abi.cpp")
@@ -46,15 +46,15 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_dependencies(test_libvirtualdisplay test_kwin_native_abi)
     add_test(NAME linux_kwin_native_abi COMMAND test_kwin_native_abi
             "$<TARGET_FILE:kwin_abi_fixture_a>" "$<TARGET_FILE:kwin_abi_fixture_b>")
-    if(TARGET vibeshine_kwin_gpu)
+    if(TARGET virtualdisplay_kwin_gpu)
         find_package(PkgConfig REQUIRED)
         pkg_check_modules(LIBVIRTUALDISPLAY_TEST_KWIN REQUIRED IMPORTED_TARGET libdrm gbm)
         add_executable(test_kwin_gpu_routing "${PROJECT_SOURCE_DIR}/tests/linux/test-kwin-gpu-routing.cpp")
         target_link_libraries(test_kwin_gpu_routing PRIVATE
                 PkgConfig::LIBVIRTUALDISPLAY_TEST_KWIN lizardbyte::common ${CMAKE_DL_LIBS})
         add_test(NAME linux_kwin_gpu_routing COMMAND test_kwin_gpu_routing)
-        get_target_property(_kwin_bridge_definitions vibeshine_kwin_gpu COMPILE_DEFINITIONS)
-        if("${_kwin_bridge_definitions}" MATCHES "VIBESHINE_KWIN_NATIVE_ALLOCATOR=1")
+        get_target_property(_kwin_bridge_definitions virtualdisplay_kwin_gpu COMPILE_DEFINITIONS)
+        if("${_kwin_bridge_definitions}" MATCHES "VIRTUALDISPLAY_KWIN_NATIVE_ALLOCATOR=1")
             find_package(Qt6 COMPONENTS Core REQUIRED)
             find_package(Threads REQUIRED)
             add_executable(test_kwin_gpu_routing_native "${PROJECT_SOURCE_DIR}/tests/linux/test-kwin-gpu-routing.cpp")
@@ -84,39 +84,39 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     if(LIBVIRTUALDISPLAY_BASH_EXECUTABLE)
         add_test(NAME linux_vkms_setup
                 COMMAND "${LIBVIRTUALDISPLAY_BASH_EXECUTABLE}"
-                    "${PROJECT_SOURCE_DIR}/tests/linux/test-vibeshine-vkms.sh"
-                    "${_LIBVIRTUALDISPLAY_LINUX_ROOT}/packaging/vibeshine-vkms")
+                    "${PROJECT_SOURCE_DIR}/tests/linux/test-virtualdisplay-vkms.sh"
+                    "${_LIBVIRTUALDISPLAY_LINUX_ROOT}/packaging/virtualdisplay-vkms")
         add_test(NAME linux_drm_install
                 COMMAND "${LIBVIRTUALDISPLAY_BASH_EXECUTABLE}"
-                    "${PROJECT_SOURCE_DIR}/tests/linux/test-vibeshine-drm-install.sh"
-                    "${_LIBVIRTUALDISPLAY_LINUX_ROOT}/packaging/vibeshine-drm-install.in")
+                    "${PROJECT_SOURCE_DIR}/tests/linux/test-virtualdisplay-drm-install.sh"
+                    "${_LIBVIRTUALDISPLAY_LINUX_ROOT}/packaging/virtualdisplay-drm-install.in")
         add_test(NAME linux_drm_build_module
                 COMMAND "${LIBVIRTUALDISPLAY_BASH_EXECUTABLE}"
-                    "${PROJECT_SOURCE_DIR}/tests/linux/test-vibeshine-drm-build-module.sh"
-                    "${_LIBVIRTUALDISPLAY_LINUX_ROOT}/vibeshine-drm/build-module"
-                    "${_LIBVIRTUALDISPLAY_LINUX_ROOT}/vibeshine-drm/dkms.conf.in")
+                    "${PROJECT_SOURCE_DIR}/tests/linux/test-virtualdisplay-drm-build-module.sh"
+                    "${_LIBVIRTUALDISPLAY_LINUX_ROOT}/virtualdisplay-drm/build-module"
+                    "${_LIBVIRTUALDISPLAY_LINUX_ROOT}/virtualdisplay-drm/dkms.conf.in")
     endif()
 
     find_program(LIBVIRTUALDISPLAY_PYTHON_EXECUTABLE NAMES python3)
     if(LIBVIRTUALDISPLAY_PYTHON_EXECUTABLE)
         # The CTest command invokes this helper by its target-file path. Ensure
         # it is included when CI builds only test_libvirtualdisplay.
-        if(TARGET vibeshine_vkms_peercred)
-            add_dependencies(test_libvirtualdisplay vibeshine_vkms_peercred)
+        if(TARGET virtualdisplay_vkms_peercred)
+            add_dependencies(test_libvirtualdisplay virtualdisplay_vkms_peercred)
         endif()
 
         add_test(NAME linux_drm_native_allocation
                 COMMAND "${LIBVIRTUALDISPLAY_PYTHON_EXECUTABLE}"
                     "${PROJECT_SOURCE_DIR}/tests/linux/test-native-dumb-allocation.py"
-                    "${_LIBVIRTUALDISPLAY_LINUX_ROOT}/vibeshine-drm")
+                    "${_LIBVIRTUALDISPLAY_LINUX_ROOT}/virtualdisplay-drm")
         add_test(NAME linux_vkms_peercred
                 COMMAND "${LIBVIRTUALDISPLAY_PYTHON_EXECUTABLE}"
                     "${PROJECT_SOURCE_DIR}/tests/linux/test-vkms-peercred.py"
-                    "$<TARGET_FILE:vibeshine_vkms_peercred>")
+                    "$<TARGET_FILE:virtualdisplay_vkms_peercred>")
         add_test(NAME linux_drm_contract
                 COMMAND "${LIBVIRTUALDISPLAY_PYTHON_EXECUTABLE}"
-                    "${PROJECT_SOURCE_DIR}/tests/linux/test-vibeshine-drm-contract.py"
-                    "${_LIBVIRTUALDISPLAY_LINUX_ROOT}/vibeshine-drm")
+                    "${PROJECT_SOURCE_DIR}/tests/linux/test-virtualdisplay-drm-contract.py"
+                    "${_LIBVIRTUALDISPLAY_LINUX_ROOT}/virtualdisplay-drm")
         add_test(NAME linux_kwin_gpu_bridge_contract
                 COMMAND "${LIBVIRTUALDISPLAY_PYTHON_EXECUTABLE}"
                     "${PROJECT_SOURCE_DIR}/tests/linux/test-kwin-gpu-bridge-contract.py"

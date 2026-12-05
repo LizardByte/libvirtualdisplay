@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0+
 /* Link the production allocator .c unchanged; mock only kernel DRM APIs. */
-#include "vibeshine_drm_dumb.h"
+#include "virtualdisplay_drm_dumb.h"
 
 #include <assert.h>
 #include <drm/drm_gem_shmem_helper.h>
@@ -20,12 +20,12 @@ static unsigned char *mapping;
 static size_t mapped_size;
 static int imported;
 
-static const struct drm_driver ops = {VIBESHINE_DRM_SHMEM_DRIVER_OPS};
+static const struct drm_driver ops = {VIRTUALDISPLAY_DRM_SHMEM_DRIVER_OPS};
 
-#ifdef VIBESHINE_TEST_BASELINE
+#ifdef VIRTUALDISPLAY_TEST_BASELINE
 /* This bridge is compiled with the unmodified pre-fix vkms_drv.c. */
-extern int vibeshine_baseline_dumb_create(struct drm_file *, struct drm_device *, struct drm_mode_create_dumb *);
-  #define allocate vibeshine_baseline_dumb_create
+extern int virtualdisplay_baseline_dumb_create(struct drm_file *, struct drm_device *, struct drm_mode_create_dumb *);
+  #define allocate virtualdisplay_baseline_dumb_create
 #else
   #define allocate ops.dumb_create
 #endif

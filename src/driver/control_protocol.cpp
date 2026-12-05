@@ -63,8 +63,7 @@ namespace virtual_display::driver {
     }
     if (trim_display_name(request.display_name).empty()) {
       std::fill(std::begin(request.display_name), std::end(request.display_name), '\0');
-      constexpr char kDefaultName[] = "Sunshine Display";
-      std::copy_n(kDefaultName, sizeof(kDefaultName) - 1, request.display_name);
+      std::copy(kDefaultMonitorName.begin(), kDefaultMonitorName.end(), request.display_name);
       return;
     }
 

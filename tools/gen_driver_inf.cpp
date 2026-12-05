@@ -1,4 +1,4 @@
-// Generates SunshineVirtualDisplayDriver.inf from its committed template by substituting
+// Generates LizardByteVirtualDisplay.inf from its committed template by substituting
 // the security-critical values from the device_identity single source of truth plus
 // package-specific DriverVer metadata. This keeps the shipped, signed INF in lock-step
 // with the C++ constants without a runtime file-scraping unit test: a build/ctest step

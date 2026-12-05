@@ -1,9 +1,9 @@
 # Experimental frame transport
 
-This is the opt-in source path for Nonary/Vibepollo#626. It implements the
-owner-authenticated ring, WDF request identity adapter, IddCx producer, and
-matching host capture integration. Both host and native driver build options
-default off. No signed driver, install, or release is part of this source change.
+The experimental frame transport provides an owner-authenticated frame ring,
+WDF request identity handling, an IddCx producer, and a D3D11 consumer adapter.
+Enable the driver producer with `LIBVIRTUALDISPLAY_ENABLE_FRAME_TRANSPORT`.
+The host application's capture integration is opt-in.
 
 Protocol 3.8 adds `QueryFrameTransportCapabilities` (read access, no input, a
 40-byte `FrameTransportCapabilities` reply) and an owner-authenticated target
@@ -101,11 +101,9 @@ primitive, including wrong owner, expiry, failed registration, late clear/error,
 display recreation and in-flight resource lifetime. They do not execute WDF,
 DXGI handle duplication, GPU synchronization or IddCx callbacks.
 
-The current host packages self-signed release v1.6.4 from revision
-`2a29ea71a52d15522c95b3de532b6612c54d75cc`, independently of the submodule's
-source revision. Neither build option enables frame push by default. A native
-Windows/WDK build, direct requestor identity/process access checks, four old/new
-host-driver combinations, handle-negative tests, and lifecycle stress must
+Frame push is disabled by default. A native Windows/WDK build, direct requestor
+identity and process access checks, four old/new host-driver combinations,
+handle-negative tests, and lifecycle stress must
 precede enabling or shipping it. Keep WGC/DDA available throughout.
 
 Validate frame correctness and acquire-to-receiver timing at 60/120/240 Hz on
