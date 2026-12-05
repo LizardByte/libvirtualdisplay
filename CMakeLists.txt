@@ -36,15 +36,10 @@ if(CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME)
     option(BUILD_TESTS "Build tests" ON)
 endif()
 
-# Honor the original option when a consumer has not set the new one.
-if(DEFINED BUILD_VIBESHINE_KWIN_GPU_BRIDGE AND NOT DEFINED BUILD_VIRTUALDISPLAY_KWIN_GPU_BRIDGE)
-    set(BUILD_VIRTUALDISPLAY_KWIN_GPU_BRIDGE "${BUILD_VIBESHINE_KWIN_GPU_BRIDGE}")
-endif()
 option(BUILD_VIRTUALDISPLAY_KWIN_GPU_BRIDGE
         "Build and install the KWin GPU-association bridge for the DRM backend" OFF)
 set(_libvirtualdisplay_build_kwin_bridge OFF)
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND BUILD_VIRTUALDISPLAY_KWIN_GPU_BRIDGE AND
-        NOT SUNSHINE_BUILD_APPIMAGE AND NOT SUNSHINE_BUILD_FLATPAK)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND BUILD_VIRTUALDISPLAY_KWIN_GPU_BRIDGE)
     set(_libvirtualdisplay_build_kwin_bridge ON)
 endif()
 

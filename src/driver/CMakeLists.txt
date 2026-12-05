@@ -105,10 +105,6 @@ if(_libvirtualdisplay_build_kwin_bridge)
             "${VIBESHINE_KWIN_GPU_SYSTEMD_USER_INSTALL_DIR}/plasma-login-kwin_wayland.service.d")
 endif()
 
-# Honor the original option when a consumer has not set the new one.
-if(DEFINED BUILD_SUNSHINE_VIRTUAL_DISPLAY_DRIVER AND NOT DEFINED BUILD_VIRTUALDISPLAY_WINDOWS_DRIVER)
-    set(BUILD_VIRTUALDISPLAY_WINDOWS_DRIVER "${BUILD_SUNSHINE_VIRTUAL_DISPLAY_DRIVER}")
-endif()
 option(BUILD_VIRTUALDISPLAY_WINDOWS_DRIVER "Build the Windows UMDF/IddCx virtual display driver" OFF)
 if(CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME)
     set(_libvirtualdisplay_tool_default ON)
