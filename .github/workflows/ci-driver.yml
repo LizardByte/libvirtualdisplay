@@ -33,6 +33,7 @@ on:
 
 env:
   DRIVER_PACKAGE: cmake-build-driver/src/driver/windows_driver/Release/driver-package
+  WINDOWS_ARCHIVE_NAME: libvirtualdisplay-Windows-AMD64-driver
 
 jobs:
   package:
@@ -165,11 +166,41 @@ jobs:
         run: >-
           cpack --config cmake-build-driver/CPackConfig.cmake
           -C Release -B artifacts
-          -D CPACK_PACKAGE_FILE_NAME=libvirtualdisplay-Windows-AMD64-driver
+          -D "CPACK_PACKAGE_FILE_NAME=$env:WINDOWS_ARCHIVE_NAME"
+
+      - name: Verify Windows package contents
+        shell: pwsh
+        run: |
+          $expected = @(
+            'LICENSE'
+            'README.md'
+            'driver/'
+            'driver/SunshineVirtualDisplayDriver.cat'
+            'driver/SunshineVirtualDisplayDriver.cer'
+            'driver/SunshineVirtualDisplayDriver.dll'
+            'driver/SunshineVirtualDisplayDriver.inf'
+            'tools/'
+            'tools/virtualdisplay.exe'
+            'tools/virtualdisplay_broker.exe'
+            'tools/virtualdisplay_probe.exe'
+            'vulkan-layer/'
+            'vulkan-layer/VkLayer_sunshine_hdr.dll'
+            'vulkan-layer/VkLayer_sunshine_hdr.json'
+          ) | ForEach-Object { "$env:WINDOWS_ARCHIVE_NAME/$_" }
+
+          $package = Get-Item -LiteralPath "artifacts/$env:WINDOWS_ARCHIVE_NAME.zip"
+          $archive = [IO.Compression.ZipFile]::OpenRead($package.FullName)
+          try {
+            if (Compare-Object -ReferenceObject $expected -DifferenceObject $archive.Entries.FullName -CaseSensitive) {
+              throw 'The Windows package differs from the expected release file list.'
+            }
+          } finally {
+            $archive.Dispose()
+          }
 
       - name: Upload Windows package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: windows-driver-package
-          path: artifacts/libvirtualdisplay-Windows-AMD64-driver.zip
+          path: artifacts/${{ env.WINDOWS_ARCHIVE_NAME }}.zip
           if-no-files-found: error

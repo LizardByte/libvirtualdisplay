@@ -218,7 +218,6 @@ if(WIN32 AND BUILD_VIRTUALDISPLAY_TOOLS)
     add_executable(alttab_stress "${PROJECT_SOURCE_DIR}/tools/alttab_stress.cpp")
     target_link_libraries(alttab_stress PRIVATE libvirtualdisplay::driver advapi32 d3d11 dxgi)
     target_compile_features(alttab_stress PRIVATE cxx_std_20)
-    install(TARGETS alttab_stress RUNTIME DESTINATION tools)
     list(APPEND _libvirtualdisplay_tool_targets alttab_stress)
 endif()
 

@@ -247,6 +247,10 @@ jobs:
           test -n "${RELEASE_TAG}"
           test -n "${RELEASE_VERSION}"
           test "${RELEASE_COMMIT}" = "${GITHUB_SHA}"
+          shopt -s dotglob nullglob
+          release_assets=(*artifacts/*)
+          test "${#release_assets[@]}" -eq 1
+          test "${release_assets[0]}" = artifacts/libvirtualdisplay-Windows-AMD64-driver.zip
           test -s artifacts/libvirtualdisplay-Windows-AMD64-driver.zip
 
       - name: Create draft GitHub release
