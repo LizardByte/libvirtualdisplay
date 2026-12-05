@@ -170,7 +170,8 @@ test_direct_install() (
     printf 'modprobe %s\n' "$*" >>"$DIRECT_CALLS"
   }
   verify_module_signature_matches_certificate() {
-    grep -F -- "signed:sha256" "$1" >/dev/null
+    local module=$1
+    grep -F -- "signed:sha256" "$module" >/dev/null
   }
 
   install_module || fail "direct installation failed"
@@ -343,11 +344,10 @@ test_dkms_failure_falls_back() (
       status)
         return 0
         ;;
-      add)
+      *)
         return 1
         ;;
     esac
-    return 1
   }
   run_build_helper() {
     local build_workdir=$1
@@ -359,7 +359,8 @@ test_dkms_failure_falls_back() (
     :
   }
   verify_module_signature_matches_certificate() {
-    [[ -f "$1" ]] || return 1
+    local module=$1
+    [[ -f "$module" ]] || return 1
   }
 
   install_module || fail "direct fallback after DKMS failure failed"
@@ -411,7 +412,8 @@ test_dkms_signing_mismatch_falls_back() (
     return 0
   }
   verify_module_signature_matches_certificate() {
-    [[ -f "$1" ]]
+    local module=$1
+    [[ -f "$module" ]]
   }
   installed_module_matches_signing_certificate() {
     return 0
@@ -561,7 +563,10 @@ test_enrollment_requires_current_shim_boot() (
   mokutil() {
     case ${1:-} in
       --list-enrolled | --list-new) return 0 ;;
-      --import) printf 'import %s\n' "$2" >>"$ENROLL_CALLS" ;;
+      --import)
+        local certificate=$2
+        printf 'import %s\n' "$certificate" >>"$ENROLL_CALLS"
+        ;;
       --trust-mok) printf 'trust-mok\n' >>"$ENROLL_CALLS" ;;
       --help) printf '%s\n' '  --trust-mok' ;;
       *) return 1 ;;

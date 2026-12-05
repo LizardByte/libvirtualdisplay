@@ -2,6 +2,10 @@
 
 set -euo pipefail
 
+readonly CONNECT_VIRTUAL_2='connect Virtual-2'
+readonly DISCONNECT_VIRTUAL_2='disconnect Virtual-2'
+readonly INVALID_CONNECTOR='ERROR invalid connector'
+
 SCRIPT_UNDER_TEST=${1:?usage: test-virtualdisplay-vkms.sh /path/to/virtualdisplay-vkms}
 PACKAGING_DIR=$(dirname -- "$SCRIPT_UNDER_TEST")
 SOCKET_UNIT="$PACKAGING_DIR/virtualdisplay-vkms-control.socket.in"
@@ -109,7 +113,7 @@ assert_file_value "$LEASE_ROOT/Virtual-4.owner" "$OWNER_UID"
 if response=$(printf 'connect Virtual-6\n' | control_connection "$OWNER_UID"); then
   fail "legacy pool advertised an unprovisioned output"
 fi
-[[ "$response" == "ERROR invalid connector" ]] || fail "unexpected legacy-capacity rejection: $response"
+[[ "$response" == "$INVALID_CONNECTOR" ]] || fail "unexpected legacy-capacity rejection: $response"
 remove_pool || fail "safe legacy fixture removal failed"
 [[ ! -e "$LEASE_ROOT/Virtual-4.owner" ]] || fail "legacy removal left an ownership lease"
 
@@ -140,7 +144,7 @@ configfs_is_mounted() {
 OWNER_UID=11001
 OTHER_UID=11002
 LEASE_PATH="$LEASE_ROOT/Virtual-2.owner"
-response=$(printf 'connect Virtual-2\n' | control_connection "$OWNER_UID") || fail "connect request failed"
+response=$(printf '%s\n' "$CONNECT_VIRTUAL_2" | control_connection "$OWNER_UID") || fail "connect request failed"
 [[ "$response" == "OK connected Virtual-2" ]] || fail "unexpected connect response: ${response}"
 assert_file_value "$VKMS_DEVICE_DIR/connectors/Virtual-2/status" "$CONNECTOR_STATUS_CONNECTED"
 assert_file_value "$LEASE_PATH" "$OWNER_UID"
@@ -155,11 +159,11 @@ response=$(printf 'status Virtual-2\n' | control_connection "$OTHER_UID") || fai
 [[ "$response" == "STATUS connected Virtual-2" ]] || fail "unexpected status response: ${response}"
 assert_file_value "$LEASE_PATH" "$OWNER_UID"
 
-if response=$(printf 'connect Virtual-2\n' | control_connection "$OTHER_UID"); then
+if response=$(printf '%s\n' "$CONNECT_VIRTUAL_2" | control_connection "$OTHER_UID"); then
   fail "cross-uid connect request succeeded"
 fi
 [[ "$response" == "ERROR connector owned by another uid" ]] || fail "unexpected cross-uid connect response: ${response}"
-if response=$(printf 'disconnect Virtual-2\n' | control_connection "$OTHER_UID"); then
+if response=$(printf '%s\n' "$DISCONNECT_VIRTUAL_2" | control_connection "$OTHER_UID"); then
   fail "cross-uid disconnect request succeeded"
 fi
 [[ "$response" == "ERROR connector owned by another uid" ]] || fail "unexpected cross-uid disconnect response: ${response}"
@@ -180,27 +184,27 @@ for group in planes crtcs encoders connectors; do
   [[ $count -eq $VKMS_OUTPUT_COUNT ]] || fail "${group}: expected ${VKMS_OUTPUT_COUNT} items after restart, found ${count}"
 done
 
-response=$(printf 'disconnect Virtual-2\n' | control_connection 0) || fail "root handoff disconnect failed"
+response=$(printf '%s\n' "$DISCONNECT_VIRTUAL_2" | control_connection 0) || fail "root handoff disconnect failed"
 [[ "$response" == "OK disconnected Virtual-2" ]] || fail "unexpected root handoff response: ${response}"
 assert_file_value "$VKMS_DEVICE_DIR/connectors/Virtual-2/status" "$CONNECTOR_STATUS_DISCONNECTED"
 [[ ! -e "$LEASE_PATH" ]] || fail "root handoff left the prior ownership lease behind"
 
-response=$(printf 'connect Virtual-2\n' | control_connection "$OTHER_UID") || fail "new owner connect failed"
+response=$(printf '%s\n' "$CONNECT_VIRTUAL_2" | control_connection "$OTHER_UID") || fail "new owner connect failed"
 assert_file_value "$LEASE_PATH" "$OTHER_UID"
-response=$(printf 'disconnect Virtual-2\n' | control_connection "$OTHER_UID") || fail "owner release failed"
+response=$(printf '%s\n' "$DISCONNECT_VIRTUAL_2" | control_connection "$OTHER_UID") || fail "owner release failed"
 [[ "$response" == "OK disconnected Virtual-2" ]] || fail "unexpected owner release response: ${response}"
 [[ ! -e "$LEASE_PATH" ]] || fail "owner release left its lease behind"
 
 # Model an interrupted disconnect: configfs reached disconnected, but the
 # owner file was not removed. The next connect may safely reclaim it because a
 # disconnected output cannot still be controlled by the old session.
-response=$(printf 'connect Virtual-2\n' | control_connection "$OWNER_UID") || fail "stale lease setup failed"
+response=$(printf '%s\n' "$CONNECT_VIRTUAL_2" | control_connection "$OWNER_UID") || fail "stale lease setup failed"
 printf '%s\n' "$CONNECTOR_STATUS_DISCONNECTED" >"$VKMS_DEVICE_DIR/connectors/Virtual-2/status"
 assert_file_value "$LEASE_PATH" "$OWNER_UID"
-response=$(printf 'connect Virtual-2\n' | control_connection "$OTHER_UID") || fail "stale lease reclamation failed"
+response=$(printf '%s\n' "$CONNECT_VIRTUAL_2" | control_connection "$OTHER_UID") || fail "stale lease reclamation failed"
 [[ "$response" == "OK connected Virtual-2" ]] || fail "unexpected stale lease response: ${response}"
 assert_file_value "$LEASE_PATH" "$OTHER_UID"
-response=$(printf 'disconnect Virtual-2\n' | control_connection "$OTHER_UID") || fail "stale lease test cleanup failed"
+response=$(printf '%s\n' "$DISCONNECT_VIRTUAL_2" | control_connection "$OTHER_UID") || fail "stale lease test cleanup failed"
 [[ ! -e "$LEASE_PATH" ]] || fail "stale lease test cleanup left an owner file"
 
 response=$(printf 'status Virtual-2\n' | control_connection "$OWNER_UID") || fail "disconnected status request failed"
@@ -222,7 +226,7 @@ for unmapped_connector in Virtual-9 Virtual-10; do
   if response=$(printf 'connect %s\n' "$unmapped_connector" | control_connection "$OWNER_UID"); then
     fail "unmapped public connector unexpectedly resolved: $unmapped_connector"
   fi
-  [[ "$response" == "ERROR invalid connector" ]] || fail "unexpected unmapped connector response: ${response}"
+  [[ "$response" == "$INVALID_CONNECTOR" ]] || fail "unexpected unmapped connector response: ${response}"
 done
 
 for invalid_mode in \
@@ -273,7 +277,7 @@ for ((slot = 1; slot <= VKMS_OUTPUT_COUNT; ++slot)); do
   fi
   printf 'Virtual-%s\n' "$public_id" >"$VKMS_DEVICE_DIR/connectors/Virtual-${slot}/drm_name"
 done
-response=$(printf 'connect Virtual-2\n' | control_connection "$OWNER_UID") || fail "offset public connector failed to map"
+response=$(printf '%s\n' "$CONNECT_VIRTUAL_2" | control_connection "$OWNER_UID") || fail "offset public connector failed to map"
 [[ "$response" == "OK connected Virtual-2" ]] || fail "broker did not echo public DRM name"
 assert_file_value "$VKMS_DEVICE_DIR/connectors/Virtual-1/status" "$CONNECTOR_STATUS_CONNECTED"
 assert_file_value "$LEASE_ROOT/Virtual-1.owner" "$OWNER_UID"
@@ -283,17 +287,17 @@ response=$(printf 'mode Virtual-2 3024 1890 90000\n' | control_connection "$OWNE
 assert_file_value "$VKMS_DEVICE_DIR/connectors/Virtual-1/requested_mode" "3024 1890 90000"
 response=$(printf 'status Virtual-2\n' | control_connection "$OTHER_UID") || fail "offset public status request failed"
 [[ "$response" == "STATUS connected Virtual-2" ]] || fail "status reply did not echo public DRM name"
-response=$(printf 'disconnect Virtual-2\n' | control_connection "$OWNER_UID") || fail "offset public release failed"
+response=$(printf '%s\n' "$DISCONNECT_VIRTUAL_2" | control_connection "$OWNER_UID") || fail "offset public release failed"
 [[ "$response" == "OK disconnected Virtual-2" ]] || fail "disconnect reply did not echo public DRM name"
 [[ ! -e "$LEASE_ROOT/Virtual-1.owner" ]] || fail "resolved logical-slot lease remained after disconnect"
 if response=$(printf 'connect Virtual-1\n' | control_connection "$OWNER_UID"); then
   fail "unmapped Virtual-1 fell back to a same-name logical slot"
 fi
-[[ "$response" == "ERROR invalid connector" ]] || fail "unexpected unmapped Virtual-1 response"
+[[ "$response" == "$INVALID_CONNECTOR" ]] || fail "unexpected unmapped Virtual-1 response"
 if response=$(printf 'connect Virtual-3\n' | control_connection "$OWNER_UID"); then
   fail "noncontiguous mapping accepted an absent public DRM name"
 fi
-[[ "$response" == "ERROR invalid connector" ]] || fail "unexpected noncontiguous mapping response"
+[[ "$response" == "$INVALID_CONNECTOR" ]] || fail "unexpected noncontiguous mapping response"
 response=$(printf 'connect Virtual-10\n' | control_connection "$OWNER_UID") || fail "highest offset pool name did not map"
 [[ "$response" == "OK connected Virtual-10" ]] || fail "highest offset response was not preserved"
 assert_file_value "$VKMS_DEVICE_DIR/connectors/Virtual-8/status" "$CONNECTOR_STATUS_CONNECTED"
@@ -305,16 +309,16 @@ response=$(printf 'disconnect Virtual-10\n' | control_connection "$OWNER_UID") |
 # Missing mapping data (including an older loaded driver) and duplicate DRM
 # names must fail closed without touching any connector or lease.
 mv -- "$VKMS_DEVICE_DIR/connectors/Virtual-8/drm_name" "$TEST_ROOT/Virtual-8.drm_name"
-if response=$(printf 'connect Virtual-2\n' | control_connection "$OWNER_UID"); then
+if response=$(printf '%s\n' "$CONNECT_VIRTUAL_2" | control_connection "$OWNER_UID"); then
   fail "control continued with an incomplete DRM-name mapping"
 fi
-[[ "$response" == "ERROR invalid connector" ]] || fail "unexpected missing-mapping response"
+[[ "$response" == "$INVALID_CONNECTOR" ]] || fail "unexpected missing-mapping response"
 mv -- "$TEST_ROOT/Virtual-8.drm_name" "$VKMS_DEVICE_DIR/connectors/Virtual-8/drm_name"
 printf 'Virtual-2\n' >"$VKMS_DEVICE_DIR/connectors/Virtual-2/drm_name"
-if response=$(printf 'connect Virtual-2\n' | control_connection "$OWNER_UID"); then
+if response=$(printf '%s\n' "$CONNECT_VIRTUAL_2" | control_connection "$OWNER_UID"); then
   fail "control accepted a duplicate DRM-name mapping"
 fi
-[[ "$response" == "ERROR invalid connector" ]] || fail "unexpected duplicate-mapping response"
+[[ "$response" == "$INVALID_CONNECTOR" ]] || fail "unexpected duplicate-mapping response"
 assert_file_value "$VKMS_DEVICE_DIR/connectors/Virtual-1/status" "$CONNECTOR_STATUS_DISCONNECTED"
 [[ ! -e "$LEASE_ROOT/Virtual-1.owner" ]] || fail "ambiguous mapping created a lease"
 for ((slot = 1; slot <= VKMS_OUTPUT_COUNT; ++slot)); do

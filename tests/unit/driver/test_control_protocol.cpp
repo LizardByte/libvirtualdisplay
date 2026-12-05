@@ -469,6 +469,17 @@ TEST(VirtualDisplayDriverControlProtocol, ValidatesPermanentDisplaySettings) {
   EXPECT_EQ(vdd::validate_permanent_display_count(request, 4), vdd::ValidationError::InvalidDisplayName);
 }
 
+TEST(VirtualDisplayDriverControlProtocol, DefaultsBlankPermanentDisplayName) {
+  vdd::PermanentDisplayCountRequest request {};
+  request.display_count = 1;
+  std::fill(std::begin(request.display_name), std::end(request.display_name), ' ');
+
+  vdd::set_default_permanent_display_settings(request);
+
+  EXPECT_EQ(vdd::trim_display_name(request.display_name), "LizardByte");
+  EXPECT_EQ(vdd::validate_permanent_display_count(request, 1), vdd::ValidationError::None);
+}
+
 TEST(VirtualDisplayDriverControlProtocol, ValidatesDisplayManifest) {
   auto manifest = valid_display_manifest();
 
