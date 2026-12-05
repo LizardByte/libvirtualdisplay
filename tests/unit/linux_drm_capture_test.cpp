@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0+
 #ifdef __linux__
-  #include <gtest/gtest.h>
+  #include <lizardbyte/common/testing.h>
   #include <mutex>
   #include <thread>
   #include <vibeshine_drm_capture.h>

@@ -1,5 +1,6 @@
 ---
 name: CI
+permissions: {}
 
 on:
   pull_request:
@@ -8,158 +9,176 @@ on:
       - master
   workflow_dispatch:
 
-permissions:
-  contents: read
-
 concurrency:
   group: "${{ github.workflow }}-${{ github.ref }}"
   cancel-in-progress: true
 
-jobs:
-  linux-tests:
-    name: Linux Tests
-    runs-on: ubuntu-latest
+env:
+  PYTHON_VERSION: '3.14'
 
+jobs:
+  test:
+    name: Test (${{ matrix.name }})
+    permissions:
+      contents: read
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux-GCC
+            os: ubuntu-latest
+            shell: bash
+            cmake_flags: -G Ninja -DLIBVIRTUALDISPLAY_ENABLE_COVERAGE=ON
+            coverage: true
+          - name: Windows-UCRT64
+            os: windows-latest
+            shell: msys2 {0}
+            cmake_flags: -G Ninja -DLIBVIRTUALDISPLAY_ENABLE_COVERAGE=ON
+            coverage: true
+          - name: Windows-MSVC
+            os: windows-2025-vs2026
+            shell: pwsh
+            cmake_flags: -G "Visual Studio 18 2026" -A x64
+            coverage: false
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
 
-      - name: Install Linux test dependencies
+      - name: Install Linux DRM headers
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install --no-install-recommends --yes libdrm-dev
 
-      - name: Configure
-        run: cmake -S . -B build-linux -G Ninja -DBUILD_TESTS=ON
+      - name: Set up UCRT64
+        if: matrix.name == 'Windows-UCRT64'
+        uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c  # v2.34.0
+        with:
+          msystem: ucrt64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-ninja
+
+      - name: Configure tests
+        run: >-
+          cmake -S . -B cmake-build-ci
+          -DBUILD_TESTS=ON
+          ${{ matrix.cmake_flags }}
 
       - name: Build tests
-        run: cmake --build build-linux --target test_libvirtualdisplay --parallel 2
+        run: cmake --build cmake-build-ci --config Release --parallel
+
+      - name: Set up Python
+        if: matrix.coverage
+        id: setup-python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Set up uv
+        if: matrix.coverage
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: third-party/lizardbyte-common/uv.lock
 
       - name: Run tests
-        run: ctest --test-dir build-linux --output-on-failure -j2
+        id: tests
+        working-directory: cmake-build-ci
+        run: ctest -C Release --output-on-failure --output-junit junit.xml --parallel 4
 
-  unit-tests:
-    name: Unit Tests
-    runs-on: windows-latest
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Configure MSVC
-        uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
-
-      - name: Configure
-        run: cmake -S . -B build -G Ninja -DBUILD_TESTS=ON
-
-      - name: Build tests
-        run: cmake --build build --target test_libvirtualdisplay --parallel
-
-      - name: Run tests
-        run: ctest --test-dir build --output-on-failure
-
-  windows-package:
-    name: Windows Package
-    runs-on: windows-latest
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Configure MSVC
-        uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
-
-      - name: Install WDK
-        shell: pwsh
+      - name: Generate coverage report
+        if: >-
+          !cancelled() && matrix.coverage &&
+          (steps.tests.outcome == 'success' || steps.tests.outcome == 'failure')
+        env:
+          MSYS2_PATH_TYPE: inherit
+          UV_PYTHON: ${{ steps.setup-python.outputs.python-path }}
         run: |
-          $ErrorActionPreference = 'Stop'
-          $defaultKitRoot = 'C:\Program Files (x86)\Windows Kits\10\'
+          uv sync --project third-party/lizardbyte-common --locked --only-group test-c \
+            --no-python-downloads \
+            --no-install-project
+          uv run --project third-party/lizardbyte-common --locked --no-sync gcovr cmake-build-ci \
+            --root . \
+            --filter '^src/driver/' \
+            --exclude-noncode-lines \
+            --exclude-throw-branches \
+            --exclude-unreachable-branches \
+            --cobertura-pretty \
+            --output cmake-build-ci/coverage.xml
 
-          function Find-UsableSdkVersion($root) {
-            if ([string]::IsNullOrWhiteSpace($root) -or -not (Test-Path (Join-Path $root 'Lib'))) {
-              return $null
-            }
-            $versions = Get-ChildItem (Join-Path $root 'Lib') -Directory |
-              Where-Object { $_.Name -match '^\d+\.\d+\.\d+\.\d+$' } |
-              Sort-Object { [version]$_.Name } -Descending |
-              Select-Object -ExpandProperty Name
-
-            foreach ($version in $versions) {
-              $required = @(
-                Join-Path $root 'Include\wdf\umdf\2.25'
-                Join-Path $root 'Lib\wdf\umdf\x64\2.25\WdfDriverStubUm.lib'
-                Join-Path $root "Lib\$version\um\x64\iddcx\1.10\IddCxStub.lib"
-              )
-              if (($required | Where-Object { -not (Test-Path $_) }).Count -eq 0) {
-                return $version
-              }
-            }
-            return $null
-          }
-
-          $kitRoot = if ($env:WindowsSdkDir) { $env:WindowsSdkDir } else { $defaultKitRoot }
-          $sdkVersion = Find-UsableSdkVersion $kitRoot
-          if (-not $sdkVersion -and $kitRoot -ne $defaultKitRoot) {
-            $kitRoot = $defaultKitRoot
-            $sdkVersion = Find-UsableSdkVersion $kitRoot
-          }
-          if (-not $sdkVersion) {
-            winget install --id Microsoft.WindowsWDK.10.0.26100 --exact --silent `
-              --accept-package-agreements --accept-source-agreements --disable-interactivity
-            $kitRoot = $defaultKitRoot
-            $sdkVersion = Find-UsableSdkVersion $kitRoot
-          }
-          if (-not $sdkVersion) {
-            throw 'Unable to find a WDK/SDK version with required WDF and IddCx files.'
-          }
-          "WindowsSdkDir=$kitRoot" >> $env:GITHUB_ENV
-          "WindowsSDKVersion=$sdkVersion" >> $env:GITHUB_ENV
-
-      - name: Verify WDK paths
-        shell: pwsh
-        run: |
-          $defaultKitRoot = 'C:\Program Files (x86)\Windows Kits\10\'
-          $kitRoot = if ($env:WindowsSdkDir) { $env:WindowsSdkDir } else { $defaultKitRoot }
-          $sdkVersion = if ($env:WindowsSDKVersion) { $env:WindowsSDKVersion.TrimEnd('\') } else {
-            Get-ChildItem (Join-Path $defaultKitRoot 'Lib') -Directory |
-              Where-Object { $_.Name -match '^\d+\.\d+\.\d+\.\d+$' } |
-              Sort-Object Name -Descending |
-              Select-Object -First 1 -ExpandProperty Name
-          }
-          $iddcxPath = "Lib\$sdkVersion\um\x64\iddcx\1.10\IddCxStub.lib"
-          if (-not (Test-Path (Join-Path $kitRoot $iddcxPath)) -and
-              (Test-Path (Join-Path $defaultKitRoot $iddcxPath))) {
-            $kitRoot = $defaultKitRoot
-          }
-          $required = @(
-            Join-Path $kitRoot 'Include\wdf\umdf\2.25'
-            Join-Path $kitRoot 'Lib\wdf\umdf\x64\2.25\WdfDriverStubUm.lib'
-            Join-Path $kitRoot $iddcxPath
-          )
-          foreach ($path in $required) {
-            if (-not (Test-Path $path)) {
-              throw "Required WDK path is missing: $path"
-            }
-          }
-
-      - name: Configure
-        run: >
-          cmake -S . -B build-driver -G Ninja
-          -DBUILD_TESTS=OFF
-          -DBUILD_SUNSHINE_VIRTUAL_DISPLAY_DRIVER=ON
-          -DBUILD_VIRTUALDISPLAY_TOOLS=ON
-          -DBUILD_VIRTUALDISPLAY_PROBE=ON
-
-      - name: Build package
-        run: cmake --build build-driver --target package --parallel
-
-      - name: Upload package artifact
-        uses: actions/upload-artifact@v4
+      - name: Upload reports
+        if: >-
+          !cancelled() &&
+          (steps.tests.outcome == 'success' || steps.tests.outcome == 'failure')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
-          name: libvirtualdisplay-windows-x64
-          path: build-driver/libvirtualdisplay-*-windows-x64.zip
+          name: reports-${{ matrix.name }}
+          path: |
+            cmake-build-ci/junit.xml
+            cmake-build-ci/coverage.xml
           if-no-files-found: error
+
+  codecov:
+    name: Codecov (${{ matrix.name }})
+    if: github.repository_owner == 'LizardByte'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux-GCC
+            coverage: true
+          - name: Windows-UCRT64
+            coverage: true
+          - name: Windows-MSVC
+            coverage: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download reports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: reports-${{ matrix.name }}
+          path: _reports
+
+      - name: Upload coverage
+        if: matrix.coverage
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5  # v7.1.1
+        with:
+          disable_search: true
+          fail_ci_if_error: true
+          files: ./_reports/coverage.xml
+          flags: ${{ matrix.name }}
+          token: ${{ secrets.CODECOV_TOKEN }}
+
+      - name: Upload test results
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5  # v7.1.1
+        with:
+          disable_search: true
+          fail_ci_if_error: true
+          files: ./_reports/junit.xml
+          flags: ${{ matrix.name }}
+          report_type: test_results
+          token: ${{ secrets.CODECOV_TOKEN }}
+
+  windows_driver:
+    name: Windows Driver
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci-driver.yml

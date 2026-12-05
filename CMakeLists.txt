@@ -34,11 +34,41 @@ endif()
 
 if(CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME)
     option(BUILD_TESTS "Build tests" ON)
+    option(LIBVIRTUALDISPLAY_ENABLE_COVERAGE "Instrument the test build for GNU coverage" OFF)
+endif()
+
+option(BUILD_VIBESHINE_KWIN_GPU_BRIDGE
+        "Build and install the KWin GPU-association bridge for Vibeshine DRM" OFF)
+set(_libvirtualdisplay_build_kwin_bridge OFF)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND BUILD_VIBESHINE_KWIN_GPU_BRIDGE AND
+        NOT SUNSHINE_BUILD_APPIMAGE AND NOT SUNSHINE_BUILD_FLATPAK)
+    set(_libvirtualdisplay_build_kwin_bridge ON)
+endif()
+
+set(_libvirtualdisplay_build_tests OFF)
+if(CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME AND BUILD_TESTS)
+    set(_libvirtualdisplay_build_tests ON)
+endif()
+
+if(LIBVIRTUALDISPLAY_ENABLE_COVERAGE AND
+        (NOT _libvirtualdisplay_build_tests OR NOT CMAKE_CXX_COMPILER_ID STREQUAL "GNU"))
+    message(FATAL_ERROR "LIBVIRTUALDISPLAY_ENABLE_COVERAGE requires a standalone GNU build with BUILD_TESTS enabled")
+endif()
+
+if((_libvirtualdisplay_build_tests OR _libvirtualdisplay_build_kwin_bridge) AND NOT TARGET lizardbyte::common)
+    if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third-party/lizardbyte-common/CMakeLists.txt")
+        message(FATAL_ERROR "Initialize lizardbyte-common with git submodule update --init --recursive")
+    endif()
+    set(LIZARDBYTE_COMMON_BUILD_TEST_SUPPORT ${_libvirtualdisplay_build_tests})
+    add_subdirectory(third-party/lizardbyte-common EXCLUDE_FROM_ALL)
+endif()
+if(_libvirtualdisplay_build_kwin_bridge AND TARGET lizardbyte_common)
+    set_property(TARGET lizardbyte_common PROPERTY POSITION_INDEPENDENT_CODE ON)
 endif()
 
 add_subdirectory(src)
 
-if(CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME AND BUILD_TESTS)
+if(_libvirtualdisplay_build_tests)
     enable_testing()
     add_subdirectory(tests)
 endif()

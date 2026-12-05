@@ -163,6 +163,7 @@ namespace {
     if (!hwnd) {
       return false;
     }
+    // Read the live Win32 environment, including host changes made through SetEnvironmentVariable.
     char force[8] {};
     if (GetEnvironmentVariableA("SUNSHINE_VHDR_FORCE", force, sizeof(force)) > 0 && force[0] == '1') {
       return true;

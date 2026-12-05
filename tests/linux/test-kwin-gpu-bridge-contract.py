@@ -30,11 +30,13 @@ def main() -> int:
     interposer_path = linux_root / "kwin_gpu_interposer.cpp"
     dropin_path = linux_root / "packaging" / "vibeshine-kwin-gpu.conf.in"
     login_dropin_path = linux_root / "packaging" / "vibeshine-login-kwin-gpu.conf.in"
+    project_cmake_path = linux_root.parent / "CMakeLists.txt"
     cmake_path = linux_root.parent / "src" / "driver" / "CMakeLists.txt"
 
     interposer = interposer_path.read_text(encoding="utf-8")
     dropin = dropin_path.read_text(encoding="utf-8")
     login_dropin = login_dropin_path.read_text(encoding="utf-8")
+    project_cmake = project_cmake_path.read_text(encoding="utf-8")
     cmake = cmake_path.read_text(encoding="utf-8")
 
     require_all(interposer, (
@@ -58,7 +60,7 @@ def main() -> int:
         "_ZN4KWin26GbmGraphicsBufferAllocatorC1EPNS_9DrmDeviceE",
         'readlink("/proc/self/exe"',
         '"/usr/bin/kwin_wayland"',
-        'unsetenv("LD_PRELOAD")',
+        'lizardbyte::common::unset_env("LD_PRELOAD")',
     ), interposer_path.name)
     require('extern "C" int drmGet' not in interposer,
             "bridge must not rewrite libdrm device identities")
@@ -89,7 +91,8 @@ def main() -> int:
         "Environment=KWIN_DISABLE_UDMABUF_IMPORT=1",
     ), login_dropin_path.name)
     require("ExecStart=" not in login_dropin, "login drop-in replaces the vendor KWin command")
-    require("BUILD_VIBESHINE_KWIN_GPU_BRIDGE" in cmake,
+    require("option(BUILD_VIBESHINE_KWIN_GPU_BRIDGE" in project_cmake
+            and "if(_libvirtualdisplay_build_kwin_bridge)" in cmake,
             "KWin bridge is not guarded by an explicit build option")
     require("plasma-login-kwin_wayland.service.d" in cmake,
             "KWin bridge is not installed for the Plasma login compositor")

@@ -41,17 +41,20 @@ its GPL SPDX licensing and provenance.
 
 ## Build
 
-The core library and unit tests build with CMake and a C++20 compiler:
+Initialize the shared dependencies before building the test suite or the optional KWin bridge:
 
-```powershell
-cmake -S . -B build -G Ninja -DBUILD_TESTS=ON
-cmake --build build -j 10
-.\build\tests\test_libvirtualdisplay.exe
+```sh
+git submodule update --init --recursive
+cmake -S . -B cmake-build-tests -G Ninja -DBUILD_TESTS=ON
+cmake --build cmake-build-tests --parallel
+ctest --test-dir cmake-build-tests --output-on-failure
 ```
 
-CMake fetches googletest automatically when no local source directory is
-provided. To use an existing checkout instead, pass
-`-DLIBVIRTUALDISPLAY_GOOGLETEST_SOURCE_DIR=<path-to-googletest>`.
+The test suite uses lizardbyte-common's pinned GoogleTest and shared test helpers.
+On Windows, use the MSYS2 UCRT64 shell for Ninja builds. With MSVC, configure
+with `-G "Visual Studio 17 2022" -A x64`, build with `--config Release`,
+and pass `-C Release` to CTest. Add `-DLIBVIRTUALDISPLAY_ENABLE_COVERAGE=ON`
+to instrument a GNU test build for coverage.
 
 On Linux, the same build also tests the connector broker, module installer,
 kernel-source contract, deterministic HDR EDID, and the public
@@ -59,6 +62,9 @@ kernel-source contract, deterministic HDR EDID, and the public
 out-of-tree DRM module derived from upstream VKMS; its source files retain the
 upstream SPDX identifiers. Service and installer assets live under
 `linux/packaging`.
+
+The optional KWin bridge (`-DBUILD_VIBESHINE_KWIN_GPU_BRIDGE=ON`) requires
+libdrm 2.4.127 or newer and the GBM development package.
 
 To build only the Windows driver, CLI, and runtime probe:
 

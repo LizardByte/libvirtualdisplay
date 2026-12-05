@@ -2,7 +2,7 @@
 #include "virtual_display/driver/display_identity.h"
 
 #include <cstring>
-#include <gtest/gtest.h>
+#include <lizardbyte/common/testing.h>
 #include <vector>
 
 namespace vdd = virtual_display::driver;

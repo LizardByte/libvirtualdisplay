@@ -3,8 +3,8 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
-#include <gtest/gtest.h>
 #include <limits>
+#include <lizardbyte/common/testing.h>
 #include <string_view>
 
 namespace vdd = virtual_display::driver;

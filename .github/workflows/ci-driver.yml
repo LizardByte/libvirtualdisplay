@@ -1,0 +1,211 @@
+---
+name: CI-Driver
+permissions: {}
+
+on:
+  workflow_call:
+    inputs:
+      commit:
+        type: string
+        default: ''
+      tag:
+        type: string
+        default: ''
+      version:
+        type: string
+        default: '0.0.0'
+    secrets:
+      VDD_SIGNING_CERT_PFX_BASE64:
+        required: false
+      VDD_SIGNING_CERT_PASSWORD:
+        required: false
+
+jobs:
+  package:
+    name: Windows WDK Package
+    runs-on: windows-2025-vs2026
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+
+      - name: Set up Windows Driver Kit
+        shell: pwsh
+        run: |
+          $installedRoots = 'HKLM:\SOFTWARE\Microsoft\Windows Kits\Installed Roots'
+          $kitRoot = (Get-ItemProperty -Path $installedRoots -Name KitsRoot10).KitsRoot10
+
+          function Find-UsableSdkVersion($root) {
+            $versions = Get-ChildItem -LiteralPath (Join-Path $root 'Lib') -Directory |
+              Where-Object { $_.Name -match '^\d+\.\d+\.\d+\.\d+$' } |
+              Sort-Object { [version]$_.Name } -Descending
+
+            foreach ($version in $versions.Name) {
+              $required = @(
+                'Include\wdf\umdf\2.25'
+                'Lib\wdf\umdf\x64\2.25\WdfDriverStubUm.lib'
+                "Lib\$version\um\x64\iddcx\1.10\IddCxStub.lib"
+              )
+              if (-not ($required | Where-Object { -not (Test-Path -LiteralPath (Join-Path $root $_)) })) {
+                return $version
+              }
+            }
+          }
+
+          $sdkVersion = Find-UsableSdkVersion $kitRoot
+          if (-not $sdkVersion) {
+            winget install --id Microsoft.WindowsWDK.10.0.26100 --exact --silent `
+              --accept-package-agreements --accept-source-agreements --disable-interactivity
+            $sdkVersion = Find-UsableSdkVersion $kitRoot
+          }
+          if (-not $sdkVersion) {
+            throw 'Unable to find Windows Driver Kit with UMDF 2.25 and IddCx 1.10.'
+          }
+          "WindowsSdkDir=$kitRoot" >> $env:GITHUB_ENV
+          "WindowsSDKVersion=$sdkVersion" >> $env:GITHUB_ENV
+
+      - name: Configure Windows driver
+        shell: pwsh
+        env:
+          PACKAGE_VERSION: ${{ inputs.version }}
+        run: >-
+          cmake -S . -B cmake-build-driver
+          -G "Visual Studio 18 2026"
+          -A "x64,version=$env:WindowsSDKVersion"
+          -DBUILD_TESTS=OFF
+          -DBUILD_SUNSHINE_VIRTUAL_DISPLAY_DRIVER=ON
+          -DBUILD_VIRTUALDISPLAY_TOOLS=ON
+          -DBUILD_VIRTUALDISPLAY_PROBE=ON
+          "-DLIBVIRTUALDISPLAY_PACKAGE_VERSION=$env:PACKAGE_VERSION"
+
+      - name: Build Windows driver and tools
+        shell: pwsh
+        run: cmake --build cmake-build-driver --config Release --parallel
+
+      - name: Sign release driver catalog
+        if: inputs.tag != ''
+        id: signing
+        shell: pwsh
+        env:
+          VDD_SIGNING_CERT_PFX_BASE64: ${{ secrets.VDD_SIGNING_CERT_PFX_BASE64 }}
+          VDD_SIGNING_CERT_PASSWORD: ${{ secrets.VDD_SIGNING_CERT_PASSWORD }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:VDD_SIGNING_CERT_PFX_BASE64)) {
+            throw 'VDD_SIGNING_CERT_PFX_BASE64 is required for release driver catalog signing.'
+          }
+          if ([string]::IsNullOrWhiteSpace($env:VDD_SIGNING_CERT_PASSWORD)) {
+            throw 'VDD_SIGNING_CERT_PASSWORD is required for release driver catalog signing.'
+          }
+
+          $pfx = Join-Path $env:RUNNER_TEMP 'driver-signing.pfx'
+          try {
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:VDD_SIGNING_CERT_PFX_BASE64))
+            $password = ConvertTo-SecureString $env:VDD_SIGNING_CERT_PASSWORD -AsPlainText -Force
+            $store = 'Cert:\CurrentUser\My'
+            $certificate = Import-PfxCertificate -FilePath $pfx -CertStoreLocation $store -Password $password
+          } finally {
+            if (Test-Path -LiteralPath $pfx) {
+              Remove-Item -LiteralPath $pfx -Force
+            }
+          }
+          if (-not $certificate.HasPrivateKey) {
+            throw 'Imported driver signing certificate has no private key.'
+          }
+
+          $kitsBin = Join-Path $env:WindowsSdkDir "bin\$env:WindowsSDKVersion"
+          $signtool = Join-Path $kitsBin 'x64\signtool.exe'
+          $driverBuild = 'cmake-build-driver/src/driver/windows_driver/Release/driver-package'
+          $catalog = Join-Path $driverBuild 'sunshinevirtualdisplaydriver.cat'
+          & $signtool sign /fd SHA256 /sha1 $certificate.Thumbprint $catalog
+          if ($LASTEXITCODE -ne 0) {
+            throw "signtool sign failed with exit code $LASTEXITCODE"
+          }
+
+          $verifyOutput = & $signtool verify /pa $catalog 2>&1
+          $verifyExitCode = $LASTEXITCODE
+          $verifyText = ($verifyOutput | ForEach-Object { [string]$_ }) -join "`n"
+          $untrustedRoot = 'terminated in a root\s+certificate which is not trusted'
+          if ($verifyExitCode -ne 0 -and $verifyText -notmatch $untrustedRoot) {
+            throw "signtool verify failed with exit code $verifyExitCode`n$verifyText"
+          }
+          $verifyText
+
+          $cer = Join-Path $env:RUNNER_TEMP 'SunshineVirtualDisplayDriver.cer'
+          Export-Certificate -Cert $certificate -FilePath $cer | Out-Null
+          "certificate=$cer" >> $env:GITHUB_OUTPUT
+          "thumbprint=$($certificate.Thumbprint)" >> $env:GITHUB_OUTPUT
+          # The self-signed chain may not be trusted on the runner.
+          exit 0
+
+      - name: Package driver and tools
+        shell: pwsh
+        run: cpack --config cmake-build-driver/CPackConfig.cmake -C Release -B _artifacts
+
+      - name: Attach release certificate and write evidence
+        if: inputs.tag != ''
+        shell: pwsh
+        env:
+          PACKAGE_TAG: ${{ inputs.tag }}
+          PACKAGE_VERSION: ${{ inputs.version }}
+          PACKAGE_COMMIT: ${{ inputs.commit }}
+          SIGNER_CERTIFICATE: ${{ steps.signing.outputs.certificate }}
+          SIGNER_THUMBPRINT: ${{ steps.signing.outputs.thumbprint }}
+        run: |
+          $packages = @(Get-ChildItem -LiteralPath _artifacts -Filter 'libvirtualdisplay-*-windows-x64.zip' -File)
+          if ($packages.Count -ne 1) {
+            throw "Expected exactly one release package, found $($packages.Count)."
+          }
+          $package = $packages[0]
+          $extractRoot = Join-Path $env:RUNNER_TEMP 'libvirtualdisplay-release-package'
+          Expand-Archive -LiteralPath $package.FullName -DestinationPath $extractRoot
+          $packageRoot = Get-ChildItem -LiteralPath $extractRoot -Directory | Select-Object -First 1
+          $driverDirectory = Join-Path $packageRoot.FullName 'driver'
+          if (-not (Test-Path -LiteralPath $driverDirectory -PathType Container)) {
+            throw 'Release package driver directory was not found.'
+          }
+          Copy-Item -LiteralPath $env:SIGNER_CERTIFICATE -Destination $driverDirectory
+          Compress-Archive -Path (Join-Path $extractRoot '*') -DestinationPath $package.FullName -Force
+
+          $hash = (Get-FileHash -LiteralPath $package.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          $evidence = [ordered] @{
+            tag = $env:PACKAGE_TAG
+            commit_sha = $env:PACKAGE_COMMIT
+            package = $package.Name
+            package_sha256 = $hash
+            package_size = (Get-Item -LiteralPath $package.FullName).Length
+            windows_sdk_version = $env:WindowsSDKVersion
+            wdk_umdf_version = '2.25'
+            signing = [ordered] @{
+              channel = 'self-signed'
+              certificate_thumbprint = $env:SIGNER_THUMBPRINT
+            }
+            driver_catalog = 'self-signed'
+          }
+          $evidencePath = Join-Path '_artifacts' "libvirtualdisplay-$env:PACKAGE_VERSION-evidence.json"
+          $evidence | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $evidencePath -Encoding utf8
+
+          @(
+            'CI-built libvirtualdisplay package.'
+            ''
+            ('This package was built by GitHub Actions from ' + '`' + $env:PACKAGE_COMMIT + '`.')
+            ''
+            'Driver package signing model: self-signed catalog.'
+            ''
+            ('Driver catalog certificate thumbprint: ' + '`' + $env:SIGNER_THUMBPRINT + '`.')
+            ''
+            "Package SHA256: $hash"
+          ) | Set-Content -LiteralPath _artifacts/release-notes.md -Encoding utf8
+
+      - name: Upload Windows package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: libvirtualdisplay-windows-x64
+          path: |
+            _artifacts/libvirtualdisplay-*-windows-x64.zip
+            _artifacts/libvirtualdisplay-*-evidence.json
+            _artifacts/release-notes.md
+          if-no-files-found: error

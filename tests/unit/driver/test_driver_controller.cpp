@@ -5,7 +5,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <future>
-#include <gtest/gtest.h>
+#include <lizardbyte/common/testing.h>
 #include <mutex>
 #include <string>
 #include <string_view>

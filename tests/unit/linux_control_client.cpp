@@ -4,7 +4,7 @@
 
   #include <chrono>
   #include <cstring>
-  #include <gtest/gtest.h>
+  #include <lizardbyte/common/testing.h>
   #include <string>
   #include <sys/socket.h>
   #include <sys/un.h>

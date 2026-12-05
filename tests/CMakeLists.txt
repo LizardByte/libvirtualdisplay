@@ -1,20 +1,7 @@
 include(GoogleTest)
 
-set(INSTALL_GTEST OFF)
-set(INSTALL_GMOCK OFF)
-# GoogleTest defines this cache option with a lowercase name.
-set(gtest_force_shared_crt ON CACHE BOOL "Always use msvcrt.dll" FORCE)  # cmake-lint: disable=C0103
-set(LIBVIRTUALDISPLAY_GOOGLETEST_SOURCE_DIR "" CACHE PATH "Optional local googletest source directory")
-
-if(LIBVIRTUALDISPLAY_GOOGLETEST_SOURCE_DIR AND EXISTS "${LIBVIRTUALDISPLAY_GOOGLETEST_SOURCE_DIR}/CMakeLists.txt")
-    add_subdirectory("${LIBVIRTUALDISPLAY_GOOGLETEST_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/googletest")
-else()
-    include(FetchContent)
-    FetchContent_Declare(
-            googletest
-            GIT_REPOSITORY https://github.com/google/googletest.git
-            GIT_TAG 52eb8108c5bdec04579160ae17225d66034bd723) # v1.17.0
-    FetchContent_MakeAvailable(googletest)
+if(NOT TARGET lizardbyte::test_support)
+    message(FATAL_ERROR "libvirtualdisplay tests require lizardbyte::test_support")
 endif()
 
 file(GLOB_RECURSE TEST_SOURCES CONFIGURE_DEPENDS
@@ -29,6 +16,7 @@ endif()
 target_link_libraries(test_libvirtualdisplay
         PRIVATE
         gmock_main
+        lizardbyte::test_support
         libvirtualdisplay::driver)
 if(TARGET gen_driver_inf)
     add_dependencies(test_libvirtualdisplay gen_driver_inf)
@@ -63,7 +51,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         pkg_check_modules(LIBVIRTUALDISPLAY_TEST_KWIN REQUIRED IMPORTED_TARGET libdrm gbm)
         add_executable(test_kwin_gpu_routing "${PROJECT_SOURCE_DIR}/tests/linux/test-kwin-gpu-routing.cpp")
         target_link_libraries(test_kwin_gpu_routing PRIVATE
-                PkgConfig::LIBVIRTUALDISPLAY_TEST_KWIN ${CMAKE_DL_LIBS})
+                PkgConfig::LIBVIRTUALDISPLAY_TEST_KWIN lizardbyte::common ${CMAKE_DL_LIBS})
         add_test(NAME linux_kwin_gpu_routing COMMAND test_kwin_gpu_routing)
         get_target_property(_kwin_bridge_definitions vibeshine_kwin_gpu COMPILE_DEFINITIONS)
         if("${_kwin_bridge_definitions}" MATCHES "VIBESHINE_KWIN_NATIVE_ALLOCATOR=1")
@@ -75,6 +63,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
                     ${_kwin_bridge_definitions})
             target_link_libraries(test_kwin_gpu_routing_native PRIVATE
                     PkgConfig::LIBVIRTUALDISPLAY_TEST_KWIN
+                    lizardbyte::common
                     Qt6::Core "${LIBVIRTUALDISPLAY_KWIN_LIBRARY}" Threads::Threads ${CMAKE_DL_LIBS})
             add_test(NAME linux_kwin_gpu_routing_native COMMAND test_kwin_gpu_routing_native)
             pkg_check_modules(LIBVIRTUALDISPLAY_TEST_EGL REQUIRED IMPORTED_TARGET egl epoxy)
@@ -85,6 +74,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
             target_compile_definitions(test_kwin_native_allocation PRIVATE ${_kwin_bridge_definitions})
             target_link_libraries(test_kwin_native_allocation PRIVATE
                     PkgConfig::LIBVIRTUALDISPLAY_TEST_KWIN PkgConfig::LIBVIRTUALDISPLAY_TEST_EGL
+                    lizardbyte::common
                     Qt6::Core "${LIBVIRTUALDISPLAY_KWIN_LIBRARY}" ${CMAKE_DL_LIBS})
             add_test(NAME linux_kwin_native_allocation COMMAND test_kwin_native_allocation)
             set_tests_properties(linux_kwin_native_allocation PROPERTIES SKIP_RETURN_CODE 77 LABELS "integration;gpu")

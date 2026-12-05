@@ -1,7 +1,7 @@
 #include "virtual_display/driver/windows_driver_state.h"
 
 #include <cstdint>
-#include <gtest/gtest.h>
+#include <lizardbyte/common/testing.h>
 #include <vector>
 
 namespace vdd = virtual_display::driver;

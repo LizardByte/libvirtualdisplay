@@ -2,7 +2,7 @@
 
 #ifdef __linux__
 
-  #include <gtest/gtest.h>
+  #include <lizardbyte/common/testing.h>
   #include <vibeshine_drm_change.h>
   #include <vibeshine_drm_present.h>
   #include <vibeshine_drm_vrr.h>

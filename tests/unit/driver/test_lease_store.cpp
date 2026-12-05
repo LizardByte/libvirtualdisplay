@@ -3,8 +3,8 @@
 
 #include <algorithm>
 #include <cstring>
-#include <gtest/gtest.h>
 #include <limits>
+#include <lizardbyte/common/testing.h>
 #include <string>
 #include <string_view>
 

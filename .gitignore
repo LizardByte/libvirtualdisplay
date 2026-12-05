@@ -4,6 +4,7 @@
 # Build outputs
 build/
 build-*/
+cmake-build-*/
 
 # Generated Linux DRM module build outputs.
 /linux/vibeshine-drm/*.o

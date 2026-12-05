@@ -2,8 +2,8 @@
 
 #include <cstring>
 #include <future>
-#include <gtest/gtest.h>
 #include <limits>
+#include <lizardbyte/common/testing.h>
 
 namespace vdd = virtual_display::driver;
 
@@ -21,7 +21,7 @@ namespace {
     std::shared_ptr<int> destroyed_;
   };
 
-  class FrameRingLifetimeTest: public testing::Test {
+  class FrameRingLifetimeTest: public BaseTest {
   protected:
     std::chrono::steady_clock::time_point now {std::chrono::seconds {100}};
     vdd::DisplayStore store {2, 2};
