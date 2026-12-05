@@ -1,6 +1,7 @@
 #pragma once
 
 #include "virtual_display/driver/display_defaults.h"
+#include "virtual_display/driver/display_types.h"
 
 #include <algorithm>
 #include <array>
@@ -39,26 +40,14 @@ namespace virtual_display::driver {
   inline constexpr std::uint16_t kProtocolVersionPatch = 0;
   inline constexpr std::uint16_t kMinimumCompatibleProtocolVersionMinor = 6;
 
-  inline constexpr std::uint32_t kDisplayNameChars = 32;
   inline constexpr std::uint32_t kDefaultLeaseTimeoutMs = 10'000;
   inline constexpr std::uint32_t kMinLeaseTimeoutMs = 3'000;
   inline constexpr std::uint32_t kMaxLeaseTimeoutMs = 300'000;
   inline constexpr std::uint64_t kMinOpaqueLeaseId = 0x6000000000000000ull;
   inline constexpr std::size_t kOwnerCapabilityBytes = 32;
 
-  inline constexpr std::uint32_t kMinWidth = 320;
-  inline constexpr std::uint32_t kMinHeight = 200;
-  inline constexpr std::uint32_t kMaxWidth = 7680;
-  inline constexpr std::uint32_t kMaxHeight = 4320;
   inline constexpr std::uint32_t kMinRefreshRateMilliHz = 1;
   inline constexpr std::uint32_t kMaxRefreshRateMilliHz = (std::numeric_limits<std::uint32_t>::max)();
-  inline constexpr std::uint32_t kDefaultPhysicalWidthMillimeters = 600;
-  inline constexpr std::uint32_t kDefaultPhysicalHeightMillimeters = 340;
-  inline constexpr std::uint32_t kMinPhysicalSizeMillimeters = 10;
-  inline constexpr std::uint32_t kMaxPhysicalSizeMillimeters = 2550;
-  inline constexpr std::uint32_t kDefaultHdrMaxLuminanceNits = 1000;
-  inline constexpr std::uint32_t kMinHdrMaxLuminanceNits = 400;
-  inline constexpr std::uint32_t kMaxHdrMaxLuminanceNits = 2000;
   inline constexpr std::uint32_t kCreateTemporaryDisplayFlagEphemeralIdentity = 0x00000001u;
   // Windows producer 3.8+: keep only the requested width/height in the catalog.
   // This is immutable for the temporary display lifetime; zero preserves defaults.
@@ -192,13 +181,6 @@ namespace virtual_display::driver {
     return version.api_namespace == kApiNamespaceGuid &&
            version.major == kProtocolVersionMajor && version.minor >= 8;
   }
-
-  struct AdapterLuid {
-    std::uint32_t low_part {};
-    std::int32_t high_part {};
-
-    friend constexpr bool operator==(const AdapterLuid &lhs, const AdapterLuid &rhs) = default;
-  };
 
   struct CreateTemporaryDisplayRequest {
     Guid api_namespace {kApiNamespaceGuid};
@@ -340,12 +322,6 @@ namespace virtual_display::driver {
     std::uint32_t entry_count {};
     std::uint32_t reserved {};
     DisplayStateEntry entries[kMaxDisplayStateEntries] {};
-  };
-
-  struct DisplayMode {
-    std::uint32_t width {};
-    std::uint32_t height {};
-    std::uint32_t refresh_rate_millihz {};
   };
 
   struct DisplayManifestProfile {

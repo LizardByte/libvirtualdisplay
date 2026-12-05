@@ -26,6 +26,13 @@ if(WIN32)
     target_link_libraries(${MODULE} PRIVATE setupapi d3d11 dxgi onecore)
 endif()
 
+if(APPLE)
+    # The CGVirtualDisplay backend. Its Objective-C++ file keeps the private API out of the C++ headers.
+    target_sources(${MODULE} PRIVATE macos_display_system.mm)
+    set_source_files_properties(macos_display_system.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    target_link_libraries(${MODULE} PRIVATE "-framework CoreGraphics" "-framework Foundation" "-framework IOKit")
+endif()
+
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_executable(virtualdisplay_vkms_peercred
             "${_LIBVIRTUALDISPLAY_LINUX_ROOT}/vkms_peercred.cpp")
