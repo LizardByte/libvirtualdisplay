@@ -28,6 +28,7 @@ static const unsigned char virtualdisplay_drm_hdr_edid[] = {
   0x00, 0x00, 0x00, 0xde,
 };
 /* clang-format on */
-static const unsigned int virtualdisplay_drm_hdr_edid_len = sizeof(virtualdisplay_drm_hdr_edid);
+static const unsigned int virtualdisplay_drm_hdr_edid_len =
+	sizeof(virtualdisplay_drm_hdr_edid);
 
 #endif

@@ -83,7 +83,8 @@ def header(edid: bytes) -> str:
         + "\n".join(rows)
         + "\n};\n"
         "/* clang-format on */\n"
-        "static const unsigned int virtualdisplay_drm_hdr_edid_len = sizeof(virtualdisplay_drm_hdr_edid);\n\n"
+        "static const unsigned int virtualdisplay_drm_hdr_edid_len =\n"
+        "\tsizeof(virtualdisplay_drm_hdr_edid);\n\n"
         "#endif\n"
     )
 
