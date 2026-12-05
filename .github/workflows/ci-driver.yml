@@ -20,9 +20,6 @@ on:
       release_commit:
         type: string
         required: true
-      release_tag:
-        type: string
-        required: true
       release_version:
         type: string
         required: true
@@ -149,7 +146,6 @@ jobs:
           signing-account-name: ${{ inputs.azure_signing_account }}
 
       - name: Validate driver signature and export public certificate
-        id: signing
         shell: pwsh
         env:
           DRIVER_CATALOG: ${{ steps.driver_catalog.outputs.path }}
@@ -163,49 +159,17 @@ jobs:
 
           $cer = Join-Path $env:DRIVER_PACKAGE 'SunshineVirtualDisplayDriver.cer'
           Export-Certificate -Cert $signature.SignerCertificate -FilePath $cer | Out-Null
-          "thumbprint=$($signature.SignerCertificate.Thumbprint)" >> $env:GITHUB_OUTPUT
 
       - name: Package driver and tools
         shell: pwsh
-        run: cpack --config cmake-build-driver/CPackConfig.cmake -C Release -B _artifacts
-
-      - name: Write release evidence
-        if: inputs.publish_release == 'true'
-        shell: pwsh
-        env:
-          PACKAGE_TAG: ${{ inputs.release_tag }}
-          PACKAGE_VERSION: ${{ inputs.release_version }}
-          PACKAGE_COMMIT: ${{ inputs.release_commit }}
-          SIGNER_THUMBPRINT: ${{ steps.signing.outputs.thumbprint }}
-        run: |
-          $packages = @(Get-ChildItem -LiteralPath _artifacts -Filter 'libvirtualdisplay-*-windows-x64.zip' -File)
-          if ($packages.Count -ne 1) {
-            throw "Expected exactly one release package, found $($packages.Count)."
-          }
-          $package = $packages[0]
-          $hash = (Get-FileHash -LiteralPath $package.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-          $evidence = [ordered] @{
-            tag = $env:PACKAGE_TAG
-            commit_sha = $env:PACKAGE_COMMIT
-            package = $package.Name
-            package_sha256 = $hash
-            package_size = (Get-Item -LiteralPath $package.FullName).Length
-            windows_sdk_version = $env:WindowsSDKVersion
-            wdk_umdf_version = '2.25'
-            signing = [ordered] @{
-              channel = 'azure-trusted-signing'
-              certificate_thumbprint = $env:SIGNER_THUMBPRINT
-            }
-            driver_catalog = 'azure-trusted-signing'
-          }
-          $evidencePath = Join-Path '_artifacts' "libvirtualdisplay-$env:PACKAGE_VERSION-evidence.json"
-          $evidence | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $evidencePath -Encoding utf8
+        run: >-
+          cpack --config cmake-build-driver/CPackConfig.cmake
+          -C Release -B artifacts
+          -D CPACK_PACKAGE_FILE_NAME=libvirtualdisplay-Windows-AMD64-driver
 
       - name: Upload Windows package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
-          name: libvirtualdisplay-windows-x64
-          path: |
-            _artifacts/libvirtualdisplay-*-windows-x64.zip
-            _artifacts/libvirtualdisplay-*-evidence.json
+          name: windows-driver-package
+          path: artifacts/libvirtualdisplay-Windows-AMD64-driver.zip
           if-no-files-found: error

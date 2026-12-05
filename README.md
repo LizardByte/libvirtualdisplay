@@ -97,12 +97,6 @@ The ZIP contains:
 - `vulkan-layer/VkLayer_sunshine_hdr.dll` and `vulkan-layer/VkLayer_sunshine_hdr.json`
 - `README.md` and `LICENSE`
 
-Successful builds on `master` create a draft GitHub release containing the
-Windows x64 ZIP and its release evidence. The driver catalog is signed using
-Azure Trusted Signing, and the ZIP includes the public signing certificate.
-
-Production driver releases must satisfy the gates in
-`docs/release-validation.md` before they are treated as supported builds.
 Support traces and Event Log capture should follow
 `docs/support-diagnostics.md`.
 
