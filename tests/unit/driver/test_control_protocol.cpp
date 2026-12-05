@@ -4,7 +4,7 @@
 #include "virtual_display/driver/windows_control_protocol.h"
 
 #include <cstring>
-#include <gtest/gtest.h>
+#include <lizardbyte/common/testing.h>
 #include <set>
 #include <string>
 #include <string_view>

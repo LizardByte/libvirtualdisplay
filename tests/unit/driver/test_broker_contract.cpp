@@ -3,7 +3,7 @@
 
 #include <algorithm>
 #include <cstring>
-#include <gtest/gtest.h>
+#include <lizardbyte/common/testing.h>
 #include <string>
 
 namespace vdd = virtual_display::driver;

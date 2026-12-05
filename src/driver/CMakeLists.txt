@@ -10,6 +10,11 @@ add_library(${MODULE_ALIAS} ALIAS ${MODULE})
 target_include_directories(${MODULE} PUBLIC include)
 target_compile_features(${MODULE} PUBLIC cxx_std_20)
 
+if(_libvirtualdisplay_build_tests AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    target_compile_options(${MODULE} PRIVATE --coverage -O0 -g)
+    target_link_options(${MODULE} INTERFACE --coverage)
+endif()
+
 option(LIBVIRTUALDISPLAY_ENABLE_FRAME_TRANSPORT
         "Enable the experimental IddCx frame-push producer and registration IOCTLs" OFF)
 if(LIBVIRTUALDISPLAY_ENABLE_FRAME_TRANSPORT)
@@ -29,16 +34,12 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_compile_features(vibeshine_vkms_peercred PRIVATE cxx_std_20)
 endif()
 
-option(BUILD_VIBESHINE_KWIN_GPU_BRIDGE
-        "Build and install the KWin GPU-association bridge for Vibeshine DRM" OFF)
-
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND BUILD_VIBESHINE_KWIN_GPU_BRIDGE AND
-        NOT SUNSHINE_BUILD_APPIMAGE AND NOT SUNSHINE_BUILD_FLATPAK)
+if(_libvirtualdisplay_build_kwin_bridge)
     # Associate the display-only virtual KMS node with KWin's NVIDIA renderer
     # so GBM allocates scanout on the GPU rather than through kms_swrast.
     find_package(PkgConfig REQUIRED)
     include(GNUInstallDirs)
-    pkg_check_modules(LIBVIRTUALDISPLAY_KWIN_DRM REQUIRED IMPORTED_TARGET libdrm)
+    pkg_check_modules(LIBVIRTUALDISPLAY_KWIN_DRM REQUIRED IMPORTED_TARGET libdrm>=2.4.127)
     pkg_check_modules(LIBVIRTUALDISPLAY_KWIN_GBM REQUIRED IMPORTED_TARGET gbm)
 
     add_library(vibeshine_kwin_gpu SHARED
@@ -49,6 +50,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND BUILD_VIBESHINE_KWIN_GPU_BRIDGE AND
     target_link_libraries(vibeshine_kwin_gpu PRIVATE
             PkgConfig::LIBVIRTUALDISPLAY_KWIN_DRM
             PkgConfig::LIBVIRTUALDISPLAY_KWIN_GBM
+            lizardbyte::common
             ${CMAKE_DL_LIBS})
 
     # New KWin allocators need a software-allocation scope as well as GBM
@@ -216,7 +218,6 @@ if(WIN32 AND BUILD_VIRTUALDISPLAY_TOOLS)
     add_executable(alttab_stress "${PROJECT_SOURCE_DIR}/tools/alttab_stress.cpp")
     target_link_libraries(alttab_stress PRIVATE libvirtualdisplay::driver advapi32 d3d11 dxgi)
     target_compile_features(alttab_stress PRIVATE cxx_std_20)
-    install(TARGETS alttab_stress RUNTIME DESTINATION tools)
     list(APPEND _libvirtualdisplay_tool_targets alttab_stress)
 endif()
 

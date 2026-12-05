@@ -1,7 +1,7 @@
 #include "virtual_display/driver/edid.h"
 
 #include <cmath>
-#include <gtest/gtest.h>
+#include <lizardbyte/common/testing.h>
 
 namespace vdd = virtual_display::driver;
 

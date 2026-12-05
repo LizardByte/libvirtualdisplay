@@ -2,8 +2,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <gtest/gtest.h>
 #include <limits>
+#include <lizardbyte/common/testing.h>
 #include <span>
 #include <vector>
 

@@ -1,7 +1,7 @@
 #include "virtual_display/driver/frame_ring_server.h"
 
 #include <cstring>
-#include <gtest/gtest.h>
+#include <lizardbyte/common/testing.h>
 
 namespace vdd = virtual_display::driver;
 
@@ -16,7 +16,7 @@ namespace {
     }
   };
 
-  class FrameRingServerTest: public testing::Test {
+  class FrameRingServerTest: public BaseTest {
   protected:
     std::chrono::steady_clock::time_point now {std::chrono::seconds {200}};
     vdd::DisplayStore store {2, 2};

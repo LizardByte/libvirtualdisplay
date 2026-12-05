@@ -4,11 +4,11 @@
 #include <cerrno>
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <dlfcn.h>
 #include <fcntl.h>
 #include <gbm.h>
+#include <lizardbyte/common/env.h>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -135,12 +135,18 @@ namespace {
            std::tie(right.domain, right.bus, right.dev, right.func);
   }
 
+  /**
+   * @brief Find the NVIDIA renderer, honoring the configured PCI address when set.
+   * @param devices Enumerated DRM devices.
+   * @param count Number of enumerated devices.
+   * @return The selected device, or nullptr when it cannot be selected unambiguously.
+   */
   drmDevicePtr select_render_device(drmDevicePtr devices[], const int count) {
-    const auto *configured_value = std::getenv(kRenderPciEnvironment.data());
-    const auto configured = configured_value && *configured_value ?
-                              parse_pci_device(configured_value) :
+    const auto configured_value = lizardbyte::common::get_env(kRenderPciEnvironment.data());
+    const auto configured = !configured_value.empty() ?
+                              parse_pci_device(configured_value.c_str()) :
                               std::optional<drmPciBusInfo> {};
-    if (configured_value && *configured_value && !configured) {
+    if (!configured_value.empty() && !configured) {
       if (!ambiguous_gpu_logged.exchange(true, std::memory_order_relaxed)) {
         constexpr char message[] =
           "[vibeshine-kwin-gpu] invalid VIBESHINE_KWIN_RENDER_PCI; refusing virtual GPU association\n";
@@ -260,8 +266,8 @@ namespace {
     native_hooks_enabled.store(native_supported, std::memory_order_release);
     hooks_enabled.store((legacy_allocator && !native_allocator) || native_supported, std::memory_order_release);
     // Always clear the preload, including when the native KMS allocator wins.
-    (void) unsetenv("LD_PRELOAD");
-    (void) unsetenv(kPreloadActiveEnvironment.data());
+    (void) lizardbyte::common::unset_env("LD_PRELOAD");
+    (void) lizardbyte::common::unset_env(kPreloadActiveEnvironment.data());
     if (!hooks_enabled.load(std::memory_order_acquire)) {
       (void) native_allocator_runtime_compatible(true);
       constexpr char message[] =
@@ -270,8 +276,12 @@ namespace {
     }
   }
 
+  /**
+   * @brief Enable allocator routing when KWin starts with the preload configured.
+   */
   __attribute__((constructor)) void stop_kwin_preload_inheritance() {
-    if (!std::getenv(kPreloadActiveEnvironment.data()) || !running_inside_kwin()) {
+    std::string preload_active;
+    if (!lizardbyte::common::get_env(kPreloadActiveEnvironment.data(), preload_active) || !running_inside_kwin()) {
       return;
     }
     configure_allocator_routing(dlsym);

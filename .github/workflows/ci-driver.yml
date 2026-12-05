@@ -1,0 +1,206 @@
+---
+name: CI-Driver
+permissions: {}
+
+on:
+  workflow_call:
+    inputs:
+      azure_signing_account:
+        type: string
+        default: ''
+      azure_signing_cert_profile:
+        type: string
+        default: ''
+      azure_signing_endpoint:
+        type: string
+        default: ''
+      publish_release:
+        type: string
+        required: true
+      release_commit:
+        type: string
+        required: true
+      release_version:
+        type: string
+        required: true
+    secrets:
+      AZURE_CLIENT_ID:
+        required: false
+      AZURE_CLIENT_SECRET:
+        required: false
+      AZURE_TENANT_ID:
+        required: false
+
+env:
+  DRIVER_PACKAGE: cmake-build-driver/src/driver/windows_driver/Release/driver-package
+  WINDOWS_ARCHIVE_NAME: libvirtualdisplay-Windows-AMD64-driver
+
+jobs:
+  package:
+    name: Windows WDK Package
+    runs-on: windows-2025-vs2026
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ inputs.release_commit }}
+          persist-credentials: false
+
+      - name: Set up Windows Driver Kit
+        shell: pwsh
+        run: |
+          $installedRoots = 'HKLM:\SOFTWARE\Microsoft\Windows Kits\Installed Roots'
+          $kitRoot = (Get-ItemProperty -Path $installedRoots -Name KitsRoot10).KitsRoot10
+
+          function Find-UsableSdkVersion($root) {
+            $versions = Get-ChildItem -LiteralPath (Join-Path $root 'Lib') -Directory |
+              Where-Object { $_.Name -match '^\d+\.\d+\.\d+\.\d+$' } |
+              Sort-Object { [version]$_.Name } -Descending
+
+            foreach ($version in $versions.Name) {
+              $required = @(
+                'Include\wdf\umdf\2.25'
+                'Lib\wdf\umdf\x64\2.25\WdfDriverStubUm.lib'
+                "Lib\$version\um\x64\iddcx\1.10\IddCxStub.lib"
+              )
+              if (-not ($required | Where-Object { -not (Test-Path -LiteralPath (Join-Path $root $_)) })) {
+                return $version
+              }
+            }
+          }
+
+          $sdkVersion = Find-UsableSdkVersion $kitRoot
+          if (-not $sdkVersion) {
+            winget install --id Microsoft.WindowsWDK.10.0.26100 --exact --silent `
+              --accept-package-agreements --accept-source-agreements --disable-interactivity
+            $sdkVersion = Find-UsableSdkVersion $kitRoot
+          }
+          if (-not $sdkVersion) {
+            throw 'Unable to find Windows Driver Kit with UMDF 2.25 and IddCx 1.10.'
+          }
+          "WindowsSdkDir=$kitRoot" >> $env:GITHUB_ENV
+          "WindowsSDKVersion=$sdkVersion" >> $env:GITHUB_ENV
+
+      - name: Configure Windows driver
+        shell: pwsh
+        env:
+          PACKAGE_VERSION: ${{ inputs.release_version }}
+        run: >-
+          cmake -S . -B cmake-build-driver
+          -G "Visual Studio 18 2026"
+          -A "x64,version=$env:WindowsSDKVersion"
+          -DBUILD_TESTS=OFF
+          -DBUILD_SUNSHINE_VIRTUAL_DISPLAY_DRIVER=ON
+          -DBUILD_VIRTUALDISPLAY_TOOLS=ON
+          -DBUILD_VIRTUALDISPLAY_PROBE=ON
+          "-DLIBVIRTUALDISPLAY_PACKAGE_VERSION=$env:PACKAGE_VERSION"
+
+      - name: Build Windows driver and tools
+        shell: pwsh
+        run: cmake --build cmake-build-driver --config Release --parallel
+
+      - name: Locate Windows driver catalog
+        id: driver_catalog
+        shell: pwsh
+        run: |
+          $catalog = Resolve-Path -LiteralPath (Join-Path $env:DRIVER_PACKAGE 'sunshinevirtualdisplaydriver.cat')
+          "path=$($catalog.Path)" >> $env:GITHUB_OUTPUT
+
+      - name: Sign CI driver catalog with a local test certificate
+        if: inputs.publish_release != 'true'
+        shell: pwsh
+        env:
+          DRIVER_CATALOG: ${{ steps.driver_catalog.outputs.path }}
+        run: |
+          $certificate = New-SelfSignedCertificate `
+            -Subject 'CN=libvirtualdisplay CI Test Driver Signing' `
+            -Type CodeSigningCert `
+            -CertStoreLocation 'Cert:\CurrentUser\My' `
+            -KeyAlgorithm RSA `
+            -KeyLength 3072 `
+            -KeyUsage DigitalSignature `
+            -HashAlgorithm SHA256 `
+            -NotAfter (Get-Date).AddDays(7)
+          try {
+            $kitsBin = Join-Path $env:WindowsSdkDir "bin\$env:WindowsSDKVersion"
+            $signtool = Join-Path $kitsBin 'x64\signtool.exe'
+            & $signtool sign /fd SHA256 /sha1 $certificate.Thumbprint /s My $env:DRIVER_CATALOG
+            if ($LASTEXITCODE -ne 0) {
+              throw "signtool sign failed with exit code $LASTEXITCODE"
+            }
+          } finally {
+            Remove-Item -LiteralPath "Cert:\CurrentUser\My\$($certificate.Thumbprint)" -Force
+          }
+
+      - name: Sign release driver catalog with Azure Trusted Signing
+        if: inputs.publish_release == 'true'
+        uses: azure/trusted-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82  # v2.0.0
+        with:
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          certificate-profile-name: ${{ inputs.azure_signing_cert_profile }}
+          endpoint: ${{ inputs.azure_signing_endpoint }}
+          files: ${{ steps.driver_catalog.outputs.path }}
+          signing-account-name: ${{ inputs.azure_signing_account }}
+
+      - name: Validate driver signature and export public certificate
+        shell: pwsh
+        env:
+          DRIVER_CATALOG: ${{ steps.driver_catalog.outputs.path }}
+          PUBLISH_RELEASE: ${{ inputs.publish_release }}
+        run: |
+          $signature = Get-AuthenticodeSignature -LiteralPath $env:DRIVER_CATALOG
+          if (!$signature.SignerCertificate -or
+              ($env:PUBLISH_RELEASE -eq 'true' -and $signature.Status -ne 'Valid')) {
+            throw "Windows driver catalog signature is invalid: $($signature.StatusMessage)"
+          }
+
+          $cer = Join-Path $env:DRIVER_PACKAGE 'SunshineVirtualDisplayDriver.cer'
+          Export-Certificate -Cert $signature.SignerCertificate -FilePath $cer | Out-Null
+
+      - name: Package driver and tools
+        shell: pwsh
+        run: >-
+          cpack --config cmake-build-driver/CPackConfig.cmake
+          -C Release -B artifacts
+          -D "CPACK_PACKAGE_FILE_NAME=$env:WINDOWS_ARCHIVE_NAME"
+
+      - name: Verify Windows package contents
+        shell: pwsh
+        run: |
+          $expected = @(
+            'LICENSE'
+            'README.md'
+            'driver/'
+            'driver/SunshineVirtualDisplayDriver.cat'
+            'driver/SunshineVirtualDisplayDriver.cer'
+            'driver/SunshineVirtualDisplayDriver.dll'
+            'driver/SunshineVirtualDisplayDriver.inf'
+            'tools/'
+            'tools/virtualdisplay.exe'
+            'tools/virtualdisplay_broker.exe'
+            'tools/virtualdisplay_probe.exe'
+            'vulkan-layer/'
+            'vulkan-layer/VkLayer_sunshine_hdr.dll'
+            'vulkan-layer/VkLayer_sunshine_hdr.json'
+          ) | ForEach-Object { "$env:WINDOWS_ARCHIVE_NAME/$_" }
+
+          $package = Get-Item -LiteralPath "artifacts/$env:WINDOWS_ARCHIVE_NAME.zip"
+          $archive = [IO.Compression.ZipFile]::OpenRead($package.FullName)
+          try {
+            if (Compare-Object -ReferenceObject $expected -DifferenceObject $archive.Entries.FullName -CaseSensitive) {
+              throw 'The Windows package differs from the expected release file list.'
+            }
+          } finally {
+            $archive.Dispose()
+          }
+
+      - name: Upload Windows package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: windows-driver-package
+          path: artifacts/${{ env.WINDOWS_ARCHIVE_NAME }}.zip
+          if-no-files-found: error

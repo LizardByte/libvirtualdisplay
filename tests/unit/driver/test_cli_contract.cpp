@@ -3,7 +3,7 @@
 #include "virtual_display/driver/windows_cli_utils.h"
 
 #include <filesystem>
-#include <gtest/gtest.h>
+#include <lizardbyte/common/testing.h>
 #include <string>
 #include <vector>
 

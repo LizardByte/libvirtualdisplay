@@ -2,7 +2,7 @@
 #include "virtual_display/driver/ioctl_dispatcher.h"
 
 #include <cstring>
-#include <gtest/gtest.h>
+#include <lizardbyte/common/testing.h>
 #include <optional>
 #include <vector>
 
