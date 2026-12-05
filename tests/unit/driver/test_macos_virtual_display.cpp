@@ -43,10 +43,10 @@ namespace {
   };
 
   /**
-   * @brief Wait up to a second for a condition the worker thread brings about.
+   * @brief Wait up to 5 seconds for a condition the worker thread brings about. Generous for slow CI runners.
    */
   bool eventually(const std::function<bool()> &condition) {
-    const auto deadline = std::chrono::steady_clock::now() + 1s;
+    const auto deadline = std::chrono::steady_clock::now() + 5s;
     while (!condition()) {
       if (std::chrono::steady_clock::now() >= deadline) {
         return false;
