@@ -476,7 +476,7 @@ TEST(VirtualDisplayDriverControlProtocol, DefaultsBlankPermanentDisplayName) {
 
   vdd::set_default_permanent_display_settings(request);
 
-  EXPECT_EQ(vdd::trim_display_name(request.display_name), "LizardByte");
+  EXPECT_EQ(vdd::trim_display_name(request.display_name), "LizardByte VD");
   EXPECT_EQ(vdd::validate_permanent_display_count(request, 1), vdd::ValidationError::None);
 }
 

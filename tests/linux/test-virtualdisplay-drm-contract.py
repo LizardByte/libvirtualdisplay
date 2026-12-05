@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the packaged VirtualDisplay DRM source and its deterministic HDR EDID."""
+"""Validate the packaged libvirtualdisplay DRM source and its deterministic HDR EDID."""
 
 from __future__ import annotations
 
@@ -56,7 +56,7 @@ def validate_edid(edid: bytes) -> None:
         require(sum(block) & 0xFF == 0, f"EDID block {index} checksum is invalid")
 
     require(decode_manufacturer(edid) == "VBS", "EDID manufacturer is not VBS")
-    require(edid[113:126] == b"LizardByte\n  ", "invalid EDID monitor name descriptor")
+    require(edid[113:126] == b"LizardByte VD", "invalid EDID monitor name descriptor")
     require(edid[126] == 1, "base EDID does not advertise exactly one extension block")
 
     blocks = cta_data_blocks(edid[128:])
@@ -966,7 +966,7 @@ def validate_source_contract(driver_root: Path) -> None:
     require(re.search(r'\.ci_name\s*=\s*"virtualdisplay-drm"', configfs) is not None,
             "configfs root is not named virtualdisplay-drm")
     require("connector_cfg->status = connector_status_disconnected" in config,
-            "new VirtualDisplay DRM connectors do not default to disconnected")
+            "new libvirtualdisplay DRM connectors do not default to disconnected")
 
     exported = []
     for source_path in sorted(driver_root.rglob("*")):
@@ -985,7 +985,7 @@ def main() -> int:
 
     driver_root = Path(sys.argv[1]).resolve()
     generator = driver_root / "generate_hdr_edid.py"
-    header = driver_root / "vdisplay_hdr_edid.h"
+    header = driver_root / "virtualdisplay_drm_hdr_edid.h"
     require(generator.is_file(), f"missing EDID generator: {generator}")
     require(header.is_file(), f"missing generated EDID header: {header}")
 
@@ -1059,7 +1059,7 @@ def main() -> int:
     validate_scanout_negotiation(driver_root)
     validate_vrr_schedule(driver_root)
     validate_vblank_timer_overlap(driver_root)
-    print("VirtualDisplay DRM source and HDR EDID contract: PASS")
+    print("libvirtualdisplay DRM source and HDR EDID contract: PASS")
     return 0
 
 
@@ -1067,5 +1067,5 @@ if __name__ == "__main__":
     try:
         raise SystemExit(main())
     except (ContractError, OSError, subprocess.CalledProcessError) as error:
-        print(f"VirtualDisplay DRM source contract failed: {error}", file=sys.stderr)
+        print(f"libvirtualdisplay DRM source contract failed: {error}", file=sys.stderr)
         raise SystemExit(1) from error

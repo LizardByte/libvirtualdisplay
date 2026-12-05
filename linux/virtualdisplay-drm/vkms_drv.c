@@ -56,7 +56,7 @@
 #include "virtualdisplay_drm_version.h"
 
 #define DRIVER_NAME "virtualdisplay_drm"
-#define DRIVER_DESC "VirtualDisplay HDR Virtual Display"
+#define DRIVER_DESC "libvirtualdisplay HDR DRM driver"
 #define DRIVER_MAJOR 1
 #define DRIVER_MINOR 5
 
@@ -1481,7 +1481,7 @@ module_exit(vkms_exit);
 
 MODULE_AUTHOR("Haneen Mohammed <hamohammed.sa@gmail.com>");
 MODULE_AUTHOR("Rodrigo Siqueira <rodrigosiqueiramelo@gmail.com>");
-MODULE_AUTHOR("VirtualDisplay contributors");
+MODULE_AUTHOR("libvirtualdisplay contributors");
 MODULE_DESCRIPTION(DRIVER_DESC);
 MODULE_VERSION(VIRTUALDISPLAY_DRM_VERSION);
 MODULE_IMPORT_NS("DMA_BUF");

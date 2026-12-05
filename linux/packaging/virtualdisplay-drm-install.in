@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install VirtualDisplay's out-of-tree DRM module. DKMS is preferred so kernel
+# Install libvirtualdisplay's out-of-tree DRM module. DKMS is preferred so kernel
 # updates rebuild the module; a current-kernel direct build is the fallback.
 
 set -uo pipefail
@@ -126,7 +126,7 @@ prepare_signing_key() {
 
   log "generating the local DKMS module-signing key"
   if ! (umask 077 && openssl req -new -x509 -nodes -days 36500 \
-      -subj "/CN=VirtualDisplay DKMS module signing key/" \
+      -subj "/CN=libvirtualdisplay DKMS module signing key/" \
       -newkey rsa:2048 -keyout "$MOK_SIGNING_KEY" \
       -addext "extendedKeyUsage=codeSigning" \
       -outform DER -out "$MOK_CERTIFICATE" >/dev/null 2>&1); then
@@ -221,7 +221,7 @@ verify_module_signature_matches_certificate() {
   module_key=${module_key//:/}
   module_key=${module_key^^}
   if [[ -z "$module_key" || "$module_key" != "$certificate_key" ]]; then
-    error "${module_file} was not signed with the configured VirtualDisplay key"
+    error "${module_file} was not signed with the configured libvirtualdisplay key"
     return 1
   fi
 }
@@ -382,15 +382,15 @@ report_enrollment_needed() {
   fi
 
   if [[ "$boot_state" == enabled ]]; then
-    log "Secure Boot is enabled, but the VirtualDisplay module-signing key is not trusted."
+    log "Secure Boot is enabled, but the libvirtualdisplay module-signing key is not trusted."
   else
-    log "The running kernel enforces signatures, but the VirtualDisplay module-signing key is not trusted."
+    log "The running kernel enforces signatures, but the libvirtualdisplay module-signing key is not trusted."
   fi
   if mok_manager_is_active; then
     log "Run '@VIRTUALDISPLAY_PRIVILEGED_LIBEXEC_INSTALL_DIR@/${PROGRAM_NAME} enroll-key', reboot, and complete the MOK requests."
   elif sbctl_is_configured; then
     log "This system uses direct sbctl/UEFI owner keys. Those keys trust EFI programs, not out-of-tree Linux modules."
-    log "For trusted module loading, boot through shim once and enroll the VirtualDisplay MOK key."
+    log "For trusted module loading, boot through shim once and enroll the libvirtualdisplay MOK key."
   else
     log "Boot through shim once, then run '@VIRTUALDISPLAY_PRIVILEGED_LIBEXEC_INSTALL_DIR@/${PROGRAM_NAME} enroll-key'."
   fi
@@ -440,7 +440,7 @@ finish_module_installation() {
   fi
 
   if ((AUTO_ENROLL)); then
-    log "this kernel requires one-time authorization of the VirtualDisplay module-signing key"
+    log "this kernel requires one-time authorization of the libvirtualdisplay module-signing key"
     if ! request_signing_key_enrollment; then
       error "could not start the module-signing authorization prompt"
       return 1
@@ -574,7 +574,7 @@ require_supported_kernel() {
     error "managed virtual displays require Linux 6.16 or newer"
     error "the running kernel is ${kernel_release} and is unsupported"
   fi
-  error "VirtualDisplay was installed, but its virtual-display driver was not"
+  error "libvirtualdisplay was installed, but its DRM module was not"
   error "install and boot a supported Linux kernel, then retry:"
   error "  sudo @VIRTUALDISPLAY_PRIVILEGED_LIBEXEC_INSTALL_DIR@/${PROGRAM_NAME} install"
   return 1
@@ -1032,7 +1032,7 @@ install_module() {
       error "preserving the current DKMS installation signed with the system-configured key"
       return 1
     fi
-    log "DKMS cannot guarantee the VirtualDisplay signing key; using a verified direct build"
+    log "DKMS cannot guarantee the libvirtualdisplay signing key; using a verified direct build"
   else
     log "DKMS is unavailable; attempting a current-kernel direct build"
   fi
@@ -1272,7 +1272,7 @@ module_status() {
     return 3
   fi
   if ! installed_module_matches_signing_certificate "$kernel_release"; then
-    error "the module selected for ${kernel_release} does not have the expected VirtualDisplay signature"
+    error "the module selected for ${kernel_release} does not have the expected libvirtualdisplay signature"
     return 3
   fi
   report_enrollment_needed

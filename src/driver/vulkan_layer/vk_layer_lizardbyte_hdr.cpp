@@ -13,7 +13,7 @@
 // ICD present path honors these colorspaces on indirect displays anyway;
 // verified by presenting PQ-encoded content through a forced HDR10 swapchain
 // and reading back the composited FP16 scRGB desktop via Desktop Duplication
-// (1000 nit PQ white captured as 12.48 scRGB on a LizardByte virtual display,
+// (1000 nit PQ white captured as 12.48 scRGB on a LizardByte Virtual Display output,
 // NVIDIA 596.49).
 //
 // Environment variables:

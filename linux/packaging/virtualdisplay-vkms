@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Provision the private DRM outputs used by VirtualDisplay's Linux virtual-display
-# backend. This helper is intentionally root-run: mounting configfs, loading
-# VKMS, and changing configfs objects are privileged operations.
+# Provision the private DRM outputs used by libvirtualdisplay's Linux backend.
+# Mounting configfs, loading VKMS, and changing configfs objects require root.
 
 set -uo pipefail
 
@@ -96,11 +95,11 @@ ensure_configfs() {
 
 ensure_display_backend() {
   if [[ -d "$VKMS_CONFIGFS_ROOT" ]]; then
-    log "using VirtualDisplay DRM HDR virtual-display backend"
+    log "using libvirtualdisplay HDR DRM backend"
     return 0
   fi
 
-  log "loading the VirtualDisplay DRM HDR virtual-display module"
+  log "loading the libvirtualdisplay HDR DRM module"
   if ! modprobe "$DRM_MODULE" create_default_dev=0; then
     error "${DRM_MODULE} is unavailable; refusing CPU-backed stock VKMS fallback"
     return 1
@@ -109,7 +108,7 @@ ensure_display_backend() {
     error "${DRM_MODULE} loaded without its expected configfs subsystem at ${VKMS_CONFIGFS_ROOT}"
     return 1
   fi
-  log "using VirtualDisplay DRM HDR virtual-display backend"
+  log "using libvirtualdisplay HDR DRM backend"
 }
 
 write_attribute() {

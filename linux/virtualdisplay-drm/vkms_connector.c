@@ -8,7 +8,7 @@
 #include "virtualdisplay_drm_compat.h"
 #include "vkms_config.h"
 #include "vkms_connector.h"
-#include "vdisplay_hdr_edid.h"
+#include "virtualdisplay_drm_hdr_edid.h"
 
 static enum drm_connector_status
 vkms_connector_detect(struct drm_connector *connector, bool force)
@@ -37,7 +37,7 @@ static int vkms_conn_get_modes(struct drm_connector *connector)
 	unsigned long flags;
 	int count;
 
-	drm_edid = drm_edid_alloc(vdisplay_hdr_edid, vdisplay_hdr_edid_len);
+	drm_edid = drm_edid_alloc(virtualdisplay_drm_hdr_edid, virtualdisplay_drm_hdr_edid_len);
 	if (drm_edid) {
 		drm_edid_connector_update(connector, drm_edid);
 		count = drm_edid_connector_add_modes(connector);

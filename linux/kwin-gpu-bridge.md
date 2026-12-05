@@ -5,7 +5,7 @@ login compositors. Its hooks activate in `/usr/bin/kwin_wayland`, and the
 compositor's children run without the preload.
 
 For KWin's recognized legacy GBM allocator ABI (including KWin 6.7), the
-bridge gives a VirtualDisplay faux KMS device a GBM allocator opened on a real
+bridge gives a libvirtualdisplay faux KMS device a GBM allocator opened on a real
 NVIDIA render node. The original KMS fd remains the output's scanout endpoint.
 Physical DRM devices, libdrm identities and enumeration order are unchanged.
 KWin and EGL use their normal per-output GPU import path. This also avoids advertising the virtual card as a second copy of an
@@ -21,7 +21,7 @@ allocation keep the NVIDIA render fd. This scope is thread-local and restored
 after nested or failed allocations. Physical seat allocators retain their fds.
 
 KWin 6.8 also resolves each display's compatible render device independently
-of its GBM allocator. For the VirtualDisplay faux device alone, the bridge asks
+of its GBM allocator. For the libvirtualdisplay faux device alone, the bridge asks
 KWin's compatibility policy for the same verified NVIDIA render device. The
 physical seat and libdrm device identities are unchanged. If that renderer is
 unavailable, KWin's original compatibility policy remains the fallback. Merely

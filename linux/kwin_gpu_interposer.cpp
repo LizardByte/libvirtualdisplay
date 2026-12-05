@@ -69,14 +69,14 @@ namespace {
 #ifdef VIRTUALDISPLAY_KWIN_NATIVE_ALLOCATOR
     // GraphicsBufferOptions is a C++ ABI. Only read the layout of the exact
     // KWin library whose public headers were used to build this bridge.
-    const auto probe = virtualdisplay::kwin::probe_native_abi(
+    const auto probe = virtual_display::kwin::probe_native_abi(
       native_allocate_symbol,
       VIRTUALDISPLAY_KWIN_NATIVE_LIBRARY_NAME
     );
     if (report_failure) {
-      virtualdisplay::kwin::report_native_abi_failure(stderr, probe, VIRTUALDISPLAY_KWIN_NATIVE_LIBRARY_NAME);
+      virtual_display::kwin::report_native_abi_failure(stderr, probe, VIRTUALDISPLAY_KWIN_NATIVE_LIBRARY_NAME);
     }
-    return probe.result == virtualdisplay::kwin::native_abi_result::compatible;
+    return probe.result == virtual_display::kwin::native_abi_result::compatible;
 #else
     (void) report_failure;
 #endif

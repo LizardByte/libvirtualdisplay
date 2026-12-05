@@ -1165,7 +1165,9 @@ namespace {
     options.physical_height_mm = descriptor.physical_height_mm;
     options.refresh_rate_millihz = descriptor.refresh_rate_millihz;
     const auto monitor_name = vdd::read_monitor_name(descriptor.edid);
-    options.monitor_name = monitor_name.value_or("LizardByte");
+    if (monitor_name) {
+      options.monitor_name = *monitor_name;
+    }
     options.hdr_supported = false;
 
     auto downgraded = descriptor;

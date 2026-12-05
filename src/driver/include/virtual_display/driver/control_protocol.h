@@ -1,5 +1,7 @@
 #pragma once
 
+#include "virtual_display/driver/display_defaults.h"
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -294,7 +296,7 @@ namespace virtual_display::driver {
     std::uint32_t physical_width_mm {kDefaultPhysicalWidthMillimeters};
     std::uint32_t physical_height_mm {kDefaultPhysicalHeightMillimeters};
     std::uint32_t refresh_rate_millihz {60'000};
-    char display_name[kDisplayNameChars] {"LizardByte"};
+    char display_name[kDisplayNameChars] {"LizardByte VD"};  ///< Monitor label to advertise in EDID.
   };
 
   struct PermanentDisplayCountResult {
@@ -307,8 +309,12 @@ namespace virtual_display::driver {
     std::uint32_t physical_width_mm {kDefaultPhysicalWidthMillimeters};
     std::uint32_t physical_height_mm {kDefaultPhysicalHeightMillimeters};
     std::uint32_t refresh_rate_millihz {60'000};
-    char display_name[kDisplayNameChars] {"LizardByte"};
+    char display_name[kDisplayNameChars] {"LizardByte VD"};  ///< Current monitor label advertised in EDID.
   };
+
+  // Raw protocol arrays require string literal initializers. Check both against the shared default.
+  static_assert(std::string_view {PermanentDisplayCountRequest {}.display_name} == kDefaultMonitorName);
+  static_assert(std::string_view {PermanentDisplayCountResult {}.display_name} == kDefaultMonitorName);
 
   struct DisplayStateEntry {
     std::uint32_t kind {};

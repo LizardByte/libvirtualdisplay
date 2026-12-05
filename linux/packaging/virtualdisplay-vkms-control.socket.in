@@ -1,5 +1,5 @@
 [Unit]
-Description=VirtualDisplay virtual-display control socket
+Description=libvirtualdisplay control socket
 PartOf=virtualdisplay-vkms.service
 
 [Socket]

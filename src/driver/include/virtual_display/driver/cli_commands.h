@@ -1,6 +1,7 @@
 #pragma once
 
 #include "virtual_display/driver/control_protocol.h"
+#include "virtual_display/driver/display_defaults.h"
 
 #include <cstdint>
 #include <optional>
@@ -16,7 +17,7 @@ namespace virtual_display::driver {
     std::uint32_t physical_width_mm {kDefaultPhysicalWidthMillimeters};
     std::uint32_t physical_height_mm {kDefaultPhysicalHeightMillimeters};
     std::uint32_t refresh_rate_millihz {60'000};
-    std::string name {"LizardByte"};
+    std::string name {kDefaultMonitorName};  ///< Monitor label set by `--name`.
   };
 
   struct ProfileOptions: PermanentOptions {

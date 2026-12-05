@@ -7,7 +7,7 @@
 #include <linux/slab.h>
 
 /*
- * VirtualDisplay tracks current VKMS, while the packaged driver also supports the
+ * libvirtualdisplay tracks current VKMS, while the packaged driver also supports the
  * Linux 6.16 DRM API used by SteamOS 3.8. Keep compatibility decisions here
  * so that the imported code stays readable and each kernel-era fallback has
  * one documented boundary.
@@ -38,7 +38,7 @@
 #define VIRTUALDISPLAY_DRM_HAS_BACKGROUND_COLOR 0
 #endif
 
-/* VirtualDisplay's VRR-aware DRM vblank-helper path requires Linux 7.0. */
+/* libvirtualdisplay's VRR-aware DRM vblank-helper path requires Linux 7.0. */
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
 #define VIRTUALDISPLAY_DRM_HAS_VBLANK_HELPER 1
 #define VIRTUALDISPLAY_DRM_HAS_SHARPNESS_STRENGTH 1

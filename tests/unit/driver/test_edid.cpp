@@ -145,6 +145,20 @@ TEST(VirtualDisplayDriverEdid, SdrPreservesOriginalRec709ChromaticityBytes) {
   EXPECT_FALSE(vdd::has_bt2020_colorimetry(edid));
 }
 
+TEST(VirtualDisplayDriverEdid, AdvertisesDefaultMonitorName) {
+  const auto edid = vdd::create_edid({});
+  EXPECT_EQ(vdd::read_monitor_name(edid), "LizardByte VD");
+  EXPECT_EQ(edid[108], std::byte {0});
+  EXPECT_TRUE(vdd::has_valid_edid_checksums(edid));
+}
+
+TEST(VirtualDisplayDriverEdid, TruncatesLongMonitorNamesToDescriptorLength) {
+  auto options = default_options();
+  options.monitor_name = "Conference Display";
+  const auto edid = vdd::create_edid(options);
+  EXPECT_EQ(vdd::read_monitor_name(edid), "Conference Di");
+}
+
 TEST(VirtualDisplayDriverEdid, StopsMonitorNameAtDescriptorTerminator) {
   auto options = default_options();
   options.monitor_name = "Desk Display";

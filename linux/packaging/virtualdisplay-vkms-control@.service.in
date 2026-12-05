@@ -1,5 +1,5 @@
 [Unit]
-Description=VirtualDisplay virtual-display control connection
+Description=libvirtualdisplay control connection
 Requires=virtualdisplay-vkms.service
 After=virtualdisplay-vkms.service
 # Let an admitted connector request finish before the machine host completes

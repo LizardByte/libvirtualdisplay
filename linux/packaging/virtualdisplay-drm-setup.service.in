@@ -1,5 +1,5 @@
 [Unit]
-Description=Build and install VirtualDisplay HDR DRM module
+Description=Build and install libvirtualdisplay HDR DRM module
 Documentation=https://github.com/LizardByte/libvirtualdisplay
 After=local-fs.target
 Before=virtualdisplay-vkms.service display-manager.service

@@ -98,7 +98,7 @@ is intended for the driver, CLI, and probe tools.
 
 ## CLI usage
 
-`virtualdisplay.exe` manages the installed driver through its control interface.
+`virtualdisplay.exe` manages the **LizardByte Virtual Display** driver through its control interface.
 
 After extracting the release ZIP, run commands from the extracted top-level
 directory. Install the driver with:
@@ -183,7 +183,8 @@ Supported settings:
 - `--physical-width-mm`: physical panel width advertised in EDID, in millimeters.
 - `--physical-height-mm`: physical panel height advertised in EDID, in millimeters.
 - `--refresh`: preferred refresh rate. Values up to `1000` are treated as Hz, so `120` means `120 Hz`; larger values are treated as millihertz.
-- `--name`: monitor name advertised in EDID, truncated to the protocol limit.
+- `--name` sets the monitor name advertised in EDID. The default is `LizardByte VD`.
+  The EDID name field holds up to 13 ASCII characters.
 
 The driver validates modes against the protocol range:
 

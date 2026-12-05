@@ -233,7 +233,7 @@ test_unsupported_kernel_stops_before_side_effects() (
   assert_contains "$UNSUPPORTED_LOG" "managed virtual displays require Linux 6.16 or newer"
   assert_contains "$UNSUPPORTED_LOG" "the running kernel is ${UNSUPPORTED_KERNEL} and is unsupported"
   assert_contains "$UNSUPPORTED_LOG" "install and boot a supported Linux kernel"
-  assert_contains "$UNSUPPORTED_LOG" "VirtualDisplay was installed, but its virtual-display driver was not"
+  assert_contains "$UNSUPPORTED_LOG" "libvirtualdisplay was installed, but its DRM module was not"
   [[ ! -e "$UNSUPPORTED_MOK_KEY" && ! -e "$UNSUPPORTED_MOK_CERTIFICATE" ]] ||
     fail "unsupported kernel created signing files"
 )

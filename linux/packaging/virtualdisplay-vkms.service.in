@@ -1,5 +1,5 @@
 [Unit]
-Description=VirtualDisplay virtual display pool
+Description=libvirtualdisplay display pool
 Documentation=https://docs.kernel.org/gpu/vkms.html
 Wants=virtualdisplay-drm-setup.service virtualdisplay-vkms-control.socket
 After=systemd-modules-load.service virtualdisplay-drm-setup.service

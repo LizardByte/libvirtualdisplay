@@ -81,9 +81,9 @@ if(_libvirtualdisplay_build_kwin_bridge)
     # scheduling and the vendor binary is never modified. The bit is a trust
     # marker only; a shared object is never executed with it.
     set(VIRTUALDISPLAY_KWIN_GPU_LIBRARY_INSTALL_DIR "${CMAKE_INSTALL_FULL_LIBDIR}" CACHE PATH
-            "Trusted system library directory for the VirtualDisplay KWin GPU bridge")
+            "Trusted system library directory for the libvirtualdisplay KWin GPU bridge")
     set(VIRTUALDISPLAY_KWIN_GPU_SYSTEMD_USER_INSTALL_DIR "/usr/lib/systemd/user" CACHE PATH
-            "Systemd user-unit directory for the VirtualDisplay KWin GPU bridge drop-in")
+            "Systemd user-unit directory for the libvirtualdisplay KWin GPU bridge drop-in")
     set(VIRTUALDISPLAY_KWIN_GPU_LIBRARY_NAME "libvirtualdisplay-kwin-gpu.so")
     configure_file(
             "${_LIBVIRTUALDISPLAY_LINUX_ROOT}/packaging/virtualdisplay-kwin-gpu.conf.in"

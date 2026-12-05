@@ -1,4 +1,4 @@
-# HDR virtual DRM driver
+# libvirtualdisplay HDR DRM driver
 
 This directory contains an out-of-tree virtual KMS driver. It is
 derived from the Linux 7.2 VKMS driver and retains the upstream SPDX license
@@ -76,9 +76,9 @@ this also prevents an invisible source guard from surviving an `EFAULT`.
 The additive `GET_FRAME_LEASED` operation gates scanout retirement while its
 read-only exported objects and GPU importer references remain alive. Consumers
 must follow the DRM producer rule and must not write through these objects.
-Amaterasu's required-lease profile uses this as a short source guard around a
-GPU snapshot. Its long-lived SDK leases own the private snapshot, so slow
-encoders do not retain the driver's scanout guard.
+A consumer can hold the guard while taking a GPU snapshot and then release it.
+Slow encoders can retain the private snapshot independently of the driver's
+scanout guard.
 
 Quiescing seals capture admission before draining guards. A busy or interrupted
 drain leaves the device and its resources intact and can be retried; it never
@@ -137,10 +137,10 @@ blocking requests fail transiently with `EBUSY`, while zero-timeout queries are
 never subject to that limit.
 
 The EDID is generated deterministically by `generate_hdr_edid.py`. Update the
-generator, not `vdisplay_hdr_edid.h`, and regenerate the header with:
+generator, not `virtualdisplay_drm_hdr_edid.h`, and regenerate the header with:
 
 ```bash
-./generate_hdr_edid.py --header vdisplay_hdr_edid.h
+./generate_hdr_edid.py --header virtualdisplay_drm_hdr_edid.h
 ```
 
 The current source is derived from Linux 7.2 and includes compatibility paths

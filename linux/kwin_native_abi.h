@@ -7,7 +7,7 @@
 #include <dlfcn.h>
 #include <limits.h>
 
-namespace virtualdisplay::kwin {
+namespace virtual_display::kwin {
   enum class native_abi_result {
     compatible,
     missing_allocator,
@@ -84,4 +84,4 @@ namespace virtualdisplay::kwin {
                  expected_library,
                  probe.resolved_library[0] ? probe.resolved_library.data() : "unknown");
   }
-}  // namespace virtualdisplay::kwin
+}  // namespace virtual_display::kwin
