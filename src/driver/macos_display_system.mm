@@ -197,7 +197,7 @@ namespace virtual_display::driver {
           // smaller mode (2560x1440 at 163 ppi defaulted to 1280x720). At 3840x2160 macOS marks 1920x1080 as the
           // default at any density.
           constexpr double mm_per_pixel = 25.4 / 96.0;
-          descriptor.sizeInMillimeters = CGSizeMake(params.width * mm_per_pixel, params.height * mm_per_pixel);
+          descriptor.sizeInMillimeters = params.physical_width_mm != 0 ? CGSizeMake(params.physical_width_mm, params.physical_height_mm) : CGSizeMake(params.width * mm_per_pixel, params.height * mm_per_pixel);
           descriptor.vendorID = params.vendor_id;
           descriptor.productID = params.product_id;
           descriptor.serialNum = params.serial_number;
@@ -273,6 +273,16 @@ namespace virtual_display::driver {
 
       void allow_display_sleep(const std::uint32_t assertion_id) override {
         IOPMAssertionRelease(assertion_id);
+      }
+
+      bool wake_displays() override {
+        // Declaring user activity wakes the displays the way a key press would.
+        IOPMAssertionID assertion_id = kIOPMNullAssertionID;
+        if (IOPMAssertionDeclareUserActivity(CFSTR("libvirtualdisplay wake"), kIOPMUserActiveLocal, &assertion_id) != kIOReturnSuccess) {
+          return false;
+        }
+        IOPMAssertionRelease(assertion_id);
+        return true;
       }
 
     private:

@@ -17,6 +17,7 @@
   #include <optional>
   #include <string>
   #include <thread>
+  #include <vector>
 
 namespace virtual_display::driver {
   inline constexpr std::uint32_t kMacMinWidth = 640;  ///< Smallest width CGVirtualDisplay is asked for.
@@ -31,6 +32,8 @@ namespace virtual_display::driver {
     Success,  ///< The display is up at the requested mode.
     SessionLocked,  ///< The session is locked, or there is none. Try again after the user unlocks it.
     DisplaysAsleep,  ///< The displays are asleep. Try again after they wake.
+    Settling,  ///< A released display is still being removed after an unlock. Try again in a few seconds.
+    RemovalPending,  ///< wake_displays only: waking now would remove a display while it isn't safe.
     InvalidRequest,  ///< The mode is out of range, or the display id is missing.
     Unavailable,  ///< CGVirtualDisplay doesn't exist on this version of macOS.
     Failed,  ///< macOS refused the display, or it didn't come up at the mode.
@@ -52,6 +55,8 @@ namespace virtual_display::driver {
     std::uint32_t height {};  ///< Height in pixels.
     std::uint32_t refresh_rate_millihz {};  ///< Refresh rate in millihertz.
     std::string display_name {};  ///< Name shown in System Settings. Empty selects kDefaultMonitorName.
+    std::uint32_t physical_width_mm {};  ///< Physical width, with physical_height_mm or not at all. Zero claims a 96 ppi panel, which keeps the native mode as macOS's default; a denser size makes macOS default to a smaller mode, which games reset to on fullscreen changes.
+    std::uint32_t physical_height_mm {};  ///< Physical height. Zero claims a 96 ppi panel.
 
     friend bool operator==(const MacDisplayRequest &lhs, const MacDisplayRequest &rhs) = default;
   };
@@ -88,9 +93,12 @@ namespace virtual_display::driver {
    *
    * Never adds or removes a display while the session is locked or the displays are asleep. WindowServer defers
    * the change then, and processing it later has left WindowServer unable to capture any display until a forced
-   * restart. So create_temporary_display refuses, and remove_temporary_display keeps the display (letting the Mac
-   * sleep) until it has been safe for a few seconds. For the same reason, callers must not force-wake the displays
-   * while a removal is pending.
+   * restart. So create_temporary_display refuses (except to reuse the display already up), remove_temporary_display
+   * keeps the display (letting the Mac sleep) until it has been safe for a few seconds, and a different display
+   * waits (Settling) until that removal has run. For the same reason, wake_displays refuses while a removal is
+   * pending, and callers must not wake the displays some other way then.
+   *
+   * The diagnostics callback is never called under the internal lock, so it may call back in.
    *
    * The display goes away with the process, so it needs no lease.
    *
@@ -106,8 +114,8 @@ namespace virtual_display::driver {
     explicit MacVirtualDisplay(std::shared_ptr<MacDisplaySystem> system = make_macos_display_system(), MacVirtualDisplayOptions options = {});
 
     /**
-     * @brief Destructor. Removes the display, waiting for it to go offline, even if that isn't safe:
-     *        it would go away with the process anyway.
+     * @brief Destructor. Removes the display, waiting for it to go offline, even if that isn't safe. Keep the object
+     *        alive while is_removal_pending(); the DisplayBackend over it does.
      */
     ~MacVirtualDisplay();
 
@@ -119,9 +127,10 @@ namespace virtual_display::driver {
     /**
      * @brief Create the display, or reuse it.
      *
-     * Reuses the display for an identical request, including one whose removal is pending. Replaces a display made
-     * for a different request. Keeps the displays awake while the display is up. Blocks until the display is ready,
-     * after any earlier removal has finished.
+     * Reuses the display for an identical request, including one whose removal is pending, even while locked.
+     * Replaces a display made for a different request once that's safe; returns Settling while a released one is
+     * still waiting for its removal. Keeps the displays awake while the display is up. Blocks until the display is
+     * ready, after any earlier removal has finished, without holding the lock other calls need.
      *
      * @param request The display to create.
      * @return The result.
@@ -134,6 +143,12 @@ namespace virtual_display::driver {
      * If removing it isn't safe now, the removal is pending until it is, and the Mac may sleep meanwhile.
      */
     void remove_temporary_display();
+
+    /**
+     * @brief Wake the displays, unless a removal is pending: waking would then remove a display while it isn't safe.
+     * @return Success, RemovalPending, or Failed if macOS refused.
+     */
+    MacDisplayStatus wake_displays();
 
     /**
      * @brief Get the display's current CGDirectDisplayID.
@@ -153,10 +168,13 @@ namespace virtual_display::driver {
       std::optional<std::uint32_t> assertion_id {};
     };
 
+    [[nodiscard]] MacDisplayResult create_locked(const MacDisplayRequest &request);
     [[nodiscard]] std::optional<MacDisplayStatus> unsafe_status() const;
     void queue_removal();
     void allow_sleep();
-    void report(const std::string &line) const;
+    void queue_report(std::string line);  ///< Under mutex_: keep a line for flush_reports.
+    void flush_reports();  ///< Without mutex_: emit the kept lines.
+    void emit(const std::string &line) const;  ///< Without mutex_: call the diagnostics callback.
     void worker_loop();
 
     std::shared_ptr<MacDisplaySystem> system_;
@@ -171,6 +189,8 @@ namespace virtual_display::driver {
     std::optional<std::chrono::steady_clock::time_point> safe_since_ {};  ///< When a pending removal was first seen to be safe.
     std::optional<Removal> removal_ {};  ///< Display queued for the worker to remove.
     bool removing_ {false};  ///< The worker is removing a display.
+    bool creating_ {false};  ///< A creation is waiting on macOS without mutex_.
+    std::vector<std::string> reports_ {};  ///< Diagnostics kept until mutex_ is released.
     bool stop_ {false};  ///< Asks the worker to exit.
     std::thread worker_;  ///< Runs worker_loop. Last, so it starts after everything it uses.
   };

@@ -1,7 +1,12 @@
 #include "virtual_display/driver/display_backend.h"
 
+#include <mutex>
 #include <string>
 #include <utility>
+
+#if defined(__APPLE__)
+  #include "virtual_display/driver/macos_display_backend.h"
+#endif
 
 namespace virtual_display::driver {
   const char *to_string(const BackendStatus status) {
@@ -98,6 +103,16 @@ namespace virtual_display::driver {
   }
 
   std::shared_ptr<DisplayBackend> make_display_backend([[maybe_unused]] DisplayBackendOptions options) {
+#if defined(__APPLE__)
+    // Made once and never freed, so a removal deferred until it's safe always gets to run.
+    static std::once_flag once;
+    static std::shared_ptr<DisplayBackend> *backend = nullptr;
+    std::call_once(once, [&options]() {
+      backend = new std::shared_ptr<DisplayBackend> {make_macos_display_backend(make_macos_display_system(), {.diagnostics = std::move(options.diagnostics)})};
+    });
+    return *backend;
+#else
     return nullptr;
+#endif
   }
 }  // namespace virtual_display::driver
