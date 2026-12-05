@@ -68,6 +68,11 @@ jobs:
             shell: pwsh
             cmake_flags: -G "Visual Studio 18 2026" -A x64
             coverage: false
+          - name: macOS-Clang
+            os: macos-latest
+            shell: bash
+            cmake_flags: ''
+            coverage: false
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -168,6 +173,8 @@ jobs:
           - name: Windows-UCRT64
             coverage: true
           - name: Windows-MSVC
+            coverage: false
+          - name: macOS-Clang
             coverage: false
     steps:
       - name: Checkout
