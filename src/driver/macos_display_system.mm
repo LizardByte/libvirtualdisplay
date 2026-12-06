@@ -252,6 +252,24 @@ namespace virtual_display::driver {
         }
       }
 
+      std::optional<MacDisplayInfo> display_info(const std::uint32_t os_display_id) const override {
+        const CGDisplayModeRef mode = CGDisplayCopyDisplayMode(os_display_id);
+        if (!mode) {
+          return std::nullopt;
+        }
+        const double refresh_rate = CGDisplayModeGetRefreshRate(mode);
+        const auto [width_mm, height_mm] = CGDisplayScreenSize(os_display_id);
+        MacDisplayInfo info {
+          .width = static_cast<std::uint32_t>(CGDisplayModeGetPixelWidth(mode)),
+          .height = static_cast<std::uint32_t>(CGDisplayModeGetPixelHeight(mode)),
+          .refresh_rate_millihz = refresh_rate > 0 ? static_cast<std::uint32_t>(std::lround(refresh_rate * 1000.0)) : 0,
+          .physical_width_mm = width_mm > 0 ? static_cast<std::uint32_t>(std::lround(width_mm)) : 0,
+          .physical_height_mm = height_mm > 0 ? static_cast<std::uint32_t>(std::lround(height_mm)) : 0,
+        };
+        CGDisplayModeRelease(mode);
+        return info;
+      }
+
       bool remove_display(const std::uint32_t os_display_id) override {
         {
           std::lock_guard lock {mutex_};

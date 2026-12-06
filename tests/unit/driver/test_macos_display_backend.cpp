@@ -52,6 +52,19 @@ namespace {
       return os_display_id;
     }
 
+    std::optional<vdd::MacDisplayInfo> display_info(std::uint32_t) const override {
+      std::lock_guard lock {mutex_};
+      return info_;
+    }
+
+    /**
+     * @brief Make display_info report this, as macOS reports what it applied.
+     */
+    void report_info(std::optional<vdd::MacDisplayInfo> info) {
+      std::lock_guard lock {mutex_};
+      info_ = info;
+    }
+
     bool remove_display(const std::uint32_t os_display_id) override {
       std::lock_guard lock {mutex_};
       serials_.erase(serial_of_[os_display_id]);
@@ -99,6 +112,7 @@ namespace {
     std::uint32_t next_os_display_id_ {100};
     bool fail_next_ {false};
     std::pair<std::uint32_t, std::uint32_t> last_physical_size_ {};
+    std::optional<vdd::MacDisplayInfo> info_ {};
   };
 
   bool eventually(const std::function<bool()> &condition) {
@@ -269,6 +283,65 @@ TEST(MacDisplayBackend, DiagnosticsMayCallBackIn) {
     return system->display_count() == 0;
   }));
   EXPECT_GE(lines.load(), 3);
+}
+
+TEST(MacDisplayBackend, ReportsWhatMacOSApplied) {
+  const auto system = std::make_shared<FakeMacDisplaySystem>();
+  const auto backend = vdd::make_macos_display_backend(system, fast_options());
+  system->report_info(vdd::MacDisplayInfo {.width = 1920, .height = 1080, .refresh_rate_millihz = 59'940, .physical_width_mm = 602, .physical_height_mm = 339});
+  auto sized = request();
+  sized.physical_size = {600, 340};
+  const auto result = backend->acquire(sized);
+  ASSERT_TRUE(result.ok());
+  auto display = result.lease->display();
+  EXPECT_EQ(display.mode, sized.mode);
+  EXPECT_EQ(display.active_mode, (vdd::DisplayMode {1920, 1080, 59'940}));
+  EXPECT_EQ(display.physical_size, (vdd::PhysicalSize {602, 339}));
+
+  system->report_info(vdd::MacDisplayInfo {.width = 2560, .height = 1440, .refresh_rate_millihz = 0, .physical_width_mm = 0, .physical_height_mm = 0});
+  ASSERT_TRUE(result.lease->change_mode({2560, 1440, 120'000}).ok());
+  display = result.lease->display();
+  EXPECT_EQ(display.active_mode, std::nullopt) << "no refresh rate reported";
+  EXPECT_EQ(display.physical_size, sized.physical_size) << "no size reported";
+}
+
+TEST(MacDisplayBackend, LeavesActiveModeUnsetWhenUnknown) {
+  const auto system = std::make_shared<FakeMacDisplaySystem>();
+  const auto backend = vdd::make_macos_display_backend(system, fast_options());
+  const auto result = backend->acquire(request());
+  ASSERT_TRUE(result.ok());
+  EXPECT_EQ(result.lease->display().active_mode, std::nullopt);
+}
+
+TEST(MacDisplayBackend, DiagnosticsMayCallIntoTheLease) {
+  const auto system = std::make_shared<FakeMacDisplaySystem>();
+  std::atomic<vdd::DisplayLease *> lease {nullptr};
+  std::atomic<bool> released_from_callback {false};
+  auto options = fast_options();
+  options.diagnostics = [&](const std::string &line) {
+    auto *const current = lease.load();
+    if (!current || line.find(" ready at 2560x1440") == std::string::npos) {
+      return;
+    }
+    // Each would deadlock if called under the lease's lock.
+    static_cast<void>(current->display());
+    EXPECT_EQ(current->change_mode({1280, 720, 60'000}).status, vdd::BackendStatus::InvalidRequest);
+    current->release();
+    released_from_callback = true;
+  };
+  const auto backend = vdd::make_macos_display_backend(system, options);
+  auto result = backend->acquire(request());
+  ASSERT_TRUE(result.ok());
+  lease = result.lease.get();
+  EXPECT_TRUE(result.lease->change_mode({2560, 1440, 60'000}).ok());
+  EXPECT_TRUE(released_from_callback.load());
+  EXPECT_EQ(result.lease->display().target.os_display_id, 0u);
+  EXPECT_TRUE(eventually([&]() {
+    return system->display_count() == 0;
+  }));
+  // The deferred release gave the display id back.
+  lease = nullptr;
+  EXPECT_TRUE(backend->acquire(request()).ok());
 }
 
 #endif

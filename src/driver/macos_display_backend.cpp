@@ -3,9 +3,11 @@
   #include "virtual_display/driver/macos_display_backend.h"
 
   #include <cmath>
+  #include <condition_variable>
   #include <mutex>
   #include <optional>
   #include <string>
+  #include <thread>
   #include <utility>
   #include <vector>
 
@@ -62,6 +64,26 @@ namespace virtual_display::driver {
         static_cast<std::uint32_t>(std::lround(request.mode.width * mm_per_pixel)),
         static_cast<std::uint32_t>(std::lround(request.mode.height * mm_per_pixel)),
       };
+    }
+
+    /**
+     * @brief The physical size macOS reports, or the one it was given if it reports none.
+     */
+    PhysicalSize physical_size_of(const TemporaryDisplayRequest &request, const std::optional<MacDisplayInfo> &info) {
+      if (info && info->physical_width_mm != 0 && info->physical_height_mm != 0) {
+        return {info->physical_width_mm, info->physical_height_mm};
+      }
+      return physical_size_of(request);
+    }
+
+    /**
+     * @brief The mode macOS reports, if it reports one with a refresh rate.
+     */
+    std::optional<DisplayMode> active_mode_of(const std::optional<MacDisplayInfo> &info) {
+      if (!info || info->width == 0 || info->height == 0 || info->refresh_rate_millihz == 0) {
+        return std::nullopt;
+      }
+      return DisplayMode {info->width, info->height, info->refresh_rate_millihz};
     }
 
     /**
@@ -158,11 +180,18 @@ namespace virtual_display::driver {
       std::shared_ptr<MacVirtualDisplay> display_;  ///< Handed to keep_until_removed if its removal is pending at destruction.
     };
 
+    /**
+     * @brief A lease on the backend's display.
+     *
+     * change_mode and release are serialized, but neither holds mutex_ while MacVirtualDisplay runs, since that
+     * delivers diagnostics: the callback may call back into this lease.
+     */
     class MacDisplayLease final: public DisplayLease {
     public:
-      MacDisplayLease(std::shared_ptr<MacDisplayBackend> backend, TemporaryDisplayRequest request):
+      MacDisplayLease(std::shared_ptr<MacDisplayBackend> backend, TemporaryDisplayRequest request, std::optional<MacDisplayInfo> info):
           backend_ {std::move(backend)},
-          request_ {std::move(request)} {
+          request_ {std::move(request)},
+          info_ {std::move(info)} {
       }
 
       ~MacDisplayLease() override {
@@ -184,41 +213,72 @@ namespace virtual_display::driver {
         return {
           .display_id = request_.display_id,
           .mode = request_.mode,
-          .active_mode = request_.mode,
-          .physical_size = physical_size_of(request_),
+          .active_mode = active_mode_of(info_),
+          .physical_size = physical_size_of(request_, info_),
           .hdr_max_luminance_nits = 0,
           .target = {.name = std::to_string(*os_display_id), .device = {}, .os_display_id = *os_display_id, .adapter_luid = {}, .target_id = 0},
         };
       }
 
       OperationResult change_mode(const DisplayMode &mode) override {
-        std::lock_guard lock {mutex_};
+        std::unique_lock lock {mutex_};
+        if (changing_ == std::this_thread::get_id()) {
+          return {.status = BackendStatus::InvalidRequest, .reason = UnavailableReason::None, .detail = "change_mode was called from its own diagnostics"};
+        }
+        cv_.wait(lock, [this]() {
+          return !changing_;
+        });
         if (released_) {
           return {.status = BackendStatus::InvalidRequest, .reason = UnavailableReason::None, .detail = "the lease was released"};
         }
         auto request = request_;
         request.mode = mode;
+        changing_ = std::this_thread::get_id();
+        lock.unlock();
+
         // MacVirtualDisplay keeps an identical display, even while locked, and replaces a different one once safe.
         const auto result = backend_->create(request);
-        const auto [status, reason] = map(result.status);
+
+        lock.lock();
+        changing_.reset();
         if (result.ok()) {
           request_ = std::move(request);
+          info_ = result.info;
         }
+        const bool release_now = std::exchange(release_deferred_, false);
+        cv_.notify_all();
+        lock.unlock();
+        if (release_now) {
+          backend_->release();
+        }
+        const auto [status, reason] = map(result.status);
         return {.status = status, .reason = reason, .detail = result.detail};
       }
 
       void release() override {
-        std::lock_guard lock {mutex_};
-        if (!std::exchange(released_, true)) {
-          backend_->release();
+        {
+          std::lock_guard lock {mutex_};
+          if (std::exchange(released_, true)) {
+            return;
+          }
+          if (changing_) {
+            // The display may be coming up; change_mode gives it back when it returns.
+            release_deferred_ = true;
+            return;
+          }
         }
+        backend_->release();
       }
 
     private:
       std::shared_ptr<MacDisplayBackend> backend_;
       mutable std::mutex mutex_;
+      std::condition_variable cv_;
       TemporaryDisplayRequest request_;
+      std::optional<MacDisplayInfo> info_;  ///< What macOS reported for the display.
+      std::optional<std::thread::id> changing_ {};  ///< The thread running change_mode, while it is.
       bool released_ {false};
+      bool release_deferred_ {false};  ///< release() came during change_mode, which gives the display back.
     };
 
     AcquireResult MacDisplayBackend::acquire(const TemporaryDisplayRequest &request) {
@@ -247,7 +307,7 @@ namespace virtual_display::driver {
         leased_id_.reset();
         return refuse(status, reason, result.detail);
       }
-      return {.status = status, .reason = reason, .lease = std::make_unique<MacDisplayLease>(shared_from_this(), request), .detail = {}};
+      return {.status = status, .reason = reason, .lease = std::make_unique<MacDisplayLease>(shared_from_this(), request, result.info), .detail = {}};
     }
   }  // namespace
 

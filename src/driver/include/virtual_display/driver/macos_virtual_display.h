@@ -68,6 +68,7 @@ namespace virtual_display::driver {
     MacDisplayStatus status {MacDisplayStatus::Success};  ///< What happened.
     std::uint64_t display_id {};  ///< The display's stable identity, on success.
     std::uint32_t os_display_id {};  ///< The display's current CGDirectDisplayID, on success. Changes with each display.
+    std::optional<MacDisplayInfo> info {};  ///< The mode and physical size macOS reports, on success, if it could read them.
     std::string detail {};  ///< Why it failed.
 
     /**
@@ -98,7 +99,8 @@ namespace virtual_display::driver {
    * waits (Settling) until that removal has run. For the same reason, wake_displays refuses while a removal is
    * pending, and callers must not wake the displays some other way then.
    *
-   * The diagnostics callback is never called under the internal lock, so it may call back in.
+   * The diagnostics callback is never called under the internal lock, and the removal worker calls it only after
+   * its removal has finished, so it may call back in, including to create a display.
    *
    * The display goes away with the process, so it needs no lease.
    *
@@ -130,7 +132,9 @@ namespace virtual_display::driver {
      * Reuses the display for an identical request, including one whose removal is pending, even while locked.
      * Replaces a display made for a different request once that's safe; returns Settling while a released one is
      * still waiting for its removal. Keeps the displays awake while the display is up. Blocks until the display is
-     * ready, after any earlier removal has finished, without holding the lock other calls need.
+     * ready, after any earlier removal has finished, without holding the lock other calls need. One creation runs at
+     * a time, from before the earlier display's removal until the new display is up; a call that waits for it then
+     * decides against the display that creation left.
      *
      * @param request The display to create.
      * @return The result.
@@ -184,12 +188,13 @@ namespace virtual_display::driver {
     std::condition_variable cv_;
     std::optional<std::uint32_t> os_display_id_ {};  ///< The display, while up (including while its removal is pending).
     MacDisplayRequest request_ {};  ///< The display's request.
+    std::optional<MacDisplayInfo> info_ {};  ///< What macOS reported for the display, if it could be read.
     std::optional<std::uint32_t> assertion_id_ {};  ///< Display sleep assertion held while the display is in use.
     bool pending_ {false};  ///< Removal waits until it is safe.
     std::optional<std::chrono::steady_clock::time_point> safe_since_ {};  ///< When a pending removal was first seen to be safe.
     std::optional<Removal> removal_ {};  ///< Display queued for the worker to remove.
     bool removing_ {false};  ///< The worker is removing a display.
-    bool creating_ {false};  ///< A creation is waiting on macOS without mutex_.
+    bool creating_ {false};  ///< A creation is reserved: waiting for an earlier removal, or on macOS without mutex_.
     std::vector<std::string> reports_ {};  ///< Diagnostics kept until mutex_ is released.
     bool stop_ {false};  ///< Asks the worker to exit.
     std::thread worker_;  ///< Runs worker_loop. Last, so it starts after everything it uses.

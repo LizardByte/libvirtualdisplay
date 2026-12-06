@@ -38,6 +38,7 @@ namespace {
     MOCK_METHOD(bool, is_session_locked, (), (const, override));
     MOCK_METHOD(bool, are_displays_asleep, (), (const, override));
     MOCK_METHOD(std::optional<std::uint32_t>, create_display, (const vdd::MacDisplayParams &, std::string &), (override));
+    MOCK_METHOD(std::optional<vdd::MacDisplayInfo>, display_info, (std::uint32_t), (const, override));
     MOCK_METHOD(bool, remove_display, (std::uint32_t), (override));
     MOCK_METHOD(std::optional<std::uint32_t>, prevent_display_sleep, (), (override));
     MOCK_METHOD(void, allow_display_sleep, (std::uint32_t), (override));
@@ -71,6 +72,7 @@ namespace {
       EXPECT_CALL(*system_, are_displays_asleep()).Times(AnyNumber()).WillRepeatedly(Invoke([this]() {
         return asleep_.load();
       }));
+      EXPECT_CALL(*system_, display_info(_)).Times(AnyNumber()).WillRepeatedly(Return(std::nullopt));
     }
 
     vdd::MacVirtualDisplayOptions options() {
@@ -475,6 +477,139 @@ TEST_F(MacVirtualDisplayTest, CreatingDoesNotBlockOtherCalls) {
   creator.join();
   EXPECT_EQ(display.os_display_id(), std::optional<std::uint32_t> {42});
   expect_remove(42, 7);
+}
+
+TEST_F(MacVirtualDisplayTest, ReportsWhatMacOSApplied) {
+  vdd::MacVirtualDisplay display {system_, options()};
+  const vdd::MacDisplayInfo info {.width = 1920, .height = 1080, .refresh_rate_millihz = 59'940, .physical_width_mm = 602, .physical_height_mm = 339};
+  EXPECT_CALL(*system_, display_info(42)).WillRepeatedly(Return(info));
+  expect_create(42, 7);
+  EXPECT_EQ(display.create_temporary_display(request_).info, std::optional {info});
+  EXPECT_EQ(display.create_temporary_display(request_).info, std::optional {info}) << "reused";
+  expect_remove(42, 7);
+}
+
+TEST_F(MacVirtualDisplayTest, ReplacementsWaitingOnTheSameRemovalCreateOnce) {
+  vdd::MacVirtualDisplay display {system_, options()};
+  expect_create(42, 7);
+  ASSERT_TRUE(display.create_temporary_display(request_).ok());
+
+  std::promise<void> removing;
+  std::promise<void> finish_removal;
+  auto removal_finished = finish_removal.get_future().share();
+  EXPECT_CALL(*system_, remove_display(42)).WillOnce(Invoke([&](auto) {
+    removing.set_value();
+    removal_finished.wait();
+    return true;
+  }));
+  EXPECT_CALL(*system_, allow_display_sleep(7));
+  // One display for both callers: a second create_display would fail this.
+  expect_create(43, 8);
+
+  auto other = request_;
+  other.width = 2560;
+  other.height = 1440;
+  auto first = std::async(std::launch::async, [&]() {
+    return display.create_temporary_display(other);
+  });
+  removing.get_future().wait();
+  auto second = std::async(std::launch::async, [&]() {
+    return display.create_temporary_display(other);
+  });
+  // Give the second caller time to start waiting on the removal too.
+  std::this_thread::sleep_for(50ms);
+  finish_removal.set_value();
+  EXPECT_EQ(first.get().os_display_id, 43u);
+  EXPECT_EQ(second.get().os_display_id, 43u);
+  expect_remove(43, 8);
+}
+
+TEST_F(MacVirtualDisplayTest, RechecksLockAfterWaitingOnRemoval) {
+  vdd::MacVirtualDisplay display {system_, options()};
+  expect_create(42, 7);
+  ASSERT_TRUE(display.create_temporary_display(request_).ok());
+
+  std::promise<void> removing;
+  std::promise<void> finish_removal;
+  auto removal_finished = finish_removal.get_future().share();
+  EXPECT_CALL(*system_, remove_display(42)).WillOnce(Invoke([&](auto) {
+    removing.set_value();
+    removal_finished.wait();
+    return true;
+  }));
+  EXPECT_CALL(*system_, allow_display_sleep(7));
+
+  auto other = request_;
+  other.width = 2560;
+  other.height = 1440;
+  auto replacement = std::async(std::launch::async, [&]() {
+    return display.create_temporary_display(other);
+  });
+  removing.get_future().wait();
+  locked_ = true;
+  finish_removal.set_value();
+  EXPECT_EQ(replacement.get().status, vdd::MacDisplayStatus::SessionLocked);
+  EXPECT_FALSE(display.os_display_id().has_value());
+}
+
+TEST_F(MacVirtualDisplayTest, ReleaseWaitsForAWakeInProgress) {
+  vdd::MacVirtualDisplay display {system_, options()};
+  expect_create(42, 7);
+  ASSERT_TRUE(display.create_temporary_display(request_).ok());
+  asleep_ = true;
+
+  std::promise<void> waking;
+  std::promise<void> finish_wake;
+  auto wake_finished = finish_wake.get_future().share();
+  EXPECT_CALL(*system_, wake_displays()).WillOnce(Invoke([&]() {
+    waking.set_value();
+    wake_finished.wait();
+    return true;
+  }));
+  auto wake = std::async(std::launch::async, [&]() {
+    return display.wake_displays();
+  });
+  waking.get_future().wait();
+  EXPECT_CALL(*system_, allow_display_sleep(7));
+  auto release = std::async(std::launch::async, [&]() {
+    display.remove_temporary_display();
+  });
+  EXPECT_EQ(release.wait_for(50ms), std::future_status::timeout) << "a removal can't become pending mid-wake";
+  finish_wake.set_value();
+  EXPECT_EQ(wake.get(), vdd::MacDisplayStatus::Success);
+  release.get();
+  EXPECT_TRUE(display.is_removal_pending());
+
+  EXPECT_CALL(*system_, remove_display(42)).WillOnce(Return(true));
+  asleep_ = false;
+  EXPECT_TRUE(eventually([&]() {
+    return !display.is_removal_pending();
+  }));
+}
+
+TEST_F(MacVirtualDisplayTest, DiagnosticsMayCreateDuringRemoval) {
+  std::atomic<vdd::MacVirtualDisplay *> self {nullptr};
+  std::atomic<bool> recreated {false};
+  auto reentrant = options();
+  reentrant.diagnostics = [&, log = reentrant.diagnostics](const std::string &line) {
+    log(line);
+    if (line == "Virtual display 42 removed." && !recreated.exchange(true)) {
+      // Would wait forever for the removal reporting this, if it hadn't finished.
+      EXPECT_EQ(self.load()->create_temporary_display(request_).os_display_id, 43u);
+    }
+  };
+  vdd::MacVirtualDisplay display {system_, reentrant};
+  self = &display;
+  expect_create(42, 7);
+  ASSERT_TRUE(display.create_temporary_display(request_).ok());
+
+  expect_remove(42, 7);
+  expect_create(43, 8);
+  display.remove_temporary_display();
+  EXPECT_TRUE(eventually([&]() {
+    return display.os_display_id() == std::optional<std::uint32_t> {43};
+  }));
+  expect_remove(43, 8);
 }
 
 #endif

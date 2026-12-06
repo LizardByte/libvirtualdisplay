@@ -28,6 +28,19 @@ namespace virtual_display::driver {
   };
 
   /**
+   * @brief What macOS reports for a display, which can differ from what MacDisplayParams asked for.
+   */
+  struct MacDisplayInfo {
+    std::uint32_t width {};  ///< Width of the current mode in pixels.
+    std::uint32_t height {};  ///< Height of the current mode in pixels.
+    std::uint32_t refresh_rate_millihz {};  ///< Refresh rate of the current mode, or zero if macOS doesn't report one.
+    std::uint32_t physical_width_mm {};  ///< Physical width, or zero if unknown.
+    std::uint32_t physical_height_mm {};  ///< Physical height, or zero if unknown.
+
+    friend bool operator==(const MacDisplayInfo &lhs, const MacDisplayInfo &rhs) = default;
+  };
+
+  /**
    * @brief The macOS calls MacVirtualDisplay makes, so the logic around them can be tested.
    */
   class MacDisplaySystem {
@@ -62,6 +75,14 @@ namespace virtual_display::driver {
      * @return The new display's CGDirectDisplayID, or an empty optional if it failed (and was removed again).
      */
     [[nodiscard]] virtual std::optional<std::uint32_t> create_display(const MacDisplayParams &params, std::string &detail) = 0;
+
+    /**
+     * @brief Read a display's current mode and physical size. macOS picks the closest refresh rate it offers at the
+     *        requested size, and rounds the physical size.
+     * @param os_display_id A display made by create_display.
+     * @return What macOS reports, or an empty optional if it can't be read.
+     */
+    [[nodiscard]] virtual std::optional<MacDisplayInfo> display_info(std::uint32_t os_display_id) const = 0;
 
     /**
      * @brief Remove a display made by create_display, and wait for it to go offline.

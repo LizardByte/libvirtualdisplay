@@ -113,16 +113,17 @@ namespace virtual_display::driver {
 
   MacDisplayResult MacVirtualDisplay::create_locked(const MacDisplayRequest &request) {
     std::unique_lock lock {mutex_};
-    // One creation at a time; the lock is dropped while macOS brings a display up.
+    // One creation at a time, reserved from before an earlier display's removal until the new display is up. A caller
+    // that waited here decides against whatever display that creation left.
     cv_.wait(lock, [this]() {
       return !creating_;
     });
 
     if (!system_->is_available()) {
-      return {MacDisplayStatus::Unavailable, {}, {}, "CGVirtualDisplay isn't available on this version of macOS"};
+      return {MacDisplayStatus::Unavailable, {}, {}, {}, "CGVirtualDisplay isn't available on this version of macOS"};
     }
     if (const auto reason = invalid_reason(request)) {
-      return {MacDisplayStatus::InvalidRequest, {}, {}, *reason};
+      return {MacDisplayStatus::InvalidRequest, {}, {}, {}, *reason};
     }
 
     // The display already up adds and removes nothing, so it's fine even while locked.
@@ -136,15 +137,18 @@ namespace virtual_display::driver {
       if (!assertion_id_) {
         assertion_id_ = system_->prevent_display_sleep();
       }
-      return {MacDisplayStatus::Success, request.display_id, *os_display_id_, {}};
+      return {MacDisplayStatus::Success, request.display_id, *os_display_id_, info_, {}};
     }
 
+    const auto refuse_unsafe = [](const MacDisplayStatus status) -> MacDisplayResult {
+      return {status, {}, {}, {}, status == MacDisplayStatus::SessionLocked ? "the session is locked" : "the displays are asleep"};
+    };
     if (const auto status = unsafe_status()) {
-      return {*status, {}, {}, *status == MacDisplayStatus::SessionLocked ? "the session is locked" : "the displays are asleep"};
+      return refuse_unsafe(*status);
     }
     if (pending_) {
       // WindowServer needs a few seconds after an unlock; the worker removes the display once they've passed.
-      return {MacDisplayStatus::Settling, {}, {}, "virtual display " + std::to_string(*os_display_id_) + " is still being removed"};
+      return {MacDisplayStatus::Settling, {}, {}, {}, "virtual display " + std::to_string(*os_display_id_) + " is still being removed"};
     }
     if (os_display_id_) {
       // Safe now (checked above), so it can go.
@@ -152,9 +156,16 @@ namespace virtual_display::driver {
     }
 
     // A display with the same serial is refused while an earlier one is still online.
+    creating_ = true;
     cv_.wait(lock, [this]() {
       return !removal_ && !removing_;
     });
+    // The session can lock or the displays sleep while that removal runs.
+    if (const auto status = unsafe_status()) {
+      creating_ = false;
+      cv_.notify_all();
+      return refuse_unsafe(*status);
+    }
 
     // Display sleep is global, and usually locks the session.
     assertion_id_ = system_->prevent_display_sleep();
@@ -169,23 +180,24 @@ namespace virtual_display::driver {
       .physical_width_mm = request.physical_width_mm,
       .physical_height_mm = request.physical_height_mm,
     };
-    creating_ = true;
     lock.unlock();
     std::string detail;
     const auto os_display_id = system_->create_display(params, detail);
+    const auto info = os_display_id ? system_->display_info(*os_display_id) : std::nullopt;
     lock.lock();
     creating_ = false;
     cv_.notify_all();
 
     if (!os_display_id) {
       allow_sleep();
-      return {MacDisplayStatus::Failed, {}, {}, detail};
+      return {MacDisplayStatus::Failed, {}, {}, {}, detail};
     }
 
     os_display_id_ = os_display_id;
     request_ = request;
+    info_ = info;
     queue_report("Virtual display " + std::to_string(*os_display_id) + " ready at " + describe(request) + ".");
-    return {MacDisplayStatus::Success, request.display_id, *os_display_id, {}};
+    return {MacDisplayStatus::Success, request.display_id, *os_display_id, info, {}};
   }
 
   void MacVirtualDisplay::remove_temporary_display() {
@@ -208,11 +220,10 @@ namespace virtual_display::driver {
   }
 
   MacDisplayStatus MacVirtualDisplay::wake_displays() {
-    {
-      std::lock_guard lock {mutex_};
-      if (pending_) {
-        return MacDisplayStatus::RemovalPending;
-      }
+    // Held across the wake, so a release can't make a removal pending between the check and the wake.
+    std::lock_guard lock {mutex_};
+    if (pending_) {
+      return MacDisplayStatus::RemovalPending;
     }
     return system_->wake_displays() ? MacDisplayStatus::Success : MacDisplayStatus::Failed;
   }
@@ -244,6 +255,7 @@ namespace virtual_display::driver {
     removal_ = Removal {.os_display_id = *os_display_id_, .assertion_id = std::exchange(assertion_id_, std::nullopt)};
     os_display_id_.reset();
     request_ = {};
+    info_.reset();
     pending_ = false;
     safe_since_.reset();
     cv_.notify_all();
@@ -285,23 +297,26 @@ namespace virtual_display::driver {
       if (removal_) {
         const auto removal = *std::exchange(removal_, std::nullopt);
         removing_ = true;
+        auto reports = std::exchange(reports_, {});
         lock.unlock();
 
-        auto reports = std::exchange(reports_, {});
         reports.push_back("Removing virtual display " + std::to_string(removal.os_display_id) + ".");
-        for (const auto &line : reports) {
-          emit(line);
-        }
         const auto offline = system_->remove_display(removal.os_display_id);
         // Display sleep stays off until it's gone.
         if (removal.assertion_id) {
           system_->allow_display_sleep(*removal.assertion_id);
         }
-        emit("Virtual display " + std::to_string(removal.os_display_id) + (offline ? " removed." : " is still online after its removal."));
+        reports.push_back("Virtual display " + std::to_string(removal.os_display_id) + (offline ? " removed." : " is still online after its removal."));
 
         lock.lock();
         removing_ = false;
         cv_.notify_all();
+        lock.unlock();
+        // Only now, so a callback that creates a display doesn't wait for this removal.
+        for (const auto &line : reports) {
+          emit(line);
+        }
+        lock.lock();
         continue;
       }
 
