@@ -242,7 +242,8 @@ namespace virtual_display::driver {
      * The platform may change the display in place (Linux) or replace it (Windows, macOS). Replacing it changes its
      * capture target but not its display id. The current mode succeeds without touching the display, even while
      * the backend is unavailable. After TemporarilyUnavailable or InvalidRequest the display is unchanged; after
-     * Failed it may be gone.
+     * Failed it may be gone. A lease whose display is gone still holds its display id until release(), so no other
+     * lease can take it over, and a later change_mode() creates the display again.
      *
      * @param mode The new mode.
      * @return The result.

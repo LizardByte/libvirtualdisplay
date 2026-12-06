@@ -272,6 +272,7 @@ namespace vdd = virtual_display::driver;
 auto backend = vdd::make_display_backend();
 if (!backend || !backend->capabilities().available()) {
   // No virtual displays here; stream a physical display instead.
+  return;
 }
 auto result = backend->acquire({.display_id = 0x5641'0001, .mode = {1920, 1080, 60'000}});
 if (result.reason == vdd::UnavailableReason::DisplaysAsleep && backend->wake_displays().ok()) {
@@ -318,6 +319,44 @@ result.lease.reset();  // Removes the display, now or once that is safe.
 - `make_display_backend()` returns nullptr where no backend is implemented yet.
 - New fields go at the end of structs and new virtual functions get default
   bodies; `kDisplayBackendApiVersion` changes with each addition.
+
+### Windows control client
+
+The permanent and temporary display examples below use a `ControlClient`.
+On Windows, open the first installed control device, check protocol
+compatibility, and construct a `ControlClient`:
+
+```cpp
+#include "virtual_display/driver/control_client.h"
+#include "virtual_display/driver/windows_control_client.h"
+
+namespace vdd = virtual_display::driver;
+
+auto opened = vdd::open_first_control_device();
+if (!opened.ok()) {
+  // opened.status and opened.native_error explain the failure.
+  return 1;
+}
+
+vdd::ControlClient client {*opened.transport};
+auto protocol = client.check_protocol_compatible();
+if (!protocol.ok()) {
+  return 1;
+}
+```
+
+`open_first_control_device()` enumerates installed virtual display control
+devices and opens the first usable one. It fails when the driver is not
+installed, the device is not started, or Windows denies access. Keep the opened
+transport alive for as long as `ControlClient` uses it.
+
+API calls return either `ControlOperationResult` or `ControlResult<T>`. Check
+`ok()` before using output values. `status` reports library/protocol failures;
+`native_error` carries the operating-system error code when transport or device
+access fails.
+
+Requests in the examples are value-initialized before copying fixed-size display
+names. This keeps protocol strings null-terminated when using `std::strncpy`.
 
 ### Permanent displays
 

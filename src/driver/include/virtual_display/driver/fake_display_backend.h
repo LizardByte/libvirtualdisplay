@@ -52,7 +52,8 @@ namespace virtual_display::driver {
 
     /**
      * @brief Make a failed change_mode lose the display, as on platforms that replace it (macOS); by default it keeps
-     *        it.
+     *        it. Like macOS, the lease keeps the display id until it's released, and its next change_mode creates
+     *        the display again.
      * @param loses True to lose it.
      */
     void set_failed_change_mode_loses_display(bool loses);
@@ -89,6 +90,7 @@ namespace virtual_display::driver {
       std::uint64_t os_display_id {};
       bool leased {};
       bool pending {};
+      bool lost {};  ///< Removed by a failed change_mode, but its lease still holds the display id.
     };
 
     void remove_pending_unlocked();

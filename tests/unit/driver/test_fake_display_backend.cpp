@@ -107,6 +107,65 @@ TEST(FakeDisplayBackend, ScriptedFailures) {
   backend->host()->fail_next(vdd::BackendStatus::Failed);
   EXPECT_EQ(result.lease->change_mode({1280, 720, 60'000}).status, vdd::BackendStatus::Failed);
   EXPECT_EQ(result.lease->display().target.os_display_id, 0u) << "lost, like macOS";
+  EXPECT_EQ(backend->host()->live_display_count(), 0u);
+}
+
+TEST(FakeDisplayBackend, LeaseKeepsItsDisplayIdAfterLosingTheDisplay) {
+  const auto backend = vdd::FakeDisplayBackend::create(vdd::FakeDisplayBackend::macos_like());
+  backend->host()->set_failed_change_mode_loses_display(true);
+  auto first = backend->acquire(request());
+  ASSERT_TRUE(first.ok());
+  backend->host()->fail_next(vdd::BackendStatus::Failed);
+  ASSERT_EQ(first.lease->change_mode({1280, 720, 60'000}).status, vdd::BackendStatus::Failed);
+  ASSERT_EQ(first.lease->display().target.os_display_id, 0u);
+
+  // No other lease can take the display id over.
+  EXPECT_EQ(backend->acquire(request()).status, vdd::BackendStatus::AlreadyExists);
+  EXPECT_EQ(backend->acquire({.display_id = 0x5678, .mode = request().mode}).status, vdd::BackendStatus::LimitReached);
+
+  // Its own change_mode brings it back, even at the mode it had.
+  backend->host()->set_unavailable(vdd::UnavailableReason::SessionLocked);
+  EXPECT_EQ(first.lease->change_mode(request().mode).reason, vdd::UnavailableReason::SessionLocked);
+  backend->host()->set_unavailable(vdd::UnavailableReason::None);
+  ASSERT_TRUE(first.lease->change_mode(request().mode).ok());
+  EXPECT_NE(first.lease->display().target.os_display_id, 0u);
+  EXPECT_EQ(backend->host()->live_display_count(), 1u);
+
+  // Losing it again and releasing frees the id for a new lease, which a stale lease can't touch.
+  backend->host()->fail_next(vdd::BackendStatus::Failed);
+  ASSERT_EQ(first.lease->change_mode({1280, 720, 60'000}).status, vdd::BackendStatus::Failed);
+  const auto removed = backend->host()->removed_count();
+  first.lease->release();
+  EXPECT_EQ(backend->host()->removed_count(), removed) << "already removed";
+  auto replacement = backend->acquire(request());
+  ASSERT_TRUE(replacement.ok());
+  const auto target = replacement.lease->display().target;
+  EXPECT_NE(target.os_display_id, 0u);
+  EXPECT_EQ(first.lease->display().target.os_display_id, 0u);
+  first.lease.reset();
+  EXPECT_EQ(replacement.lease->display().target, target);
+}
+
+TEST(FakeDisplayBackend, LostDisplayWaitsForAnotherDisplaysRemoval) {
+  auto capabilities = vdd::FakeDisplayBackend::macos_like();
+  capabilities.max_displays = 2;
+  const auto backend = vdd::FakeDisplayBackend::create(capabilities);
+  backend->host()->set_failed_change_mode_loses_display(true);
+  backend->host()->set_settles_manually(true);
+  auto lost = backend->acquire(request());
+  ASSERT_TRUE(lost.ok());
+  auto other = backend->acquire({.display_id = 0x5678, .mode = request().mode});
+  ASSERT_TRUE(other.ok());
+  backend->host()->fail_next(vdd::BackendStatus::Failed);
+  ASSERT_EQ(lost.lease->change_mode({1280, 720, 60'000}).status, vdd::BackendStatus::Failed);
+
+  backend->host()->set_unavailable(vdd::UnavailableReason::SessionLocked);
+  other.lease->release();
+  backend->host()->set_unavailable(vdd::UnavailableReason::None);
+  ASSERT_TRUE(backend->is_removal_pending());
+  EXPECT_EQ(lost.lease->change_mode(request().mode).reason, vdd::UnavailableReason::Settling);
+  backend->host()->complete_pending_removals();
+  EXPECT_TRUE(lost.lease->change_mode(request().mode).ok());
 }
 
 TEST(FakeDisplayBackend, RecordsCreatedAndRemovedDisplays) {

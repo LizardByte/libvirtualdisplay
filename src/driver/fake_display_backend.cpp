@@ -36,7 +36,9 @@ namespace virtual_display::driver {
 
   std::size_t FakeDisplayHost::live_display_count() const {
     std::lock_guard lock {mutex_};
-    return displays_.size();
+    return static_cast<std::size_t>(std::count_if(displays_.begin(), displays_.end(), [](const auto &entry) {
+      return !entry.second.lost;
+    }));
   }
 
   std::vector<TemporaryDisplayRequest> FakeDisplayHost::created() const {
@@ -265,7 +267,7 @@ namespace virtual_display::driver {
   TemporaryDisplay FakeDisplayBackend::display_of(const std::uint64_t display_id) const {
     std::lock_guard lock {host_->mutex_};
     const auto display = host_->displays_.find(display_id);
-    if (display == host_->displays_.end() || !display->second.leased) {
+    if (display == host_->displays_.end() || !display->second.leased || display->second.lost) {
       return {};
     }
     const auto &request = display->second.request;
@@ -297,7 +299,8 @@ namespace virtual_display::driver {
       return result(BackendStatus::Failed, UnavailableReason::None, "the display is gone");
     }
     auto request = display->second.request;
-    if (request.mode == mode) {
+    const auto lost = display->second.lost;
+    if (request.mode == mode && !lost) {
       return result(BackendStatus::Success, UnavailableReason::None, {});
     }
     request.mode = mode;
@@ -307,15 +310,22 @@ namespace virtual_display::driver {
     if (host_->unavailable_ != UnavailableReason::None) {
       return result(BackendStatus::TemporarilyUnavailable, host_->unavailable_, to_string(host_->unavailable_));
     }
+    if (lost && host_->any_pending_unlocked()) {
+      return result(BackendStatus::TemporarilyUnavailable, UnavailableReason::Settling, "a released display is still being removed");
+    }
     if (host_->next_failure_) {
       auto [status, detail] = *std::exchange(host_->next_failure_, std::nullopt);
-      if (host_->failed_change_mode_loses_display_) {
-        host_->remove_unlocked(display_id);
+      if (host_->failed_change_mode_loses_display_ && !lost) {
+        // Gone, but the lease keeps the display id, like macOS.
+        display->second.lost = true;
+        ++host_->removed_;
       }
       return result(status, UnavailableReason::None, std::move(detail));
     }
     // Replace it, like a platform that can't change a display's mode in place.
-    host_->remove_unlocked(display_id);
+    if (!lost) {
+      host_->remove_unlocked(display_id);
+    }
     host_->create_unlocked(request);
     return result(BackendStatus::Success, UnavailableReason::None, {});
   }
@@ -324,6 +334,11 @@ namespace virtual_display::driver {
     std::lock_guard lock {host_->mutex_};
     const auto display = host_->displays_.find(display_id);
     if (display == host_->displays_.end() || !display->second.leased) {
+      return;
+    }
+    if (display->second.lost) {
+      // Already removed; this frees its display id.
+      host_->displays_.erase(display);
       return;
     }
     display->second.leased = false;
