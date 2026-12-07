@@ -151,7 +151,7 @@ namespace virtual_display::driver {
       if (!assertion_id_) {
         assertion_id_ = system_->prevent_display_sleep();
       }
-      return {MacDisplayStatus::Success, request.display_id, *os_display_id_, info_, {}};
+      return {MacDisplayStatus::Success, request.display_id, *os_display_id_, info_, {}, generation_};
     }
 
     const auto refuse_unsafe = [](const MacDisplayStatus status) -> MacDisplayResult {
@@ -216,8 +216,9 @@ namespace virtual_display::driver {
     os_display_id_ = os_display_id;
     request_ = request;
     info_ = info;
+    ++generation_;
     queue_report("Virtual display " + std::to_string(*os_display_id) + " ready at " + describe(request) + ".");
-    return {MacDisplayStatus::Success, request.display_id, *os_display_id, info, {}};
+    return {MacDisplayStatus::Success, request.display_id, *os_display_id, info, {}, generation_};
   }
 
   void MacVirtualDisplay::remove_temporary_display() {
@@ -253,6 +254,14 @@ namespace virtual_display::driver {
       return std::nullopt;
     }
     return os_display_id_;
+  }
+
+  std::optional<MacDisplayHandle> MacVirtualDisplay::current_display() const {
+    std::lock_guard lock {mutex_};
+    if (pending_ || !os_display_id_) {
+      return std::nullopt;
+    }
+    return MacDisplayHandle {.os_display_id = *os_display_id_, .generation = generation_};
   }
 
   bool MacVirtualDisplay::is_removal_pending() const {
@@ -311,7 +320,11 @@ namespace virtual_display::driver {
       lock.unlock();
       // No lock held, so the callback may call back in.
       for (const auto &line : reports) {
-        options_.diagnostics(line);
+        try {
+          options_.diagnostics(line);
+        } catch (...) {
+          // A throwing callback mustn't end the process or stop later reports; this is the thread's entry point.
+        }
       }
       lock.lock();
     }

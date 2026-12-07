@@ -162,8 +162,8 @@ namespace virtual_display::driver {
         return display_->create_temporary_display(to_mac(request));
       }
 
-      std::optional<std::uint32_t> os_display_id() const {
-        return display_->os_display_id();
+      std::optional<MacDisplayHandle> current_display() const {
+        return display_->current_display();
       }
 
       void release() {
@@ -183,8 +183,8 @@ namespace virtual_display::driver {
      * @brief A lease on the backend's display.
      *
      * change_mode and release are serialized without holding mutex_ while MacVirtualDisplay runs, so display()
-     * answers meanwhile. display() pairs the mode and size with the display they were reported for, so it never
-     * mixes a new capture target with the old display's values.
+     * answers meanwhile. display() pairs the mode and size with the display they were reported for, by generation,
+     * so it never mixes a new capture target with the old display's values, even if the two share a display id.
      */
     class MacDisplayLease final: public DisplayLease {
     public:
@@ -192,7 +192,7 @@ namespace virtual_display::driver {
           backend_ {std::move(backend)},
           request_ {std::move(request)},
           info_ {result.info},
-          os_display_id_ {result.os_display_id} {
+          handle_ {.os_display_id = result.os_display_id, .generation = result.generation} {
       }
 
       ~MacDisplayLease() override {
@@ -207,8 +207,9 @@ namespace virtual_display::driver {
         if (released_) {
           return {};
         }
-        const auto os_display_id = backend_->os_display_id();
-        if (!os_display_id || *os_display_id != os_display_id_) {
+        // The generation, not the CGDirectDisplayID: a replacement with the same identity can get the same id.
+        const auto current = backend_->current_display();
+        if (!current || *current != handle_) {
           // Gone, or replaced and change_mode hasn't recorded the new display's values yet.
           return {};
         }
@@ -218,7 +219,7 @@ namespace virtual_display::driver {
           .active_mode = active_mode_of(info_),
           .physical_size = physical_size_of(request_, info_),
           .hdr_max_luminance_nits = 0,
-          .target = {.name = std::to_string(*os_display_id), .device = {}, .os_display_id = *os_display_id, .adapter_luid = {}, .target_id = 0},
+          .target = {.name = std::to_string(handle_.os_display_id), .device = {}, .os_display_id = handle_.os_display_id, .adapter_luid = {}, .target_id = 0},
         };
       }
 
@@ -243,7 +244,7 @@ namespace virtual_display::driver {
         if (result.ok()) {
           request_ = std::move(request);
           info_ = result.info;
-          os_display_id_ = result.os_display_id;
+          handle_ = {.os_display_id = result.os_display_id, .generation = result.generation};
         }
         const bool release_now = std::exchange(release_deferred_, false);
         cv_.notify_all();
@@ -276,7 +277,7 @@ namespace virtual_display::driver {
       std::condition_variable cv_;
       TemporaryDisplayRequest request_;
       std::optional<MacDisplayInfo> info_;  ///< What macOS reported for the display.
-      std::uint32_t os_display_id_ {};  ///< The display request_ and info_ describe.
+      MacDisplayHandle handle_ {};  ///< The display request_ and info_ describe.
       bool changing_ {false};  ///< change_mode is running without mutex_.
       bool released_ {false};
       bool release_deferred_ {false};  ///< release() came during change_mode, which gives the display back.

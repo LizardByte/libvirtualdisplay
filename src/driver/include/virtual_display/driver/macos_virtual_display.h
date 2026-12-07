@@ -71,6 +71,7 @@ namespace virtual_display::driver {
     std::uint32_t os_display_id {};  ///< The display's current CGDirectDisplayID, on success. Changes with each display.
     std::optional<MacDisplayInfo> info {};  ///< The mode and physical size macOS reports, on success, if it could read them.
     std::string detail {};  ///< Why it failed.
+    std::uint64_t generation {};  ///< Which display this is, on success: see MacDisplayHandle::generation.
 
     /**
      * @brief Check for success.
@@ -82,12 +83,22 @@ namespace virtual_display::driver {
   };
 
   /**
+   * @brief The display that's up: its CGDirectDisplayID, and which of this object's displays it is.
+   */
+  struct MacDisplayHandle {
+    std::uint32_t os_display_id {};  ///< The CGDirectDisplayID.
+    std::uint64_t generation {};  ///< Counts the displays this object created, starting at 1. Unlike os_display_id, it changes with each display, since macOS can give a replacement with the same identity the same id.
+
+    friend bool operator==(const MacDisplayHandle &lhs, const MacDisplayHandle &rhs) = default;
+  };
+
+  /**
    * @brief How MacVirtualDisplay waits for a safe moment to remove a display, and reports what it does.
    */
   struct MacVirtualDisplayOptions {
     std::chrono::milliseconds unlock_poll_interval {2000};  ///< How often to check for the unlock while a removal is pending.
     std::chrono::milliseconds after_unlock_delay {3000};  ///< How long it must stay safe before the removal, as WindowServer settles after an unlock.
-    std::function<void(const std::string &)> diagnostics {};  ///< Called with a line about each display change, in order, on a thread of its own. Optional.
+    std::function<void(const std::string &)> diagnostics {};  ///< Called with a line about each display change, in order, on a thread of its own. Exceptions it throws are ignored. Optional.
   };
 
   /**
@@ -165,6 +176,12 @@ namespace virtual_display::driver {
     [[nodiscard]] std::optional<std::uint32_t> os_display_id() const;
 
     /**
+     * @brief Get the display that's up, with its generation, in one read.
+     * @return The display, or an empty optional if there is no display or its removal is pending.
+     */
+    [[nodiscard]] std::optional<MacDisplayHandle> current_display() const;
+
+    /**
      * @brief Check whether a removal is waiting for the session to be unlocked and awake.
      * @return True if pending. Don't force-wake the displays while it is.
      */
@@ -192,6 +209,7 @@ namespace virtual_display::driver {
     std::optional<std::uint32_t> os_display_id_ {};  ///< The display, while up (including while its removal is pending).
     MacDisplayRequest request_ {};  ///< The display's request.
     std::optional<MacDisplayInfo> info_ {};  ///< What macOS reported for the display, if it could be read.
+    std::uint64_t generation_ {};  ///< The display's generation; incremented for each display created.
     std::optional<std::uint32_t> assertion_id_ {};  ///< Display sleep assertion held while the display is in use.
     bool pending_ {false};  ///< Removal waits until it is safe.
     std::optional<std::chrono::steady_clock::time_point> safe_since_ {};  ///< When a pending removal was first seen to be safe.

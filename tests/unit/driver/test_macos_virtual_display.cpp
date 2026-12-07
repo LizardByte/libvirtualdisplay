@@ -644,4 +644,50 @@ TEST_F(MacVirtualDisplayTest, DestructorReportsItsRemoval) {
   EXPECT_TRUE(logged("Virtual display 42 removed.")) << "delivered before the destructor returns";
 }
 
+TEST_F(MacVirtualDisplayTest, GenerationChangesEvenWhenMacOSReusesTheId) {
+  vdd::MacVirtualDisplay display {system_, options()};
+  EXPECT_EQ(display.current_display(), std::nullopt);
+  expect_create(42, 7);
+  const auto first = display.create_temporary_display(request_);
+  ASSERT_TRUE(first.ok());
+  EXPECT_EQ(display.current_display(), (vdd::MacDisplayHandle {.os_display_id = 42, .generation = first.generation}));
+  EXPECT_EQ(display.create_temporary_display(request_).generation, first.generation) << "reused";
+
+  {
+    InSequence sequence;
+    EXPECT_CALL(*system_, remove_display(42)).WillOnce(Return(true));
+    EXPECT_CALL(*system_, allow_display_sleep(7));
+    EXPECT_CALL(*system_, prevent_display_sleep()).WillOnce(Return(8));
+    EXPECT_CALL(*system_, create_display(_, _)).WillOnce(Return(42));
+  }
+  auto other = request_;
+  other.width = 2560;
+  other.height = 1440;
+  const auto second = display.create_temporary_display(other);
+  ASSERT_TRUE(second.ok());
+  EXPECT_EQ(second.os_display_id, 42u);
+  EXPECT_NE(second.generation, first.generation);
+  EXPECT_EQ(display.current_display(), (vdd::MacDisplayHandle {.os_display_id = 42, .generation = second.generation}));
+  expect_remove(42, 8);
+}
+
+TEST_F(MacVirtualDisplayTest, ThrowingDiagnosticsAreContained) {
+  auto throwing = options();
+  throwing.diagnostics = [log = throwing.diagnostics](const std::string &line) {
+    log(line);
+    if (line.find(" ready at ") != std::string::npos) {
+      throw std::runtime_error {"sink failed"};
+    }
+  };
+  vdd::MacVirtualDisplay display {system_, throwing};
+  expect_create(42, 7);
+  ASSERT_TRUE(display.create_temporary_display(request_).ok());
+  expect_remove(42, 7);
+  display.remove_temporary_display();
+  EXPECT_TRUE(eventually([this]() {
+    return removed_ == 1 && logged("Virtual display 42 removed.");
+  }))
+    << "later reports still arrive, and the removal still runs";
+}
+
 #endif

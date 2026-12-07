@@ -45,11 +45,20 @@ namespace {
         detail = "a display with this serial is still online";
         return std::nullopt;
       }
-      const auto os_display_id = next_os_display_id_++;
+      auto os_display_id = next_os_display_id_++;
+      if (reuse_ids) {
+        // Like macOS for a display with the same identity: the lowest id that isn't online.
+        os_display_id = 100;
+        while (displays_.contains(os_display_id)) {
+          ++os_display_id;
+        }
+      }
       displays_.insert(os_display_id);
       serials_.insert(params.serial_number);
       serial_of_[os_display_id] = params.serial_number;
       mode_of_[os_display_id] = vdd::DisplayMode {params.width, params.height, params.refresh_rate_millihz};
+      last_mode_ = mode_of_[os_display_id];
+      ++creations_;
       last_physical_size_ = {params.physical_width_mm, params.physical_height_mm};
       return os_display_id;
     }
@@ -108,6 +117,14 @@ namespace {
       return mode == mode_of_.end() ? vdd::DisplayMode {} : mode->second;
     }
 
+    /**
+     * @brief Count the displays created, and get the last one's mode, in one read.
+     */
+    std::pair<int, vdd::DisplayMode> creations() const {
+      std::lock_guard lock {mutex_};
+      return {creations_, last_mode_};
+    }
+
     std::size_t display_count() const {
       std::lock_guard lock {mutex_};
       return displays_.size();
@@ -117,6 +134,7 @@ namespace {
     std::atomic<bool> locked {false};
     std::atomic<bool> asleep {false};
     std::atomic<int> wakes {0};
+    std::atomic<bool> reuse_ids {false};  ///< Give each display the lowest id that isn't online, like macOS can.
     std::function<void()> on_remove {};  ///< Runs at the start of each removal. Set it before displays are removed.
 
   private:
@@ -125,6 +143,8 @@ namespace {
     std::multiset<std::uint32_t> serials_;
     std::map<std::uint32_t, std::uint32_t> serial_of_;
     std::map<std::uint32_t, vdd::DisplayMode> mode_of_;
+    int creations_ {0};
+    vdd::DisplayMode last_mode_ {};
     std::uint32_t next_os_display_id_ {100};
     bool fail_next_ {false};
     std::pair<std::uint32_t, std::uint32_t> last_physical_size_ {};
@@ -433,6 +453,38 @@ TEST(MacDisplayBackend, SnapshotsPairTheTargetWithItsMode) {
   done = true;
   reader.join();
   EXPECT_GT(snapshots.load(), 0);
+  EXPECT_EQ(mismatches.load(), 0);
+}
+
+TEST(MacDisplayBackend, SnapshotsPairTheTargetWithItsModeWhenIdsAreReused) {
+  const auto system = std::make_shared<FakeMacDisplaySystem>();
+  system->reuse_ids = true;
+  const auto backend = vdd::make_macos_display_backend(system, fast_options());
+  auto result = backend->acquire(request());
+  ASSERT_TRUE(result.ok());
+  std::atomic<bool> done {false};
+  std::atomic<int> checked {0};
+  std::atomic<int> mismatches {0};
+  std::thread reader {[&]() {
+    while (!done) {
+      // With no display created during the read, the display up is the last one created, so a snapshot must be it.
+      const auto [before, mode] = system->creations();
+      const auto display = result.lease->display();
+      if (display.target.os_display_id != 0 && system->creations().first == before) {
+        ++checked;
+        if (display.mode != mode) {
+          ++mismatches;
+        }
+      }
+    }
+  }};
+  for (int i = 0; i < 50; ++i) {
+    ASSERT_TRUE(result.lease->change_mode(i % 2 == 0 ? vdd::DisplayMode {2560, 1440, 60'000} : vdd::DisplayMode {1280, 720, 60'000}).ok());
+    EXPECT_EQ(result.lease->display().target.os_display_id, 100u) << "the id is reused";
+  }
+  done = true;
+  reader.join();
+  EXPECT_GT(checked.load(), 0);
   EXPECT_EQ(mismatches.load(), 0);
 }
 
