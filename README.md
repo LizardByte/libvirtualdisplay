@@ -257,6 +257,72 @@ The public C++ control surface is in:
 - `virtual_display/driver/windows_control_client.h`
 - `virtual_display/driver/linux_control_client.h`
 
+### Temporary displays through `DisplayBackend`
+
+`display_backend.h` is the platform-neutral API for host applications that want
+a temporary display at a client's mode. A backend hands out a `DisplayLease`;
+the display exists while the lease is held.
+
+```cpp
+#include "virtual_display/driver/display_backend.h"
+
+namespace vdd = virtual_display::driver;
+
+// Hold one backend for the life of the process.
+auto backend = vdd::make_display_backend();
+if (!backend || !backend->capabilities().available()) {
+  // No virtual displays here; stream a physical display instead.
+  return;
+}
+auto result = backend->acquire({.display_id = 0x5641'0001, .mode = {1920, 1080, 60'000}});
+if (result.reason == vdd::UnavailableReason::DisplaysAsleep && backend->wake_displays().ok()) {
+  result = backend->acquire({.display_id = 0x5641'0001, .mode = {1920, 1080, 60'000}});
+}
+if (result.reason == vdd::UnavailableReason::SessionLocked) {
+  // Ask the user to unlock the host, then try again.
+}
+if (result.ok()) {
+  // Capture result.lease->display().target. On resume at another resolution:
+  if (const auto changed = result.lease->change_mode({2560, 1440, 60'000}); !changed.ok()) {
+    // changed.status and changed.detail say why.
+  }
+}
+result.lease.reset();  // Removes the display, now or once that is safe.
+```
+
+- `acquire` and `change_mode` block until the display is capturable or fail.
+  Where `needs_main_run_loop` is set, call them off the main thread.
+- `display_id` is the caller's stable identity for the display; the capture
+  target can change each time the display is created. `CaptureTarget` carries
+  what each platform's capture code needs: a display name, the DRM device on
+  Linux, the `CGDirectDisplayID` on macOS, and the adapter LUID and target id on
+  Windows.
+- The display advertises the requested mode as preferred. Where a compositor
+  picks the active mode (Linux), `TemporaryDisplay::active_mode` says what it
+  picked, if the backend knows.
+- `physical_size` and `hdr_max_luminance_nits` are optional; zero selects the
+  platform default, and a backend that can't set them ignores them.
+  `TemporaryDisplay` reports the values in effect.
+- `TemporarilyUnavailable` comes with a reason: the session is locked, the
+  displays are asleep (`wake_displays()` can fix that), a released display is
+  still being removed, or the driver is busy. Retry later.
+- `BackendCapabilities` reports whether the backend is available (and if not,
+  whether it's unsupported, not installed or incompatible), the mode range, how
+  many displays it holds at once, whether identity follows the display id or an
+  output slot, which of physical size and HDR luminance it can set, whether
+  displays outlive the process, whether removal can be deferred and whether the
+  main thread must run an app event loop.
+- `FakeDisplayBackend` (`fake_display_backend.h`) follows the same contract in
+  memory for tests in host applications, with Windows-, Linux- and macOS-like
+  presets. New backends run the contract suite in
+  `tests/unit/driver/display_backend_contract.h`.
+- `make_display_backend()` returns nullptr where no backend is implemented yet.
+- New fields go at the end of structs and new virtual functions get default
+  bodies; `kDisplayBackendApiVersion` changes with each addition.
+
+### Windows control client
+
+The permanent and temporary display examples below use a `ControlClient`.
 On Windows, open the first installed control device, check protocol
 compatibility, and construct a `ControlClient`:
 
