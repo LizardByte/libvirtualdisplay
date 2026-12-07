@@ -63,6 +63,19 @@ namespace {
       return os_display_id;
     }
 
+    bool is_display_online(const std::uint32_t os_display_id) const override {
+      std::lock_guard lock {mutex_};
+      return displays_.contains(os_display_id) && !disabled_.contains(os_display_id);
+    }
+
+    /**
+     * @brief Take a display offline without removing it, as disabling it in macOS does.
+     */
+    void disable(const std::uint32_t os_display_id) {
+      std::lock_guard lock {mutex_};
+      disabled_.insert(os_display_id);
+    }
+
     std::optional<vdd::MacDisplayInfo> display_info(std::uint32_t) const override {
       std::lock_guard lock {mutex_};
       return info_;
@@ -144,6 +157,7 @@ namespace {
     std::map<std::uint32_t, std::uint32_t> serial_of_;
     std::map<std::uint32_t, vdd::DisplayMode> mode_of_;
     int creations_ {0};
+    std::set<std::uint32_t> disabled_;
     vdd::DisplayMode last_mode_ {};
     std::uint32_t next_os_display_id_ {100};
     bool fail_next_ {false};
@@ -486,6 +500,23 @@ TEST(MacDisplayBackend, SnapshotsPairTheTargetWithItsModeWhenIdsAreReused) {
   reader.join();
   EXPECT_GT(checked.load(), 0);
   EXPECT_EQ(mismatches.load(), 0);
+}
+
+TEST(MacDisplayBackend, LeaseReportsADisabledDisplayGoneAndChangeModeRecreatesIt) {
+  const auto system = std::make_shared<FakeMacDisplaySystem>();
+  const auto backend = vdd::make_macos_display_backend(system, fast_options());
+  auto result = backend->acquire(request());
+  ASSERT_TRUE(result.ok());
+  const auto first = result.lease->display().target.os_display_id;
+  ASSERT_NE(first, 0u);
+
+  system->disable(first);
+  EXPECT_EQ(result.lease->display().target.os_display_id, 0u) << "a host mustn't keep capturing a display that's gone";
+
+  ASSERT_TRUE(result.lease->change_mode(request().mode).ok());
+  const auto second = result.lease->display().target.os_display_id;
+  EXPECT_NE(second, 0u);
+  EXPECT_NE(second, first);
 }
 
 #endif

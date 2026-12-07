@@ -85,6 +85,14 @@ namespace virtual_display::driver {
     [[nodiscard]] virtual std::optional<MacDisplayInfo> display_info(std::uint32_t os_display_id) const = 0;
 
     /**
+     * @brief Check whether a display is still online. macOS or another app can take a display offline, for example by
+     *        disabling it, while this library still holds it.
+     * @param os_display_id A display made by create_display.
+     * @return True if the display is in the online display list.
+     */
+    [[nodiscard]] virtual bool is_display_online(std::uint32_t os_display_id) const = 0;
+
+    /**
      * @brief Remove a display made by create_display, and wait for it to go offline.
      *
      * Blocks for up to about 10 seconds.

@@ -252,6 +252,10 @@ namespace virtual_display::driver {
         }
       }
 
+      bool is_display_online(const std::uint32_t os_display_id) const override {
+        return is_online(os_display_id);
+      }
+
       std::optional<MacDisplayInfo> display_info(const std::uint32_t os_display_id) const override {
         const CGDisplayModeRef mode = CGDisplayCopyDisplayMode(os_display_id);
         if (!mode) {

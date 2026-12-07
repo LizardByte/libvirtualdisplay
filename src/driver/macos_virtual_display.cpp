@@ -140,8 +140,13 @@ namespace virtual_display::driver {
       return {MacDisplayStatus::InvalidRequest, {}, {}, {}, *reason};
     }
 
-    // The display already up adds and removes nothing, so it's fine even while locked.
-    if (os_display_id_ && request_ == request) {
+    // The display already up adds and removes nothing, so it's fine even while locked. One that went offline is
+    // replaced below.
+    const bool offline = os_display_id_ && !system_->is_display_online(*os_display_id_);
+    if (offline) {
+      queue_report("Virtual display " + std::to_string(*os_display_id_) + " went offline; replacing it.");
+    }
+    if (os_display_id_ && request_ == request && !offline) {
       if (pending_) {
         queue_report("Keeping virtual display " + std::to_string(*os_display_id_) + " that was waiting for removal.");
         pending_ = false;
@@ -257,11 +262,19 @@ namespace virtual_display::driver {
   }
 
   std::optional<MacDisplayHandle> MacVirtualDisplay::current_display() const {
-    std::lock_guard lock {mutex_};
-    if (pending_ || !os_display_id_) {
+    MacDisplayHandle handle;
+    {
+      std::lock_guard lock {mutex_};
+      if (pending_ || !os_display_id_) {
+        return std::nullopt;
+      }
+      handle = {.os_display_id = *os_display_id_, .generation = generation_};
+    }
+    // Checked without the lock: it asks WindowServer.
+    if (!system_->is_display_online(handle.os_display_id)) {
       return std::nullopt;
     }
-    return MacDisplayHandle {.os_display_id = *os_display_id_, .generation = generation_};
+    return handle;
   }
 
   bool MacVirtualDisplay::is_removal_pending() const {

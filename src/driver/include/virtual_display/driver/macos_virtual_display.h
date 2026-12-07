@@ -144,7 +144,7 @@ namespace virtual_display::driver {
      * @brief Create the display, or reuse it.
      *
      * Reuses the display for an identical request, including one whose removal is pending, even while locked.
-     * Replaces a display made for a different request once that's safe; returns Settling while a released one is
+     * Replaces a display made for a different request, or one that went offline, once that's safe; returns Settling while a released one is
      * still waiting for its removal. Keeps the displays awake while the display is up. Blocks until the display is
      * ready, after any earlier removal has finished, without holding the lock other calls need. One creation runs at
      * a time, from before the earlier display's removal until the new display is up; a call that waits for it then
@@ -177,7 +177,7 @@ namespace virtual_display::driver {
 
     /**
      * @brief Get the display that's up, with its generation, in one read.
-     * @return The display, or an empty optional if there is no display or its removal is pending.
+     * @return The display, or an empty optional if there is no display, its removal is pending, or it went offline.
      */
     [[nodiscard]] std::optional<MacDisplayHandle> current_display() const;
 

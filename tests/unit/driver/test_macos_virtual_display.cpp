@@ -39,6 +39,7 @@ namespace {
     MOCK_METHOD(bool, are_displays_asleep, (), (const, override));
     MOCK_METHOD(std::optional<std::uint32_t>, create_display, (const vdd::MacDisplayParams &, std::string &), (override));
     MOCK_METHOD(std::optional<vdd::MacDisplayInfo>, display_info, (std::uint32_t), (const, override));
+    MOCK_METHOD(bool, is_display_online, (std::uint32_t), (const, override));
     MOCK_METHOD(bool, remove_display, (std::uint32_t), (override));
     MOCK_METHOD(std::optional<std::uint32_t>, prevent_display_sleep, (), (override));
     MOCK_METHOD(void, allow_display_sleep, (std::uint32_t), (override));
@@ -73,6 +74,9 @@ namespace {
         return asleep_.load();
       }));
       EXPECT_CALL(*system_, display_info(_)).Times(AnyNumber()).WillRepeatedly(Return(std::nullopt));
+      EXPECT_CALL(*system_, is_display_online(_)).Times(AnyNumber()).WillRepeatedly(Invoke([this](const std::uint32_t id) {
+        return id != offline_id_.load();
+      }));
     }
 
     vdd::MacVirtualDisplayOptions options() {
@@ -111,6 +115,7 @@ namespace {
     std::atomic<int> removed_ {0};
     std::mutex lines_mutex_;
     std::vector<std::string> lines_;
+    std::atomic<std::uint32_t> offline_id_ {0};  ///< A display is_display_online reports offline.
     std::shared_ptr<StrictMock<MockMacDisplaySystem>> system_ {std::make_shared<StrictMock<MockMacDisplaySystem>>()};
     vdd::MacDisplayRequest request_ {.display_id = 0x1234, .width = 1920, .height = 1080, .refresh_rate_millihz = 60'000, .display_name = "Test"};
   };
@@ -688,6 +693,32 @@ TEST_F(MacVirtualDisplayTest, ThrowingDiagnosticsAreContained) {
     return removed_ == 1 && logged("Virtual display 42 removed.");
   }))
     << "later reports still arrive, and the removal still runs";
+}
+
+TEST_F(MacVirtualDisplayTest, DisplayThatWentOfflineIsGoneAndReplaced) {
+  vdd::MacVirtualDisplay display {system_, options()};
+  expect_create(42, 7);
+  const auto first = display.create_temporary_display(request_);
+  ASSERT_TRUE(first.ok());
+  offline_id_ = 42;
+  EXPECT_EQ(display.current_display(), std::nullopt) << "disabled outside the library";
+
+  {
+    InSequence sequence;
+    EXPECT_CALL(*system_, remove_display(42)).WillOnce(Return(true));
+    EXPECT_CALL(*system_, allow_display_sleep(7));
+    EXPECT_CALL(*system_, prevent_display_sleep()).WillOnce(Return(8));
+    EXPECT_CALL(*system_, create_display(_, _)).WillOnce(Return(43));
+  }
+  const auto second = display.create_temporary_display(request_);
+  ASSERT_TRUE(second.ok()) << "the same request replaces it instead of reusing it";
+  EXPECT_EQ(second.os_display_id, 43u);
+  EXPECT_NE(second.generation, first.generation);
+  EXPECT_EQ(display.current_display(), (vdd::MacDisplayHandle {.os_display_id = 43, .generation = second.generation}));
+  EXPECT_TRUE(eventually([this]() {
+    return logged("Virtual display 42 went offline; replacing it.");
+  }));
+  expect_remove(43, 8);
 }
 
 #endif
