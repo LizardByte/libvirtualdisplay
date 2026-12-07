@@ -212,7 +212,9 @@ TEST_F(MacVirtualDisplayTest, CreatesDisplayWithStableIdentity) {
   EXPECT_EQ(result.os_display_id, 42u);
   EXPECT_EQ(display.os_display_id(), std::optional<std::uint32_t> {42});
   EXPECT_FALSE(display.is_removal_pending());
-  EXPECT_TRUE(logged("Virtual display 42 ready at 1920x1080@59.94."));
+  EXPECT_TRUE(eventually([this]() {
+    return logged("Virtual display 42 ready at 1920x1080@59.94.");
+  }));
 
   expect_remove(42, 7);
 }
@@ -548,7 +550,10 @@ TEST_F(MacVirtualDisplayTest, RechecksLockAfterWaitingOnRemoval) {
   removing.get_future().wait();
   locked_ = true;
   finish_removal.set_value();
-  EXPECT_EQ(replacement.get().status, vdd::MacDisplayStatus::SessionLocked);
+  // Failed, not SessionLocked: the display that was up is gone.
+  const auto result = replacement.get();
+  EXPECT_EQ(result.status, vdd::MacDisplayStatus::Failed);
+  EXPECT_EQ(result.detail, "the session is locked");
   EXPECT_FALSE(display.os_display_id().has_value());
 }
 
@@ -587,15 +592,21 @@ TEST_F(MacVirtualDisplayTest, ReleaseWaitsForAWakeInProgress) {
   }));
 }
 
-TEST_F(MacVirtualDisplayTest, DiagnosticsMayCreateDuringRemoval) {
+TEST_F(MacVirtualDisplayTest, DiagnosticsMayCreateAndReplaceDisplays) {
   std::atomic<vdd::MacVirtualDisplay *> self {nullptr};
-  std::atomic<bool> recreated {false};
+  std::atomic<bool> called_back {false};
+  std::atomic<bool> replaced {false};
+  auto other = request_;
+  other.width = 2560;
+  other.height = 1440;
   auto reentrant = options();
   reentrant.diagnostics = [&, log = reentrant.diagnostics](const std::string &line) {
     log(line);
-    if (line == "Virtual display 42 removed." && !recreated.exchange(true)) {
-      // Would wait forever for the removal reporting this, if it hadn't finished.
+    if (line == "Virtual display 42 removed." && !called_back.exchange(true)) {
+      // Creating into the empty slot, then replacing that display, waits on the removal worker each time.
       EXPECT_EQ(self.load()->create_temporary_display(request_).os_display_id, 43u);
+      EXPECT_EQ(self.load()->create_temporary_display(other).os_display_id, 44u);
+      replaced = true;
     }
   };
   vdd::MacVirtualDisplay display {system_, reentrant};
@@ -603,13 +614,34 @@ TEST_F(MacVirtualDisplayTest, DiagnosticsMayCreateDuringRemoval) {
   expect_create(42, 7);
   ASSERT_TRUE(display.create_temporary_display(request_).ok());
 
-  expect_remove(42, 7);
-  expect_create(43, 8);
+  {
+    InSequence sequence;
+    EXPECT_CALL(*system_, remove_display(42)).WillOnce(Return(true));
+    EXPECT_CALL(*system_, allow_display_sleep(7));
+    EXPECT_CALL(*system_, prevent_display_sleep()).WillOnce(Return(8));
+    EXPECT_CALL(*system_, create_display(Field(&vdd::MacDisplayParams::width, 1920u), _)).WillOnce(Return(43));
+    EXPECT_CALL(*system_, remove_display(43)).WillOnce(Return(true));
+    EXPECT_CALL(*system_, allow_display_sleep(8));
+    EXPECT_CALL(*system_, prevent_display_sleep()).WillOnce(Return(9));
+    EXPECT_CALL(*system_, create_display(Field(&vdd::MacDisplayParams::width, 2560u), _)).WillOnce(Return(44));
+    EXPECT_CALL(*system_, remove_display(44)).WillOnce(Return(true));
+    EXPECT_CALL(*system_, allow_display_sleep(9));
+  }
   display.remove_temporary_display();
   EXPECT_TRUE(eventually([&]() {
-    return display.os_display_id() == std::optional<std::uint32_t> {43};
+    return replaced.load();
   }));
-  expect_remove(43, 8);
+  EXPECT_EQ(display.os_display_id(), std::optional<std::uint32_t> {44});
+}
+
+TEST_F(MacVirtualDisplayTest, DestructorReportsItsRemoval) {
+  {
+    vdd::MacVirtualDisplay display {system_, options()};
+    expect_create(42, 7);
+    ASSERT_TRUE(display.create_temporary_display(request_).ok());
+    expect_remove(42, 7);
+  }
+  EXPECT_TRUE(logged("Virtual display 42 removed.")) << "delivered before the destructor returns";
 }
 
 #endif

@@ -7,7 +7,6 @@
   #include <mutex>
   #include <optional>
   #include <string>
-  #include <thread>
   #include <utility>
   #include <vector>
 
@@ -183,15 +182,17 @@ namespace virtual_display::driver {
     /**
      * @brief A lease on the backend's display.
      *
-     * change_mode and release are serialized, but neither holds mutex_ while MacVirtualDisplay runs, since that
-     * delivers diagnostics: the callback may call back into this lease.
+     * change_mode and release are serialized without holding mutex_ while MacVirtualDisplay runs, so display()
+     * answers meanwhile. display() pairs the mode and size with the display they were reported for, so it never
+     * mixes a new capture target with the old display's values.
      */
     class MacDisplayLease final: public DisplayLease {
     public:
-      MacDisplayLease(std::shared_ptr<MacDisplayBackend> backend, TemporaryDisplayRequest request, std::optional<MacDisplayInfo> info):
+      MacDisplayLease(std::shared_ptr<MacDisplayBackend> backend, TemporaryDisplayRequest request, const MacDisplayResult &result):
           backend_ {std::move(backend)},
           request_ {std::move(request)},
-          info_ {std::move(info)} {
+          info_ {result.info},
+          os_display_id_ {result.os_display_id} {
       }
 
       ~MacDisplayLease() override {
@@ -207,7 +208,8 @@ namespace virtual_display::driver {
           return {};
         }
         const auto os_display_id = backend_->os_display_id();
-        if (!os_display_id) {
+        if (!os_display_id || *os_display_id != os_display_id_) {
+          // Gone, or replaced and change_mode hasn't recorded the new display's values yet.
           return {};
         }
         return {
@@ -222,9 +224,6 @@ namespace virtual_display::driver {
 
       OperationResult change_mode(const DisplayMode &mode) override {
         std::unique_lock lock {mutex_};
-        if (changing_ == std::this_thread::get_id()) {
-          return {.status = BackendStatus::InvalidRequest, .reason = UnavailableReason::None, .detail = "change_mode was called from its own diagnostics"};
-        }
         cv_.wait(lock, [this]() {
           return !changing_;
         });
@@ -233,17 +232,18 @@ namespace virtual_display::driver {
         }
         auto request = request_;
         request.mode = mode;
-        changing_ = std::this_thread::get_id();
+        changing_ = true;
         lock.unlock();
 
         // MacVirtualDisplay keeps an identical display, even while locked, and replaces a different one once safe.
         const auto result = backend_->create(request);
 
         lock.lock();
-        changing_.reset();
+        changing_ = false;
         if (result.ok()) {
           request_ = std::move(request);
           info_ = result.info;
+          os_display_id_ = result.os_display_id;
         }
         const bool release_now = std::exchange(release_deferred_, false);
         cv_.notify_all();
@@ -276,7 +276,8 @@ namespace virtual_display::driver {
       std::condition_variable cv_;
       TemporaryDisplayRequest request_;
       std::optional<MacDisplayInfo> info_;  ///< What macOS reported for the display.
-      std::optional<std::thread::id> changing_ {};  ///< The thread running change_mode, while it is.
+      std::uint32_t os_display_id_ {};  ///< The display request_ and info_ describe.
+      bool changing_ {false};  ///< change_mode is running without mutex_.
       bool released_ {false};
       bool release_deferred_ {false};  ///< release() came during change_mode, which gives the display back.
     };
@@ -307,7 +308,7 @@ namespace virtual_display::driver {
         leased_id_.reset();
         return refuse(status, reason, result.detail);
       }
-      return {.status = status, .reason = reason, .lease = std::make_unique<MacDisplayLease>(shared_from_this(), request, result.info), .detail = {}};
+      return {.status = status, .reason = reason, .lease = std::make_unique<MacDisplayLease>(shared_from_this(), request, result), .detail = {}};
     }
   }  // namespace
 

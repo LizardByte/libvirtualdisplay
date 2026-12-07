@@ -6,6 +6,7 @@
   #include <atomic>
   #include <chrono>
   #include <functional>
+  #include <future>
   #include <lizardbyte/common/testing.h>
   #include <map>
   #include <mutex>
@@ -48,6 +49,7 @@ namespace {
       displays_.insert(os_display_id);
       serials_.insert(params.serial_number);
       serial_of_[os_display_id] = params.serial_number;
+      mode_of_[os_display_id] = vdd::DisplayMode {params.width, params.height, params.refresh_rate_millihz};
       last_physical_size_ = {params.physical_width_mm, params.physical_height_mm};
       return os_display_id;
     }
@@ -66,6 +68,9 @@ namespace {
     }
 
     bool remove_display(const std::uint32_t os_display_id) override {
+      if (on_remove) {
+        on_remove();
+      }
       std::lock_guard lock {mutex_};
       serials_.erase(serial_of_[os_display_id]);
       return displays_.erase(os_display_id) > 0;
@@ -94,6 +99,15 @@ namespace {
       return last_physical_size_;
     }
 
+    /**
+     * @brief The mode a display was created at.
+     */
+    vdd::DisplayMode mode_of(const std::uint32_t os_display_id) const {
+      std::lock_guard lock {mutex_};
+      const auto mode = mode_of_.find(os_display_id);
+      return mode == mode_of_.end() ? vdd::DisplayMode {} : mode->second;
+    }
+
     std::size_t display_count() const {
       std::lock_guard lock {mutex_};
       return displays_.size();
@@ -103,12 +117,14 @@ namespace {
     std::atomic<bool> locked {false};
     std::atomic<bool> asleep {false};
     std::atomic<int> wakes {0};
+    std::function<void()> on_remove {};  ///< Runs at the start of each removal. Set it before displays are removed.
 
   private:
     mutable std::mutex mutex_;
     std::set<std::uint32_t> displays_;
     std::multiset<std::uint32_t> serials_;
     std::map<std::uint32_t, std::uint32_t> serial_of_;
+    std::map<std::uint32_t, vdd::DisplayMode> mode_of_;
     std::uint32_t next_os_display_id_ {100};
     bool fail_next_ {false};
     std::pair<std::uint32_t, std::uint32_t> last_physical_size_ {};
@@ -280,9 +296,8 @@ TEST(MacDisplayBackend, DiagnosticsMayCallBackIn) {
   result.lease.reset();
   system->locked = false;
   EXPECT_TRUE(eventually([&]() {
-    return system->display_count() == 0;
+    return system->display_count() == 0 && lines.load() >= 3;
   }));
-  EXPECT_GE(lines.load(), 3);
 }
 
 TEST(MacDisplayBackend, ReportsWhatMacOSApplied) {
@@ -323,9 +338,11 @@ TEST(MacDisplayBackend, DiagnosticsMayCallIntoTheLease) {
     if (!current || line.find(" ready at 2560x1440") == std::string::npos) {
       return;
     }
-    // Each would deadlock if called under the lease's lock.
-    static_cast<void>(current->display());
-    EXPECT_EQ(current->change_mode({1280, 720, 60'000}).status, vdd::BackendStatus::InvalidRequest);
+    // A complete snapshot of the new display, or none while change_mode records it.
+    const auto display = current->display();
+    if (display.target.os_display_id != 0) {
+      EXPECT_EQ(display.mode, (vdd::DisplayMode {2560, 1440, 60'000}));
+    }
     current->release();
     released_from_callback = true;
   };
@@ -334,14 +351,89 @@ TEST(MacDisplayBackend, DiagnosticsMayCallIntoTheLease) {
   ASSERT_TRUE(result.ok());
   lease = result.lease.get();
   EXPECT_TRUE(result.lease->change_mode({2560, 1440, 60'000}).ok());
-  EXPECT_TRUE(released_from_callback.load());
+  EXPECT_TRUE(eventually([&]() {
+    return released_from_callback.load() && system->display_count() == 0;
+  }));
   EXPECT_EQ(result.lease->display().target.os_display_id, 0u);
+  // The release gave the display id back.
+  lease = nullptr;
+  EXPECT_TRUE(backend->acquire(request()).ok());
+}
+
+TEST(MacDisplayBackend, ReleaseDuringChangeModeWaitsForIt) {
+  const auto system = std::make_shared<FakeMacDisplaySystem>();
+  const auto backend = vdd::make_macos_display_backend(system, fast_options());
+  auto result = backend->acquire(request());
+  ASSERT_TRUE(result.ok());
+  std::promise<void> removing;
+  std::promise<void> finish_removal;
+  auto removal_finished = finish_removal.get_future().share();
+  std::atomic<bool> gate {true};
+  system->on_remove = [&]() {
+    if (gate.exchange(false)) {
+      removing.set_value();
+      removal_finished.wait();
+    }
+  };
+  auto change = std::async(std::launch::async, [&]() {
+    return result.lease->change_mode({2560, 1440, 60'000});
+  });
+  removing.get_future().wait();
+  result.lease->release();  // Deferred until change_mode returns.
+  finish_removal.set_value();
+  EXPECT_TRUE(change.get().ok());
   EXPECT_TRUE(eventually([&]() {
     return system->display_count() == 0;
   }));
-  // The deferred release gave the display id back.
-  lease = nullptr;
   EXPECT_TRUE(backend->acquire(request()).ok());
+}
+
+TEST(MacDisplayBackend, LockDuringReplacementFailsAndLosesTheDisplay) {
+  const auto system = std::make_shared<FakeMacDisplaySystem>();
+  const auto backend = vdd::make_macos_display_backend(system, fast_options());
+  auto result = backend->acquire(request());
+  ASSERT_TRUE(result.ok());
+  system->on_remove = [&]() {
+    system->locked = true;
+  };
+  const auto changed = result.lease->change_mode({2560, 1440, 60'000});
+  EXPECT_EQ(changed.status, vdd::BackendStatus::Failed) << "not TemporarilyUnavailable: the display is gone";
+  EXPECT_EQ(changed.detail, "the session is locked");
+  EXPECT_EQ(result.lease->display().target.os_display_id, 0u);
+  EXPECT_EQ(backend->acquire(request()).status, vdd::BackendStatus::AlreadyExists) << "the lease keeps its display id";
+
+  system->on_remove = {};
+  system->locked = false;
+  ASSERT_TRUE(result.lease->change_mode({2560, 1440, 60'000}).ok());
+  EXPECT_NE(result.lease->display().target.os_display_id, 0u);
+}
+
+TEST(MacDisplayBackend, SnapshotsPairTheTargetWithItsMode) {
+  const auto system = std::make_shared<FakeMacDisplaySystem>();
+  const auto backend = vdd::make_macos_display_backend(system, fast_options());
+  auto result = backend->acquire(request());
+  ASSERT_TRUE(result.ok());
+  std::atomic<bool> done {false};
+  std::atomic<int> snapshots {0};
+  std::atomic<int> mismatches {0};
+  std::thread reader {[&]() {
+    while (!done) {
+      const auto display = result.lease->display();
+      if (display.target.os_display_id != 0) {
+        ++snapshots;
+        if (system->mode_of(static_cast<std::uint32_t>(display.target.os_display_id)) != display.mode) {
+          ++mismatches;
+        }
+      }
+    }
+  }};
+  for (int i = 0; i < 50; ++i) {
+    ASSERT_TRUE(result.lease->change_mode(i % 2 == 0 ? vdd::DisplayMode {2560, 1440, 60'000} : vdd::DisplayMode {1280, 720, 60'000}).ok());
+  }
+  done = true;
+  reader.join();
+  EXPECT_GT(snapshots.load(), 0);
+  EXPECT_EQ(mismatches.load(), 0);
 }
 
 #endif

@@ -11,6 +11,7 @@
   #include <chrono>
   #include <condition_variable>
   #include <cstdint>
+  #include <deque>
   #include <functional>
   #include <memory>
   #include <mutex>
@@ -86,7 +87,7 @@ namespace virtual_display::driver {
   struct MacVirtualDisplayOptions {
     std::chrono::milliseconds unlock_poll_interval {2000};  ///< How often to check for the unlock while a removal is pending.
     std::chrono::milliseconds after_unlock_delay {3000};  ///< How long it must stay safe before the removal, as WindowServer settles after an unlock.
-    std::function<void(const std::string &)> diagnostics {};  ///< Called with a line about each display change, from any thread. Optional.
+    std::function<void(const std::string &)> diagnostics {};  ///< Called with a line about each display change, in order, on a thread of its own. Optional.
   };
 
   /**
@@ -99,8 +100,10 @@ namespace virtual_display::driver {
    * waits (Settling) until that removal has run. For the same reason, wake_displays refuses while a removal is
    * pending, and callers must not wake the displays some other way then.
    *
-   * The diagnostics callback is never called under the internal lock, and the removal worker calls it only after
-   * its removal has finished, so it may call back in, including to create a display.
+   * Diagnostics are delivered in order on a thread of their own, after the call or removal they describe has
+   * moved on, so the callback may call back in, even to create or replace a display. A call that blocks delays
+   * later diagnostics but nothing else. The callback must not call in once destruction has begun, and must not
+   * hold the last reference to this object.
    *
    * The display goes away with the process, so it needs no lease.
    *
@@ -134,7 +137,8 @@ namespace virtual_display::driver {
      * still waiting for its removal. Keeps the displays awake while the display is up. Blocks until the display is
      * ready, after any earlier removal has finished, without holding the lock other calls need. One creation runs at
      * a time, from before the earlier display's removal until the new display is up; a call that waits for it then
-     * decides against the display that creation left.
+     * decides against the display that creation left. If the session locks or the displays sleep while the earlier
+     * display is being removed, the result is Failed, since that display is gone, with the reason in its detail.
      *
      * @param request The display to create.
      * @return The result.
@@ -176,10 +180,9 @@ namespace virtual_display::driver {
     [[nodiscard]] std::optional<MacDisplayStatus> unsafe_status() const;
     void queue_removal();
     void allow_sleep();
-    void queue_report(std::string line);  ///< Under mutex_: keep a line for flush_reports.
-    void flush_reports();  ///< Without mutex_: emit the kept lines.
-    void emit(const std::string &line) const;  ///< Without mutex_: call the diagnostics callback.
+    void queue_report(std::string line);  ///< Hand a line to the reporter thread. Takes reports_mutex_, never mutex_.
     void worker_loop();
+    void reporter_loop();
 
     std::shared_ptr<MacDisplaySystem> system_;
     MacVirtualDisplayOptions options_;
@@ -195,8 +198,12 @@ namespace virtual_display::driver {
     std::optional<Removal> removal_ {};  ///< Display queued for the worker to remove.
     bool removing_ {false};  ///< The worker is removing a display.
     bool creating_ {false};  ///< A creation is reserved: waiting for an earlier removal, or on macOS without mutex_.
-    std::vector<std::string> reports_ {};  ///< Diagnostics kept until mutex_ is released.
     bool stop_ {false};  ///< Asks the worker to exit.
+    std::mutex reports_mutex_;  ///< Guards the reporter's queue. Taken after mutex_, never before it.
+    std::condition_variable reports_cv_;
+    std::deque<std::string> reports_ {};  ///< Diagnostics waiting for the reporter.
+    bool reports_stop_ {false};  ///< Asks the reporter to exit once its queue is empty.
+    std::thread reporter_;  ///< Runs reporter_loop, if there's a diagnostics callback.
     std::thread worker_;  ///< Runs worker_loop. Last, so it starts after everything it uses.
   };
 }  // namespace virtual_display::driver
