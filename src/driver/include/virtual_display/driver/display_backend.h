@@ -232,7 +232,8 @@ namespace virtual_display::driver {
 
     /**
      * @brief Get the display.
-     * @return The display as it is now: empty after release() or a change_mode() that Failed and lost it.
+     * @return The display as it is now: empty after release(), after a change_mode() that Failed and lost it, or once
+     *         the display went away outside the library, such as being disabled. change_mode() creates it again.
      */
     [[nodiscard]] virtual TemporaryDisplay display() const = 0;
 

@@ -27,6 +27,8 @@ Linux DRM backend that applications can use independently.
 - provide runtime probes that verify the control path and HDR target behavior
 - provision a dormant Linux DRM connector pool and lease connectors through a
   root-owned Unix-domain control broker
+- create a temporary display on macOS, in process, with CoreGraphics'
+  `CGVirtualDisplay`
 
 The Windows implementation is clean-room: compatibility work happens at the
 API/behavior level rather than by copying other virtual-display drivers. The
@@ -256,6 +258,7 @@ The public C++ control surface is in:
 - `virtual_display/driver/control_client.h`
 - `virtual_display/driver/windows_control_client.h`
 - `virtual_display/driver/linux_control_client.h`
+- `virtual_display/driver/macos_virtual_display.h`
 
 ### Temporary displays through `DisplayBackend`
 
@@ -316,7 +319,8 @@ result.lease.reset();  // Removes the display, now or once that is safe.
   memory for tests in host applications, with Windows-, Linux- and macOS-like
   presets. New backends run the contract suite in
   `tests/unit/driver/display_backend_contract.h`.
-- `make_display_backend()` returns nullptr where no backend is implemented yet.
+- `make_display_backend()` returns the macOS backend on macOS, and nullptr where
+  no backend is implemented yet (Windows and Linux for now).
 - New fields go at the end of structs and new virtual functions get default
   bodies; `kDisplayBackendApiVersion` changes with each addition.
 
@@ -473,6 +477,58 @@ if (!released.ok()) {
   return 1;
 }
 ```
+
+### macOS temporary displays
+
+macOS needs no driver: the display is created in the calling process with
+CoreGraphics' private `CGVirtualDisplay` API (macOS 11 and later), and goes away
+with the process. The classes are looked up at runtime, so a macOS without them
+reports the backend unsupported.
+
+On macOS `make_display_backend()` returns the `DisplayBackend` over
+`MacVirtualDisplay` (`macos_display_backend.h`): one display at a time, its
+capture target being the `CGDirectDisplayID`, a settable physical size and no
+HDR. Use `MacVirtualDisplay` directly only for macOS-specific code:
+
+```cpp
+#include "virtual_display/driver/macos_virtual_display.h"
+
+namespace vdd = virtual_display::driver;
+
+vdd::MacVirtualDisplay display;
+auto result = display.create_temporary_display({
+  .display_id = 0x5641'0001,
+  .width = 1920,
+  .height = 1080,
+  .refresh_rate_millihz = 60'000,
+});
+if (result.status == vdd::MacDisplayStatus::SessionLocked) {
+  // Ask the user to unlock the Mac, then try again.
+}
+if (result.ok()) {
+  // Capture result.os_display_id (a CGDirectDisplayID).
+}
+display.remove_temporary_display();
+```
+
+- The process's main thread must run an NSApplication event loop
+  (`[NSApp run]`). Without it, a display added after the process first used
+  CoreGraphics lists no modes and creating it fails.
+- A display is never added or removed while the session is locked or the
+  displays are asleep. WindowServer defers the change then, and processing it
+  later has left it unable to capture any display until a forced restart. So
+  `create_temporary_display` returns `SessionLocked` or `DisplaysAsleep` (it
+  still reuses the display already up), `remove_temporary_display` keeps the
+  display until it has been safe for a few seconds, and a different display
+  waits with `Settling` until then. `wake_displays()` refuses while
+  `is_removal_pending()` is true; don't wake the displays some other way then.
+- Keep the object alive while a removal is pending; its destructor removes the
+  display regardless. The `DisplayBackend` does this for you.
+- The same `display_id` gives the same vendor, product and serial number, so
+  macOS remembers the display's arrangement.
+- The displays are kept awake while the display is up.
+- Width must be `640` through `7680`, height `480` through `4320`, and the
+  refresh rate `24` through `240` Hz.
 
 ### Protocol notes
 
