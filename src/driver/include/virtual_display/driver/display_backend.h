@@ -254,9 +254,9 @@ namespace virtual_display::driver {
     /**
      * @brief Give the display back. Idempotent; later calls and the destructor do nothing.
      *
-     * Returns without waiting for the display to go away, or for a change_mode() in progress on this lease: that call
-     * gives the display back when it returns. If removing it isn't safe now, the backend removes it once it is (see
-     * BackendCapabilities::may_defer_removal), even if the backend and lease are gone by then.
+     * Returns without waiting for the display to go away. On macOS, if change_mode() is in progress, that call gives
+     * the display back before returning. If removing a display isn't safe now, the backend removes it once it is
+     * (see BackendCapabilities::may_defer_removal), even if the backend and lease are gone by then.
      */
     virtual void release() = 0;
   };
@@ -266,15 +266,17 @@ namespace virtual_display::driver {
    *
    * Thread-safe. Hold one backend for the life of the process; make_display_backend returns the same one each time.
    *
-   * Blocking and cancellation: calls take no cancellation token, so they block only on work the platform bounds.
-   * acquire and DisplayLease::change_mode block until the display is capturable and advertises the mode, or the call
-   * fails, which can take a few seconds; on macOS that includes waiting for a replaced display to be removed. Anything
-   * open-ended returns TemporarilyUnavailable at once instead of waiting: a locked session (SessionLocked), sleeping
-   * displays (DisplaysAsleep), or a released display that's still being removed (Settling). The host decides whether
-   * to retry and enforces its own deadline. A host that gives up on a call still in progress releases the lease it
-   * returns, and DisplayLease::release never blocks on display changes. When removing a display isn't safe yet, the
-   * backend defers the removal instead of blocking (BackendCapabilities::may_defer_removal): is_removal_pending()
-   * reports it, and wake_displays() returns RemovalPending until it's done.
+   * Blocking and cancellation: acquire() and DisplayLease::change_mode() are synchronous. They can wait for another
+   * operation or for the platform to create or remove a display. Calls have no cancellation token or guaranteed
+   * completion deadline. If a display change is needed while the session is locked, the displays are asleep, or a
+   * deferred removal is settling, the backend can return TemporarilyUnavailable without waiting for that condition
+   * to clear.
+   *
+   * A host can stop waiting while the operation continues. Release any lease returned by an abandoned acquire(), and
+   * keep an existing lease alive until its in-flight change_mode() returns.
+   *
+   * When removal isn't safe, a backend with BackendCapabilities::may_defer_removal can defer it.
+   * is_removal_pending() reports this state, and wake_displays() returns RemovalPending while it persists.
    */
   class DisplayBackend {
   public:
