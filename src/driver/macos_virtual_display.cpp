@@ -274,6 +274,11 @@ namespace virtual_display::driver {
     if (!system_->is_display_online(handle.os_display_id)) {
       return std::nullopt;
     }
+    // A replacement can reuse the id while WindowServer is asked, so the display that was online may not be this one.
+    std::lock_guard lock {mutex_};
+    if (pending_ || os_display_id_ != handle.os_display_id || generation_ != handle.generation) {
+      return std::nullopt;
+    }
     return handle;
   }
 

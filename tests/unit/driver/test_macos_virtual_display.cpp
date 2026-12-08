@@ -721,4 +721,49 @@ TEST_F(MacVirtualDisplayTest, DisplayThatWentOfflineIsGoneAndReplaced) {
   expect_remove(43, 8);
 }
 
+TEST_F(MacVirtualDisplayTest, ReadOverlappingAReplacementWithTheSameIdIsGone) {
+  vdd::MacVirtualDisplay display {system_, options()};
+  expect_create(42, 7);
+  const auto first = display.create_temporary_display(request_);
+  ASSERT_TRUE(first.ok());
+  offline_id_ = 42;
+
+  // Holds the reader's online query until the replacement is in place.
+  std::promise<void> entered;
+  std::promise<void> release;
+  auto released = release.get_future().share();
+  std::atomic<bool> gate {true};
+  EXPECT_CALL(*system_, is_display_online(42)).Times(AnyNumber()).WillRepeatedly(Invoke([&, this](const std::uint32_t id) {
+    if (gate.exchange(false)) {
+      entered.set_value();
+      released.wait();
+    }
+    return id != offline_id_.load();
+  }));
+  auto read = std::async(std::launch::async, [&display]() {
+    return display.current_display();
+  });
+  entered.get_future().wait();
+
+  {
+    InSequence sequence;
+    EXPECT_CALL(*system_, remove_display(42)).WillOnce(Return(true));
+    EXPECT_CALL(*system_, allow_display_sleep(7));
+    EXPECT_CALL(*system_, prevent_display_sleep()).WillOnce(Return(8));
+    EXPECT_CALL(*system_, create_display(_, _)).WillOnce(Invoke([this](auto, auto) {
+      offline_id_ = 0;
+      return 42u;
+    }));
+  }
+  const auto second = display.create_temporary_display(request_);
+  ASSERT_TRUE(second.ok());
+  ASSERT_EQ(second.os_display_id, 42u) << "the replacement reuses the id";
+  ASSERT_NE(second.generation, first.generation);
+
+  release.set_value();
+  EXPECT_EQ(read.get(), std::nullopt) << "the read began on the offline display, not the replacement";
+  EXPECT_EQ(display.current_display(), (vdd::MacDisplayHandle {.os_display_id = 42, .generation = second.generation}));
+  expect_remove(42, 8);
+}
+
 #endif
