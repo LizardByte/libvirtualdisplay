@@ -254,8 +254,9 @@ namespace virtual_display::driver {
     /**
      * @brief Give the display back. Idempotent; later calls and the destructor do nothing.
      *
-     * Returns without waiting for the display to go away. If removing it isn't safe now, the backend removes it
-     * once it is (see BackendCapabilities::may_defer_removal), even if the backend and lease are gone by then.
+     * Returns without waiting for the display to go away, or for a change_mode() in progress on this lease: that call
+     * gives the display back when it returns. If removing it isn't safe now, the backend removes it once it is (see
+     * BackendCapabilities::may_defer_removal), even if the backend and lease are gone by then.
      */
     virtual void release() = 0;
   };
@@ -263,9 +264,17 @@ namespace virtual_display::driver {
   /**
    * @brief A platform's temporary displays.
    *
-   * Thread-safe. acquire and change_mode block until the display is capturable and advertises the mode, or the call
-   * fails, which can take a few seconds. Hold one backend for the life of the process; make_display_backend returns
-   * the same one each time.
+   * Thread-safe. Hold one backend for the life of the process; make_display_backend returns the same one each time.
+   *
+   * Blocking and cancellation: calls take no cancellation token, so they block only on work the platform bounds.
+   * acquire and DisplayLease::change_mode block until the display is capturable and advertises the mode, or the call
+   * fails, which can take a few seconds; on macOS that includes waiting for a replaced display to be removed. Anything
+   * open-ended returns TemporarilyUnavailable at once instead of waiting: a locked session (SessionLocked), sleeping
+   * displays (DisplaysAsleep), or a released display that's still being removed (Settling). The host decides whether
+   * to retry and enforces its own deadline. A host that gives up on a call still in progress releases the lease it
+   * returns, and DisplayLease::release never blocks on display changes. When removing a display isn't safe yet, the
+   * backend defers the removal instead of blocking (BackendCapabilities::may_defer_removal): is_removal_pending()
+   * reports it, and wake_displays() returns RemovalPending until it's done.
    */
   class DisplayBackend {
   public:
