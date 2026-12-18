@@ -158,6 +158,18 @@ jobs:
             throw "Windows driver catalog signature is invalid: $($signature.StatusMessage)"
           }
 
+          # A valid signature on the catalog alone does not verify the files it describes.
+          # The ephemeral CI signer is intentionally not installed as a trusted root.
+          if ($env:PUBLISH_RELEASE -eq 'true') {
+            $signtool = Join-Path $env:WindowsSdkDir "bin\$env:WindowsSDKVersion\x64\signtool.exe"
+            foreach ($file in 'LizardByteVirtualDisplay.inf', 'LizardByteVirtualDisplay.dll') {
+              & $signtool verify /pa /c $env:DRIVER_CATALOG (Join-Path $env:DRIVER_PACKAGE $file)
+              if ($LASTEXITCODE -ne 0) {
+                throw "Driver catalog verification failed for $file (exit code $LASTEXITCODE)."
+              }
+            }
+          }
+
           $cer = Join-Path $env:DRIVER_PACKAGE 'LizardByteVirtualDisplay.cer'
           Export-Certificate -Cert $signature.SignerCertificate -FilePath $cer | Out-Null
 
@@ -170,33 +182,11 @@ jobs:
 
       - name: Verify Windows package contents
         shell: pwsh
-        run: |
-          $expected = @(
-            'LICENSE'
-            'README.md'
-            'driver/'
-            'driver/LizardByteVirtualDisplay.cat'
-            'driver/LizardByteVirtualDisplay.cer'
-            'driver/LizardByteVirtualDisplay.dll'
-            'driver/LizardByteVirtualDisplay.inf'
-            'tools/'
-            'tools/virtualdisplay.exe'
-            'tools/virtualdisplay_broker.exe'
-            'tools/virtualdisplay_probe.exe'
-            'vulkan-layer/'
-            'vulkan-layer/VkLayer_lizardbyte_hdr.dll'
-            'vulkan-layer/VkLayer_lizardbyte_hdr.json'
-          ) | ForEach-Object { "$env:WINDOWS_ARCHIVE_NAME/$_" }
-
-          $package = Get-Item -LiteralPath "artifacts/$env:WINDOWS_ARCHIVE_NAME.zip"
-          $archive = [IO.Compression.ZipFile]::OpenRead($package.FullName)
-          try {
-            if (Compare-Object -ReferenceObject $expected -DifferenceObject $archive.Entries.FullName -CaseSensitive) {
-              throw 'The Windows package differs from the expected release file list.'
-            }
-          } finally {
-            $archive.Dispose()
-          }
+        run: >-
+          ./tools/verify_windows_package.ps1
+          -PackagePath "artifacts/$env:WINDOWS_ARCHIVE_NAME.zip"
+          -DriverPackage $env:DRIVER_PACKAGE
+          -ToolDirectory cmake-build-driver/src/driver/Release
 
       - name: Upload Windows package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
