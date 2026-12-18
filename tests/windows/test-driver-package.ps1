@@ -15,7 +15,7 @@ function Assert-PackageRejected([string] $Reason) {
   try {
     & $verify @inputs
   } catch {
-    if (!$_.Exception.Message.Contains($Reason)) {
+    if (-not $_.Exception.Message.Contains($Reason)) {
       throw
     }
     return
