@@ -21,6 +21,10 @@ if(LIBVIRTUALDISPLAY_ENABLE_FRAME_TRANSPORT)
     target_compile_definitions(${MODULE} PUBLIC VDD_ENABLE_FRAME_TRANSPORT=1)
 endif()
 
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND BUILD_VIRTUALDISPLAY_KWIN_BACKEND)
+    target_compile_definitions(${MODULE} PUBLIC VDD_ENABLE_KWIN_BACKEND=1)
+endif()
+
 if(WIN32)
     # The Windows SDK and MinGW both provide CompareObjectHandles through OneCore.
     target_link_libraries(${MODULE} PRIVATE setupapi d3d11 dxgi onecore)
