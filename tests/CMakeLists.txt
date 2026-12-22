@@ -22,6 +22,26 @@ if(TARGET gen_driver_inf)
     add_dependencies(test_libvirtualdisplay gen_driver_inf)
 endif()
 
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND BUILD_VIRTUALDISPLAY_KWIN_BACKEND)
+    # The tests run a compositor stand-in on a private socket.
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(LIBVIRTUALDISPLAY_TEST_WAYLAND REQUIRED IMPORTED_TARGET wayland-server)
+    if(NOT PLASMA_WAYLAND_PROTOCOLS_DIR)
+        find_package(PlasmaWaylandProtocols 1.23 REQUIRED CONFIG)
+    endif()
+    foreach(_protocol IN ITEMS kde-output-device-v2 kde-output-management-v2 zkde-screencast-unstable-v1)
+        set(_xml "${PLASMA_WAYLAND_PROTOCOLS_DIR}/${_protocol}.xml")
+        set(_header "${CMAKE_CURRENT_BINARY_DIR}/${_protocol}-server-protocol.h")
+        add_custom_command(OUTPUT "${_header}"
+                COMMAND "${LIBVIRTUALDISPLAY_WAYLAND_SCANNER}" server-header "${_xml}" "${_header}"
+                DEPENDS "${_xml}"
+                VERBATIM)
+        target_sources(test_libvirtualdisplay PRIVATE "${_header}")
+    endforeach()
+    target_include_directories(test_libvirtualdisplay PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+    target_link_libraries(test_libvirtualdisplay PRIVATE PkgConfig::LIBVIRTUALDISPLAY_TEST_WAYLAND)
+endif()
+
 gtest_discover_tests(test_libvirtualdisplay)
 
 # The driver INF is a generated artifact: its security-critical values come from the

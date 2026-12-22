@@ -297,7 +297,7 @@ TEST(DisplayBackend, DescribesModes) {
   EXPECT_EQ(vdd::describe({1920, 1080, 23'976}), "1920x1080@23.976");
 }
 
-#if !defined(__APPLE__)
+#if !defined(__APPLE__) && !(defined(__linux__) && defined(VDD_ENABLE_KWIN_BACKEND))
 TEST(DisplayBackend, NoBackendOnThisPlatformYet) {
   EXPECT_EQ(vdd::make_display_backend(), nullptr);
 }

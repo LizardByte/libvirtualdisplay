@@ -4,8 +4,8 @@
  *
  * A host application asks a DisplayBackend for a temporary display at a mode and gets a DisplayLease. The display
  * exists while the lease is held; dropping or releasing the lease removes it. Each platform implements the backend
- * over its own mechanism (the Windows driver, the Linux connector broker, CGVirtualDisplay on macOS), and keeps its
- * transport and protocol versions behind it.
+ * over its own mechanism (the Windows driver, the KWin Wayland backend or Linux connector broker, CGVirtualDisplay on
+ * macOS), and keeps its transport and protocol versions behind it.
  *
  * Evolving this API: new struct fields go at the end, with defaults that keep the old behavior; new virtual functions
  * get default bodies; callers treat a status or reason they don't know as Failed. kDisplayBackendApiVersion changes
@@ -61,15 +61,15 @@ namespace virtual_display::driver {
    */
   enum class IdentityScope {
     PerDisplayId,  ///< Derived from TemporaryDisplayRequest::display_id: the same id gives the same identity, so the OS keeps the display's settings and arrangement (Windows, macOS).
-    PerSlot,  ///< Fixed per output slot. The backend maps a display id to a slot where it can, but two ids can share an identity (Linux's VKMS connector pool).
+    PerSlot,  ///< Fixed per output slot. The backend maps a display id to a slot where it can, but two ids can share an identity (Linux's VKMS connector pool, and KWin, whose virtual outputs have no EDID).
   };
 
   /**
    * @brief How a backend handles HDR.
    */
   enum class HdrSupport {
-    None,  ///< The display is SDR only (macOS, for now).
-    Fixed,  ///< The display always advertises HDR at hdr_default_nits (Linux).
+    None,  ///< The display is SDR only (macOS, KWin).
+    Fixed,  ///< The display always advertises HDR at hdr_default_nits (Linux VKMS).
     Settable,  ///< The request's hdr_max_luminance_nits is honored within [hdr_min_nits, hdr_max_nits] (Windows).
   };
 
@@ -162,8 +162,8 @@ namespace virtual_display::driver {
    * fields its capture code needs; at least one of name, os_display_id or target_id is set.
    */
   struct CaptureTarget {
-    std::string name {};  ///< The platform's display name: the CGDirectDisplayID in decimal on macOS, the DRM connector name (e.g. "Virtual-1") on Linux, the GDI device name (e.g. "\\\\.\\DISPLAY3") on Windows. Windows only has one once the display is active in the desktop topology, so it can be empty there.
-    std::string device {};  ///< The device the display is on, where names alone are ambiguous: the DRM card path (e.g. "/dev/dri/card1") on Linux, where "Virtual-1" can also be a virtio-gpu connector. Empty elsewhere.
+    std::string name {};  ///< The platform's display name: the CGDirectDisplayID in decimal on macOS, the compositor output name (e.g. "Virtual-vd-1") on KWin or DRM connector name (e.g. "Virtual-1") on VKMS, the GDI device name (e.g. "\\\\.\\DISPLAY3") on Windows. Windows only has one once the display is active in the desktop topology, so it can be empty there.
+    std::string device {};  ///< The device the display is on, where names alone are ambiguous: the DRM card path (e.g. "/dev/dri/card1") for Linux VKMS, where "Virtual-1" can also be a virtio-gpu connector. Empty elsewhere (including KWin).
     std::uint64_t os_display_id {};  ///< The platform's numeric id for the display, where it has one (CGDirectDisplayID on macOS); zero otherwise.
     AdapterLuid adapter_luid {};  ///< Windows: the adapter the display's target is on. Zero elsewhere.
     std::uint32_t target_id {};  ///< Windows: the display's target id on that adapter, as QueryDisplayConfig reports it. Zero elsewhere.
@@ -177,7 +177,7 @@ namespace virtual_display::driver {
   struct TemporaryDisplay {
     std::uint64_t display_id {};  ///< The request's stable identity.
     DisplayMode mode {};  ///< The requested mode. The display advertises it as preferred, except on KWin.
-    std::optional<DisplayMode> active_mode {};  ///< The mode the display is at, where the backend knows it. On Linux the compositor picks it, so it can differ from mode or be unknown.
+    std::optional<DisplayMode> active_mode {};  ///< The mode the display is at, where the backend knows it. On Linux VKMS the compositor picks it, so it can differ from mode or be unknown.
     PhysicalSize physical_size {};  ///< The physical size in effect, whether requested or the platform's default.
     std::uint32_t hdr_max_luminance_nits {};  ///< The HDR max luminance in effect; zero for an SDR display.
     CaptureTarget target {};  ///< Where to capture it.
@@ -334,7 +334,7 @@ namespace virtual_display::driver {
    * The backend lives until the process exits, so a removal deferred until it's safe always gets to run.
    *
    * @param options Options. Only the first call's are used.
-   * @return The backend (macOS: CGVirtualDisplay), or nullptr where no backend is implemented yet.
+   * @return The backend (macOS: CGVirtualDisplay, Linux: KWin if built), or nullptr where no backend is implemented yet.
    */
   std::shared_ptr<DisplayBackend> make_display_backend(DisplayBackendOptions options = {});
 

@@ -10,6 +10,7 @@
 
   #include <chrono>
   #include <cstdint>
+  #include <functional>
   #include <memory>
   #include <optional>
   #include <string>
@@ -149,6 +150,14 @@ namespace virtual_display::driver {
      */
     virtual void close_output(std::string_view name, KwinDeadline deadline) = 0;
   };
+
+  /**
+   * @brief Make the KwinOutputSystem that talks to KWin over Wayland, in the session of the environment.
+   * @param is_session_active Tells whether the graphical session is on the screen. KWin can't change outputs while it
+   *        isn't. Empty asks logind.
+   * @return The output system. It connects on first use.
+   */
+  std::shared_ptr<KwinOutputSystem> make_kwin_output_system(std::function<bool()> is_session_active = {});
 }  // namespace virtual_display::driver
 
 #endif

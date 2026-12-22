@@ -29,6 +29,8 @@ Linux DRM backend that applications can use independently.
   root-owned Unix-domain control broker
 - create a temporary display on macOS, in process, with CoreGraphics'
   `CGVirtualDisplay`
+- create a temporary display on Linux, in process, as a KWin virtual output in a
+  KDE Plasma Wayland session
 
 The Windows implementation is clean-room: compatibility work happens at the
 API/behavior level rather than by copying other virtual-display drivers. The
@@ -60,6 +62,22 @@ upstream SPDX identifiers. Service and installer assets live under
 
 The optional KWin bridge (`-DBUILD_VIRTUALDISPLAY_KWIN_GPU_BRIDGE=ON`) requires
 libdrm 2.4.127 or newer and the GBM development package.
+
+The KWin temporary display backend (`-DBUILD_VIRTUALDISPLAY_KWIN_BACKEND=ON`) requires
+`wayland-client`, `wayland-scanner`, `libsystemd` and `plasma-wayland-protocols` 1.23 or newer.
+If the package of your distribution is too old, set `PLASMA_WAYLAND_PROTOCOLS_DIR`
+to the `src/protocols` folder of a checkout. The tests also need `wayland-server`.
+An application that generates code from the same protocols must use the same files,
+because the generated symbols have the same names.
+These protocols are private to KDE, and an update can change them. The backend needs KWin 6.8 or newer.
+KWin does not offer the screencast protocol to sandboxed applications.
+The backend changes only its own output. But KWin saves an arrangement for each set of connected outputs, and
+restores it when the backend adds or removes the output. If the user turns off or moves a monitor while the output
+exists, KWin does that again when the output comes back. KWin also turns on sleeping displays when an output is added.
+KWin keeps the position of the output from an earlier use. If the user moved it to the left of or above a
+monitor, a larger mode can overlap that monitor.
+A KWin that runs in a window is not supported, because it gives the output another name. To try the backend
+without a display, use `kwin_wayland --virtual`.
 
 To build the Windows driver and tools:
 
@@ -297,11 +315,12 @@ result.lease.reset();  // Removes the display, now or once that is safe.
   Where `needs_main_run_loop` is set, call them off the main thread.
 - `display_id` is the caller's stable identity for the display; the capture
   target can change each time the display is created. `CaptureTarget` carries
-  what each platform's capture code needs: a display name, the DRM device on
-  Linux, the `CGDirectDisplayID` on macOS, and the adapter LUID and target id on
+  what each platform's capture code needs: a display name, the DRM device with
+  Linux VKMS, the `CGDirectDisplayID` on macOS, and the adapter LUID and target id on
   Windows.
-- The display advertises the requested mode as preferred. Where a compositor
-  picks the active mode (Linux), `TemporaryDisplay::active_mode` says what it
+- The display advertises the requested mode as preferred, except on KWin, where
+  the preferred mode stays at 60 Hz. Where a compositor
+  picks the active mode (Linux VKMS), `TemporaryDisplay::active_mode` says what it
   picked, if the backend knows.
 - `physical_size` and `hdr_max_luminance_nits` are optional; zero selects the
   platform default, and a backend that can't set them ignores them.
@@ -319,8 +338,9 @@ result.lease.reset();  // Removes the display, now or once that is safe.
   memory for tests in host applications, with Windows-, Linux- and macOS-like
   presets. New backends run the contract suite in
   `tests/unit/driver/display_backend_contract.h`.
-- `make_display_backend()` returns the macOS backend on macOS, and nullptr where
-  no backend is implemented yet (Windows and Linux for now).
+- `make_display_backend()` returns the macOS backend on macOS, the KWin backend
+  on Linux if it is built, and nullptr where no backend is implemented yet
+  (Windows for now).
 - New fields go at the end of structs and new virtual functions get default
   bodies; `kDisplayBackendApiVersion` changes with each addition.
 
