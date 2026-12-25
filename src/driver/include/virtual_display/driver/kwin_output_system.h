@@ -21,7 +21,7 @@ namespace virtual_display::driver {
    * @brief Permanent availability reported by KWin Wayland probing.
    */
   struct KwinAvailability {
-    BackendStatus status {BackendStatus::Unsupported};  ///< Success if KWin protocols are usable; otherwise Unsupported, NotInstalled, Incompatible, or PermissionDenied.
+    BackendStatus status {BackendStatus::Unsupported};  ///< Success if KWin protocols are usable, otherwise Unsupported, NotInstalled, Incompatible, or PermissionDenied.
     std::string detail {};  ///< Why KWin cannot be used, if status is not Success.
 
     friend bool operator==(const KwinAvailability &lhs, const KwinAvailability &rhs) = default;
@@ -35,12 +35,12 @@ namespace virtual_display::driver {
     std::uint16_t hdisplay {};  ///< Horizontal active pixels.
     std::uint16_t hsync_start {};  ///< Horizontal sync start.
     std::uint16_t hsync_end {};  ///< Horizontal sync end.
-    std::uint16_t htotal {};  ///< Horizontal total pixels; never zero.
+    std::uint16_t htotal {};  ///< Horizontal total pixels, never zero.
     std::uint16_t hskew {};  ///< Horizontal skew.
     std::uint16_t vdisplay {};  ///< Vertical active lines.
     std::uint16_t vsync_start {};  ///< Vertical sync start.
     std::uint16_t vsync_end {};  ///< Vertical sync end.
-    std::uint16_t vtotal {};  ///< Vertical total lines; never zero.
+    std::uint16_t vtotal {};  ///< Vertical total lines, never zero.
     std::uint16_t vscan {};  ///< Vertical scan count.
     std::uint32_t flags {};  ///< Mode flags (DRM_MODE_FLAG_*).
 
@@ -74,9 +74,9 @@ namespace virtual_display::driver {
   /**
    * @brief Seam between KwinDisplayBackend and the KWin Wayland protocols.
    *
-   * Output names are full KWin names, such as "Virtual-vd-1". Thread-safe. If a change isn't done by its deadline, the
-   * system removes the outputs it made, because their state is unknown. The functions report failures in their results
-   * and don't throw.
+   * Output names are full KWin names, such as "Virtual-vd-1". Thread-safe. If a change started but is not done by its
+   * deadline, the system removes the outputs that it made, because their state is unknown. The functions report failures
+   * in their results and do not throw.
    */
   class KwinOutputSystem {
   public:
@@ -85,7 +85,7 @@ namespace virtual_display::driver {
     /**
      * @brief Check whether this host has KWin with the required protocol versions.
      * @param deadline When to stop waiting.
-     * @return Success, or why KWin can never be used here. A session that isn't running is not a reason.
+     * @return Success, or why KWin can never be used here. A session that is not running is not a reason.
      */
     [[nodiscard]] virtual KwinAvailability availability(KwinDeadline deadline) const = 0;
 

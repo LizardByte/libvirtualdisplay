@@ -23,7 +23,7 @@ namespace virtual_display::driver {
   /**
    * @brief Make the KWin backend: one virtual output at a time, held by a lease.
    *
-   * @param system The KWin output seam; tests pass a fake.
+   * @param system The KWin output seam. Tests pass a fake.
    * @param options Backend options, such as diagnostics callback.
    * @return The backend.
    */
