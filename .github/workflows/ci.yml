@@ -192,6 +192,8 @@ jobs:
         include:
           - name: Linux-GCC
             coverage: true
+          - name: Linux-GCC-Default
+            coverage: false
           - name: Windows-UCRT64
             coverage: true
           - name: Windows-MSVC

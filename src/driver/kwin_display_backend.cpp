@@ -70,7 +70,7 @@ namespace virtual_display::driver {
 
     /**
      * @brief Check for the shape that make_mode_timings() gives. KWin saves custom modes, so an earlier process can
-     *        have left one. Real CVT timings have sync pulses, which these don't.
+     *        have left one. Real CVT timings have sync pulses, which these do not.
      */
     bool is_our_custom_mode(const KwinCustomMode &custom_mode) {
       if (!custom_mode.timings) {
@@ -94,7 +94,7 @@ namespace virtual_display::driver {
     }
 
     /**
-     * @brief Describe why KWin can't make an output now. A missing connection has the same reason as a locked session.
+     * @brief Describe why KWin cannot make an output now. A missing connection has the same reason as a locked session.
      */
     std::string describe_unavailable(const UnavailableReason reason) {
       return reason == UnavailableReason::SessionLocked ? "no active KWin Wayland session, or no connection to it" : to_string(reason);
@@ -103,15 +103,9 @@ namespace virtual_display::driver {
     /**
      * @brief The custom modes that other tools set. KWin shares them between outputs without an EDID, so keep them.
      */
-    std::vector<KwinCustomMode> filter_foreign_custom_modes(const std::vector<KwinCustomMode> &existing) {
-      std::vector<KwinCustomMode> foreign;
-      foreign.reserve(existing.size());
-      for (const auto &entry : existing) {
-        if (!is_our_custom_mode(entry)) {
-          foreign.push_back(entry);
-        }
-      }
-      return foreign;
+    std::vector<KwinCustomMode> filter_foreign_custom_modes(std::vector<KwinCustomMode> modes) {
+      std::erase_if(modes, is_our_custom_mode);
+      return modes;
     }
 
     class KwinDisplayBackend final: public DisplayBackend, public std::enable_shared_from_this<KwinDisplayBackend> {
@@ -170,8 +164,19 @@ namespace virtual_display::driver {
         return system_->output(name);
       }
 
-      OperationResult create_output(const std::string_view name, const std::string_view description, const std::uint32_t width, const std::uint32_t height, KwinDeadline deadline) {
-        return system_->create_output(name, description, width, height, deadline);
+      /**
+       * @brief Create an output at the mode of a request. After a failure, no output is left behind.
+       */
+      OperationResult make_output(const std::string_view name, const TemporaryDisplayRequest &request, KwinDeadline deadline) {
+        const auto created = system_->create_output(name, description_for(request), request.mode.width, request.mode.height, deadline);
+        if (!created.ok()) {
+          return created;
+        }
+        const auto applied = apply_mode(name, request.mode, deadline);
+        if (!applied.ok()) {
+          remove_output(name);
+        }
+        return applied;
       }
 
       void cleanup_custom_modes(const std::string_view name, KwinDeadline deadline) {
@@ -228,7 +233,7 @@ namespace virtual_display::driver {
       }
 
       /**
-       * @brief Go back to the mode before a failed change, or remove the output if it isn't at that mode afterwards.
+       * @brief Go back to the mode before a failed change, or remove the output if it is not at that mode afterwards.
        */
       void restore_mode(const std::string_view name, const DisplayMode &mode) {
         if (apply_mode(name, mode, operation_deadline()).ok()) {
@@ -380,16 +385,8 @@ namespace virtual_display::driver {
         if (is_released()) {
           return finish_change(false, {.status = BackendStatus::InvalidRequest, .reason = UnavailableReason::None, .detail = "the lease was released"});
         }
-        const auto created = backend_->create_output(output_name_, description_for(next_request), mode.width, mode.height, deadline);
-        if (!created.ok()) {
-          return finish_change(false, created);
-        }
-        const auto applied = backend_->apply_mode(output_name_, mode, deadline);
-        if (!applied.ok()) {
-          backend_->remove_output(output_name_);
-          return finish_change(false, applied);
-        }
-        return finish_change(true, applied);
+        const auto made = backend_->make_output(output_name_, next_request, deadline);
+        return finish_change(made.ok(), made);
       }
 
       void release() noexcept override {
@@ -459,18 +456,11 @@ namespace virtual_display::driver {
       }
 
       const auto name = output_name_for(request.display_id);
-      const auto created = system_->create_output(name, description_for(request), request.mode.width, request.mode.height, deadline);
-      if (!created.ok()) {
-        release_claim();
-        return refuse(created.status, created.reason, created.detail);
-      }
-
-      const auto applied = apply_mode(name, request.mode, deadline);
-      if (!applied.ok()) {
-        remove_output(name);
+      const auto made = make_output(name, request, deadline);
+      if (!made.ok()) {
         release_claim();
         emit_cleanup_diagnostic();
-        return refuse(applied.status, applied.reason, applied.detail);
+        return refuse(made.status, made.reason, made.detail);
       }
 
       auto lease = std::make_unique<KwinDisplayLease>(shared_from_this(), request, name);

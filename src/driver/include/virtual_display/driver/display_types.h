@@ -12,10 +12,10 @@
 namespace virtual_display::driver {
   inline constexpr std::uint32_t kDisplayNameChars = 32;  ///< Display name buffer size, including the terminator.
 
-  inline constexpr std::uint32_t kMinWidth = 320;  ///< Smallest width any platform accepts.
+  inline constexpr std::uint32_t kMinWidth = 320;  ///< Smallest width the Windows driver accepts. BackendCapabilities has the limits of each backend.
   inline constexpr std::uint32_t kMinHeight = 200;  ///< Smallest height any platform accepts.
-  inline constexpr std::uint32_t kMaxWidth = 7680;  ///< Largest width.
-  inline constexpr std::uint32_t kMaxHeight = 4320;  ///< Largest height.
+  inline constexpr std::uint32_t kMaxWidth = 7680;  ///< Largest width on Windows and macOS.
+  inline constexpr std::uint32_t kMaxHeight = 4320;  ///< Largest height on Windows and macOS.
 
   inline constexpr std::uint32_t kDefaultPhysicalWidthMillimeters = 600;  ///< Physical width used when none is given (Windows).
   inline constexpr std::uint32_t kDefaultPhysicalHeightMillimeters = 340;  ///< Physical height used when none is given (Windows).
