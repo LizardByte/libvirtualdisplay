@@ -69,15 +69,17 @@ If the package of your distribution is too old, set `PLASMA_WAYLAND_PROTOCOLS_DI
 to the `src/protocols` folder of a checkout. The tests also need `wayland-server`.
 An application that generates code from the same protocols must use the same files,
 because the generated symbols have the same names.
+
 These protocols are private to KDE, and an update can change them. The backend needs KWin 6.8 or newer.
 KWin does not offer the screencast protocol to sandboxed applications.
+A KWin that runs in a window is not supported, because it gives the output another name. To try the backend
+without a display, use `kwin_wayland --virtual`.
+
 The backend changes only its own output. But KWin saves an arrangement for each set of connected outputs, and
 restores it when the backend adds or removes the output. If the user turns off or moves a monitor while the output
 exists, KWin does that again when the output comes back. KWin also turns on sleeping displays when an output is added.
 KWin keeps the position of the output from an earlier use. If the user moved it to the left of or above a
 monitor, a larger mode can overlap that monitor.
-A KWin that runs in a window is not supported, because it gives the output another name. To try the backend
-without a display, use `kwin_wayland --virtual`.
 
 To build the Windows driver and tools:
 
