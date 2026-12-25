@@ -68,12 +68,7 @@ namespace {
       ++create_calls_;
       call_log_.push_back("create_output:" + std::string {name});
       last_description_ = std::string {description};
-      if (disconnected_) {
-        if (fail_reconnect_) {
-          return {.status = vdd::BackendStatus::Failed, .reason = vdd::UnavailableReason::None, .detail = "failed to reconnect to KWin"};
-        }
-        disconnected_ = false;
-      }
+      disconnected_ = false;
       if (fail_next_create_or_set_mode_) {
         fail_next_create_or_set_mode_ = false;
         return {.status = vdd::BackendStatus::Failed, .reason = vdd::UnavailableReason::None, .detail = "scripted create failure"};
@@ -288,10 +283,9 @@ namespace {
       outputs_.at(std::string {name}).current_mode = mode;
     }
 
-    void break_connection(const bool fail_next_reconnect = false) {
+    void break_connection() {
       std::scoped_lock lock {mutex_};
       disconnected_ = true;
-      fail_reconnect_ = fail_next_reconnect;
       for (auto it = outputs_.begin(); it != outputs_.end();) {
         if (it->second.owned) {
           it = outputs_.erase(it);
@@ -401,7 +395,6 @@ namespace {
     std::optional<vdd::DisplayMode> saved_mode_;
     std::vector<vdd::KwinCustomMode> saved_custom_modes_;
     bool disconnected_ {false};
-    bool fail_reconnect_ {false};
     bool fail_next_create_or_set_mode_ {false};
     std::optional<vdd::OperationResult> next_create_failure_;
     std::optional<vdd::OperationResult> next_set_mode_failure_;
@@ -498,6 +491,19 @@ TEST(KwinDisplayBackend, ReportsKwinCapabilitiesAndLimits) {
     EXPECT_EQ(result.status, status);
     EXPECT_EQ(result.detail, "missing protocol");
   }
+}
+
+TEST(KwinDisplayBackend, ChangeModeWithoutTheProtocolKeepsTheDisplay) {
+  const auto system = std::make_shared<FakeKwinOutputSystem>();
+  const auto backend = vdd::make_kwin_display_backend(system);
+  const auto acquired = backend->acquire(request());
+  ASSERT_TRUE(acquired.ok()) << acquired.detail;
+
+  system->set_availability(vdd::BackendStatus::PermissionDenied, "missing protocol");
+  const auto changed = acquired.lease->change_mode({2560, 1440, 120'000});
+  EXPECT_EQ(changed.status, vdd::BackendStatus::PermissionDenied);
+  EXPECT_EQ(changed.detail, "missing protocol");
+  EXPECT_EQ(acquired.lease->display().active_mode, request().mode);
 }
 
 TEST(KwinDisplayBackend, FormatsOutputNameTargetDescriptionAndPhysicalSize) {
