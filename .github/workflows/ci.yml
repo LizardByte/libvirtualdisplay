@@ -56,8 +56,16 @@ jobs:
           - name: Linux-GCC
             os: ubuntu-latest
             shell: bash
-            cmake_flags: -G Ninja
+            cmake_flags: >-
+              -G Ninja
+              -DBUILD_VIRTUALDISPLAY_KWIN_BACKEND=ON
+              -DPLASMA_WAYLAND_PROTOCOLS_DIR=$GITHUB_WORKSPACE/cmake-build-ci/plasma-wayland-protocols/src/protocols
             coverage: true
+          - name: Linux-GCC-Default
+            os: ubuntu-latest
+            shell: bash
+            cmake_flags: -G Ninja
+            coverage: false
           - name: Windows-UCRT64
             os: windows-latest
             shell: msys2 {0}
@@ -80,11 +88,25 @@ jobs:
           persist-credentials: false
           submodules: recursive
 
-      - name: Install Linux DRM headers
+      # The Ubuntu package is too old.
+      - name: Checkout Plasma Wayland protocols
+        if: matrix.name == 'Linux-GCC'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          repository: KDE/plasma-wayland-protocols
+          ref: c5ac4db818f4a575a6ccfe0065b73ecfaba6e93e  # v1.23.0
+          path: cmake-build-ci/plasma-wayland-protocols
+
+      - name: Install Linux dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install --no-install-recommends --yes libdrm-dev
+
+      - name: Install KWin backend dependencies
+        if: matrix.name == 'Linux-GCC'
+        run: sudo apt-get install --no-install-recommends --yes libsystemd-dev libwayland-dev
 
       - name: Set up UCRT64
         if: matrix.name == 'Windows-UCRT64'
@@ -170,6 +192,8 @@ jobs:
         include:
           - name: Linux-GCC
             coverage: true
+          - name: Linux-GCC-Default
+            coverage: false
           - name: Windows-UCRT64
             coverage: true
           - name: Windows-MSVC

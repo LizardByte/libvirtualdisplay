@@ -21,6 +21,32 @@ if(LIBVIRTUALDISPLAY_ENABLE_FRAME_TRANSPORT)
     target_compile_definitions(${MODULE} PUBLIC VDD_ENABLE_FRAME_TRANSPORT=1)
 endif()
 
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND BUILD_VIRTUALDISPLAY_KWIN_BACKEND)
+    find_package(PkgConfig REQUIRED)
+    find_package(Threads REQUIRED)
+    pkg_check_modules(LIBVIRTUALDISPLAY_WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client libsystemd)
+    find_program(LIBVIRTUALDISPLAY_WAYLAND_SCANNER wayland-scanner REQUIRED)
+    if(NOT PLASMA_WAYLAND_PROTOCOLS_DIR)
+        find_package(PlasmaWaylandProtocols 1.23 REQUIRED CONFIG)
+    endif()
+
+    foreach(_protocol IN ITEMS kde-output-device-v2 kde-output-management-v2 zkde-screencast-unstable-v1)
+        set(_xml "${PLASMA_WAYLAND_PROTOCOLS_DIR}/${_protocol}.xml")
+        set(_header "${CMAKE_CURRENT_BINARY_DIR}/${_protocol}-client-protocol.h")
+        set(_source "${CMAKE_CURRENT_BINARY_DIR}/${_protocol}-protocol.c")
+        add_custom_command(OUTPUT "${_header}" "${_source}"
+                COMMAND "${LIBVIRTUALDISPLAY_WAYLAND_SCANNER}" client-header "${_xml}" "${_header}"
+                COMMAND "${LIBVIRTUALDISPLAY_WAYLAND_SCANNER}" private-code "${_xml}" "${_source}"
+                DEPENDS "${_xml}"
+                VERBATIM)
+        target_sources(${MODULE} PRIVATE "${_header}" "${_source}")
+    endforeach()
+
+    target_compile_definitions(${MODULE} PUBLIC VDD_ENABLE_KWIN_BACKEND=1)
+    target_include_directories(${MODULE} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+    target_link_libraries(${MODULE} PRIVATE PkgConfig::LIBVIRTUALDISPLAY_WAYLAND_CLIENT Threads::Threads)
+endif()
+
 if(WIN32)
     # The Windows SDK and MinGW both provide CompareObjectHandles through OneCore.
     target_link_libraries(${MODULE} PRIVATE setupapi d3d11 dxgi onecore)

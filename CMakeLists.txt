@@ -43,6 +43,12 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND BUILD_VIRTUALDISPLAY_KWIN_GPU_BRIDGE)
     set(_libvirtualdisplay_build_kwin_bridge ON)
 endif()
 
+option(BUILD_VIRTUALDISPLAY_KWIN_BACKEND "Build the KWin temporary display backend for Linux" OFF)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND BUILD_VIRTUALDISPLAY_KWIN_BACKEND)
+    # The generated protocol code is C, and the tests link it too.
+    enable_language(C)
+endif()
+
 set(_libvirtualdisplay_build_tests OFF)
 if(CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME AND BUILD_TESTS)
     set(_libvirtualdisplay_build_tests ON)

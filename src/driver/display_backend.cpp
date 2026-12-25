@@ -6,6 +6,8 @@
 
 #if defined(__APPLE__)
   #include "virtual_display/driver/macos_display_backend.h"
+#elif defined(__linux__) && defined(VDD_ENABLE_KWIN_BACKEND)
+  #include "virtual_display/driver/kwin_display_backend.h"
 #endif
 
 namespace virtual_display::driver {
@@ -109,6 +111,13 @@ namespace virtual_display::driver {
     static std::shared_ptr<DisplayBackend> *backend = nullptr;
     std::call_once(once, [&options]() {
       backend = new std::shared_ptr<DisplayBackend> {make_macos_display_backend(make_macos_display_system(), {.diagnostics = std::move(options.diagnostics)})};
+    });
+    return *backend;
+#elif defined(__linux__) && defined(VDD_ENABLE_KWIN_BACKEND)
+    static std::once_flag once;
+    static std::shared_ptr<DisplayBackend> *backend = nullptr;
+    std::call_once(once, [&options]() {
+      backend = new std::shared_ptr<DisplayBackend> {make_kwin_display_backend(make_kwin_output_system(), std::move(options))};
     });
     return *backend;
 #else
