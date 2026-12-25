@@ -176,7 +176,7 @@ namespace virtual_display::driver {
    */
   struct TemporaryDisplay {
     std::uint64_t display_id {};  ///< The request's stable identity.
-    DisplayMode mode {};  ///< The mode the display advertises as preferred.
+    DisplayMode mode {};  ///< The requested mode. The display advertises it as preferred, except on KWin.
     std::optional<DisplayMode> active_mode {};  ///< The mode the display is at, where the backend knows it. On Linux the compositor picks it, so it can differ from mode or be unknown.
     PhysicalSize physical_size {};  ///< The physical size in effect, whether requested or the platform's default.
     std::uint32_t hdr_max_luminance_nits {};  ///< The HDR max luminance in effect; zero for an SDR display.
@@ -241,7 +241,8 @@ namespace virtual_display::driver {
      * @brief Change the display's mode, e.g. when a client resumes at another resolution.
      *
      * The platform may change the display in place (Linux) or replace it (Windows, macOS). Replacing it changes its
-     * capture target but not its display id. The current mode succeeds without touching the display, even while
+     * capture target but not its display id. Start the capture again after a change even if the target is the same,
+     * because a KWin screencast keeps its frame size. The current mode succeeds without touching the display, even while
      * the backend is unavailable. After TemporarilyUnavailable or InvalidRequest the display is unchanged; after
      * Failed it may be gone. A lease whose display is gone still holds its display id until release(), so no other
      * lease can take it over, and a later change_mode() creates the display again.
@@ -254,7 +255,9 @@ namespace virtual_display::driver {
     /**
      * @brief Give the display back. Idempotent; later calls and the destructor do nothing.
      *
-     * Returns without waiting for the display to go away. On macOS, if change_mode() is in progress, that call gives
+     * Returns without waiting for the display to go away, except on KWin, where it waits up to two seconds so that the
+     * display id can be used again at once. Until then, DisplayBackend::acquire() on KWin is TemporarilyUnavailable with
+     * UnavailableReason::Settling. If change_mode() is in progress on macOS or KWin, that call gives
      * the display back before returning. If removing a display isn't safe now, the backend removes it once it is
      * (see BackendCapabilities::may_defer_removal), even if the backend and lease are gone by then.
      */

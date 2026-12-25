@@ -56,8 +56,13 @@ jobs:
           - name: Linux-GCC
             os: ubuntu-latest
             shell: bash
-            cmake_flags: -G Ninja
+            cmake_flags: -G Ninja -DBUILD_VIRTUALDISPLAY_KWIN_BACKEND=ON
             coverage: true
+          - name: Linux-GCC-Default
+            os: ubuntu-latest
+            shell: bash
+            cmake_flags: -G Ninja
+            coverage: false
           - name: Windows-UCRT64
             os: windows-latest
             shell: msys2 {0}
@@ -170,6 +175,8 @@ jobs:
         include:
           - name: Linux-GCC
             coverage: true
+          - name: Linux-GCC-Default
+            coverage: false
           - name: Windows-UCRT64
             coverage: true
           - name: Windows-MSVC
