@@ -153,8 +153,8 @@ namespace virtual_display::driver {
 
   /**
    * @brief Make the KwinOutputSystem that talks to KWin over Wayland, in the session of the environment.
-   * @param is_session_active Tells whether the graphical session is on the screen. KWin can't change outputs while it
-   *        isn't. Empty asks logind.
+   * @param is_session_active Tells whether the graphical session is on the screen. KWin cannot change outputs while it
+   *        is not. It must not throw. Empty asks logind.
    * @return The output system. It connects on first use.
    */
   std::shared_ptr<KwinOutputSystem> make_kwin_output_system(std::function<bool()> is_session_active = {});

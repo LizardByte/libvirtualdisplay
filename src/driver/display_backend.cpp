@@ -117,7 +117,7 @@ namespace virtual_display::driver {
     static std::once_flag once;
     static std::shared_ptr<DisplayBackend> *backend = nullptr;
     std::call_once(once, [&options]() {
-      backend = new std::shared_ptr<DisplayBackend> {make_kwin_display_backend(make_kwin_output_system(), {.diagnostics = std::move(options.diagnostics)})};
+      backend = new std::shared_ptr<DisplayBackend> {make_kwin_display_backend(make_kwin_output_system(), std::move(options))};
     });
     return *backend;
 #else

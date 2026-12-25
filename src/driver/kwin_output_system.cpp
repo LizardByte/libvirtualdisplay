@@ -57,7 +57,7 @@ namespace virtual_display::driver {
     };
 
     /**
-     * @brief Destroys a device or mode, and tells KWin about it where the bound version can.
+     * @brief Destroys a mode, and tells KWin about it where the bound version can.
      */
     template<auto Destroy, auto Release, std::uint32_t ReleaseSince>
     struct ReleaseDeleter {
@@ -75,11 +75,11 @@ namespace virtual_display::driver {
     using ConfigurationPtr = std::unique_ptr<kde_output_configuration_v2, Deleter<kde_output_configuration_v2_destroy>>;
     using ModeListPtr = std::unique_ptr<kde_mode_list_v2, Deleter<kde_mode_list_v2_destroy>>;
     using DevicesPtr = std::unique_ptr<kde_output_device_registry_v2, Deleter<kde_output_device_registry_v2_destroy>>;
-    using DevicePtr = std::unique_ptr<kde_output_device_v2, ReleaseDeleter<kde_output_device_v2_destroy, kde_output_device_v2_release, KDE_OUTPUT_DEVICE_V2_RELEASE_SINCE_VERSION>>;
+    using DevicePtr = std::unique_ptr<kde_output_device_v2, Deleter<kde_output_device_v2_release>>;
     using ModePtr = std::unique_ptr<kde_output_device_mode_v2, ReleaseDeleter<kde_output_device_mode_v2_destroy, kde_output_device_mode_v2_release, KDE_OUTPUT_DEVICE_MODE_V2_RELEASE_SINCE_VERSION>>;
 
     /**
-     * @brief Handler for events that don't matter here. libwayland aborts on an event without a handler.
+     * @brief Handler for events that do not matter here. libwayland aborts on an event without a handler.
      */
     constexpr auto kIgnore = [](auto...) {
     };
@@ -124,20 +124,12 @@ namespace virtual_display::driver {
         }
       }
 
-      /**
-       * @brief Add a command.
-       * @return False after stop().
-       */
-      bool push(Command command) {
+      void push(Command command) {
         {
           std::scoped_lock lock {mutex_};
-          if (stopped_) {
-            return false;
-          }
           commands_.push_back(std::move(command));
         }
         wake();
-        return true;
       }
 
       std::deque<Command> take() {
@@ -211,7 +203,7 @@ namespace virtual_display::driver {
       Session *session {};
       StreamPtr proxy;
       Device *device {};  ///< The output KWin made for the stream.
-      bool had_device {false};  ///< KWin allows equal names, so a later output with the name isn't the stream's.
+      bool had_device {false};  ///< KWin allows equal names, so a later output with the name is not the stream's.
       std::optional<std::string> error {};
       CallbackPtr fence;  ///< Answered before KWin handles the stream request.
       std::optional<std::uint64_t> first_number {};  ///< Set when KWin answers the fence. Outputs with a lower number belong to other clients.
@@ -239,7 +231,7 @@ namespace virtual_display::driver {
       }
 
       /**
-       * @brief The output that a stream made, unless it's gone or another output has the same name.
+       * @brief The output that a stream made, unless it is gone or another output has the same name.
        */
       const Device *owned_device(const std::string_view name) const {
         const auto stream = streams.find(name);
@@ -466,7 +458,7 @@ namespace virtual_display::driver {
       }
 
       /**
-       * @brief Whether KWin didn't do something before the deadline. It can still do it later.
+       * @brief Whether KWin did not do something before the deadline. It can still do it later.
        */
       bool timed_out() const {
         return timed_out_;
@@ -543,11 +535,11 @@ namespace virtual_display::driver {
 
       /**
        * @brief Check KWin's protocols.
-       * @return Their availability, and why outputs can't be made now.
+       * @return Their availability, and why outputs cannot be made now.
        */
       std::pair<KwinAvailability, UnavailableReason> probe() {
-        // A session that isn't there can come back, so it doesn't make the backend unavailable for good.
-        auto reason = is_session_active() ? connect() : UnavailableReason::SessionLocked;
+        // A session that is not there can come back, so it does not make the backend unavailable for good.
+        auto reason = is_session_active_() ? connect() : UnavailableReason::SessionLocked;
         if (reason == UnavailableReason::None && !sync()) {
           reason = no_answer();
         }
@@ -640,7 +632,7 @@ namespace virtual_display::driver {
         return apply(name, [&](kde_output_configuration_v2 *configuration) {
           kde_output_configuration_v2_mode(configuration, device->proxy.get(), mode->proxy.get());
           // KWin restores the rotation and the mirroring of an earlier virtual output. A rotated picture has swapped
-          // sides, and applications can't find an output that mirrors another.
+          // sides, and applications cannot find an output that mirrors another.
           kde_output_configuration_v2_transform(configuration, device->proxy.get(), WL_OUTPUT_TRANSFORM_NORMAL);
           kde_output_configuration_v2_set_replication_source(configuration, device->proxy.get(), "");
         });
@@ -656,12 +648,12 @@ namespace virtual_display::driver {
 
     private:
       /**
-       * @brief Handle events until a condition holds.
-       * @return False if the time is up, the connection is lost, or the backend stops.
+       * @brief Handle events until a condition holds. The deadline also limits how long the destructor waits.
+       * @return False if the time is up or the connection is lost.
        */
       template<class Condition>
       bool dispatch_until(const Condition &condition) {
-        while (!lost_ && !queue_.stopped()) {
+        while (!lost_) {
           if (condition()) {
             return true;
           }
@@ -677,7 +669,7 @@ namespace virtual_display::driver {
 
       /**
        * @brief Wait until KWin handled all requests so far.
-       * @return False if it didn't in time.
+       * @return False if it did not in time.
        */
       bool sync() {
         static constexpr wl_callback_listener listener {
@@ -694,18 +686,7 @@ namespace virtual_display::driver {
       }
 
       /**
-       * @brief Ask the host's function. If it fails, let KWin decide.
-       */
-      bool is_session_active() const {
-        try {
-          return is_session_active_();
-        } catch (...) {  // NOSONAR(cpp:S2738): An exception would end the process, because this is the worker thread.
-          return true;
-        }
-      }
-
-      /**
-       * @brief Why KWin didn't answer: the connection broke, or KWin is slow.
+       * @brief Why KWin did not answer: the connection broke, or KWin is slow.
        */
       UnavailableReason no_answer() const {
         return lost_ ? UnavailableReason::SessionLocked : UnavailableReason::BackendBusy;
@@ -738,7 +719,7 @@ namespace virtual_display::driver {
 
       KwinAvailability check_protocols() const {
         if (session_->screencast_version == 0 && (session_->management_version != 0 || session_->devices_version != 0)) {
-          return {.status = BackendStatus::PermissionDenied, .detail = "KWin doesn't offer zkde_screencast_unstable_v1 to this process"};
+          return {.status = BackendStatus::PermissionDenied, .detail = "KWin does not offer zkde_screencast_unstable_v1 to this process"};
         }
 
         struct Requirement {
@@ -753,7 +734,7 @@ namespace virtual_display::driver {
                Requirement {kde_output_device_registry_v2_interface, session_->devices_version, kDevicesMinVersion},
              }) {
           if (offered == 0) {
-            return {.status = BackendStatus::Unsupported, .detail = std::string {"the compositor doesn't have "} + interface.name};
+            return {.status = BackendStatus::Unsupported, .detail = std::string {"the compositor does not have "} + interface.name};
           }
           if (offered < required) {
             return {.status = BackendStatus::Incompatible, .detail = std::string {interface.name} + " has version " + std::to_string(offered) + ", but version " + std::to_string(required) + " is required"};
@@ -909,7 +890,7 @@ namespace virtual_display::driver {
 
         const auto operation = std::make_shared<Operation>();
         auto future = operation->result.get_future();
-        const bool queued = queue_.push([deadline, expiry, operation, function = std::move(function)](KwinConnection &connection) {
+        queue_.push([deadline, expiry, operation, function = std::move(function)](KwinConnection &connection) {
           connection.set_deadline(deadline);
           std::optional<Result> result;
           if (!operation->settled || expiry == Expiry::StillRun) {
@@ -917,7 +898,7 @@ namespace virtual_display::driver {
             connection.finish();
           }
           const bool abandoned = operation->settled.exchange(true);
-          // An operation that didn't start changed nothing.
+          // An operation that did not start changed nothing.
           if (expiry != Expiry::KeepConnection && result && (abandoned || connection.timed_out())) {
             connection.disconnect();
           }
@@ -925,7 +906,7 @@ namespace virtual_display::driver {
             operation->result.set_value(std::move(*result));
           }
         });
-        if (!queued || (future.wait_until(deadline) != std::future_status::ready && !operation->settled.exchange(true))) {
+        if (future.wait_until(deadline) != std::future_status::ready && !operation->settled.exchange(true)) {
           return late;
         }
         return future.get();
@@ -958,7 +939,7 @@ namespace virtual_display::driver {
     bool is_graphical_session_active() {
       char *session = nullptr;
       if (sd_uid_get_display(getuid(), &session) < 0) {
-        return true;  // logind doesn't know the session, so let KWin decide.
+        return true;  // logind does not know the session, so let KWin decide.
       }
       const bool active = sd_session_is_active(session) != 0;
       std::free(session);
