@@ -976,6 +976,54 @@ TEST_F(KwinOutputSystemTest, SilentCompositorDoesNotBlock) {
   EXPECT_LT(std::chrono::steady_clock::now() - begin, 2s);
 }
 
+TEST_F(KwinOutputSystemTest, FullListenQueueDoesNotBlock) {
+  start({.answers = false});
+  // Each probe leaves a connection in the listen queue, which is full after a few of them.
+  for (int i = 0; i < 7; ++i) {
+    EXPECT_EQ(system_->unavailable_reason(soon(50ms)), vdd::UnavailableReason::BackendBusy);
+  }
+  auto stopped = std::async(std::launch::async, [this]() {
+    system_.reset();
+  });
+  EXPECT_EQ(stopped.wait_for(2s), std::future_status::ready);
+  // The compositor must answer again, or a blocked worker never ends.
+  kwin_->set_behavior([](Behavior &behavior) {
+    behavior.answers = true;
+  });
+  stopped.get();
+}
+
+TEST_F(KwinOutputSystemTest, FindsTheSocketLikeLibwayland) {
+  std::optional<std::string> original_folder;
+  if (const char *value = std::getenv("XDG_RUNTIME_DIR")) {
+    original_folder = value;
+  }
+  start();
+  const std::filesystem::path path {kwin_->socket_path()};
+  setenv("WAYLAND_DISPLAY", path.filename().c_str(), 1);
+  unsetenv("XDG_RUNTIME_DIR");
+  EXPECT_EQ(system_->unavailable_reason(soon()), vdd::UnavailableReason::SessionLocked);
+  setenv("XDG_RUNTIME_DIR", std::filesystem::relative(path.parent_path()).c_str(), 1);
+  EXPECT_EQ(system_->unavailable_reason(soon()), vdd::UnavailableReason::SessionLocked) << "libwayland needs an absolute folder";
+  setenv("XDG_RUNTIME_DIR", ("/" + std::string(200, 'x')).c_str(), 1);
+  EXPECT_EQ(system_->unavailable_reason(soon()), vdd::UnavailableReason::SessionLocked) << "too long for a socket address";
+  setenv("XDG_RUNTIME_DIR", path.parent_path().c_str(), 1);
+  EXPECT_EQ(system_->unavailable_reason(soon()), vdd::UnavailableReason::None);
+
+  // Without a name, libwayland uses wayland-0.
+  system_ = make_system();
+  unsetenv("WAYLAND_DISPLAY");
+  EXPECT_EQ(system_->unavailable_reason(soon()), vdd::UnavailableReason::SessionLocked);
+  std::filesystem::rename(path, path.parent_path() / "wayland-0");
+  EXPECT_EQ(system_->unavailable_reason(soon()), vdd::UnavailableReason::None);
+
+  if (original_folder) {
+    setenv("XDG_RUNTIME_DIR", original_folder->c_str(), 1);
+  } else {
+    unsetenv("XDG_RUNTIME_DIR");
+  }
+}
+
 TEST_F(KwinOutputSystemTest, FactoryReturnsOneBackend) {
   const auto backend = vdd::make_display_backend();
   ASSERT_NE(backend, nullptr);

@@ -24,6 +24,8 @@
   #include <string>
   #include <string_view>
   #include <sys/eventfd.h>
+  #include <sys/socket.h>
+  #include <sys/un.h>
   #include <systemd/sd-login.h>
   #include <thread>
   #include <unistd.h>
@@ -86,6 +88,47 @@ namespace virtual_display::driver {
 
     OperationResult failure(std::string detail) {
       return {.status = BackendStatus::Failed, .reason = UnavailableReason::None, .detail = std::move(detail)};
+    }
+
+    /**
+     * @brief Connect to the socket that wl_display_connect() finds. That function waits without a limit while the
+     *        compositor's listen queue is full, and this one does not wait.
+     * @return The connection and None, or no connection and the reason.
+     */
+    std::pair<DisplayPtr, UnavailableReason> open_display() {
+      // The private socket in WAYLAND_SOCKET is for one connection only, and the application needs it.
+      if (std::getenv("WAYLAND_SOCKET")) {
+        return {nullptr, UnavailableReason::SessionLocked};
+      }
+      const char *const name = std::getenv("WAYLAND_DISPLAY");
+      std::string path {name ? name : "wayland-0"};
+      if (!path.starts_with('/')) {
+        const char *const folder = std::getenv("XDG_RUNTIME_DIR");
+        if (!folder || *folder != '/') {
+          return {nullptr, UnavailableReason::SessionLocked};
+        }
+        path = std::string {folder} + "/" + path;
+      }
+      sockaddr_un address {.sun_family = AF_UNIX, .sun_path = {}};
+      if (path.size() >= sizeof(address.sun_path)) {
+        return {nullptr, UnavailableReason::SessionLocked};
+      }
+      path.copy(address.sun_path, path.size());
+
+      // The descriptor can stay nonblocking, because libwayland reads and writes with MSG_DONTWAIT.
+      const int fd = ::socket(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+      if (fd < 0) {
+        return {nullptr, UnavailableReason::SessionLocked};
+      }
+      if (::connect(fd, reinterpret_cast<const sockaddr *>(&address), sizeof(address)) != 0) {
+        // A Unix socket never gives EINPROGRESS. EAGAIN means that the listen queue is full.
+        const auto reason = errno == EAGAIN ? UnavailableReason::BackendBusy : UnavailableReason::SessionLocked;
+        ::close(fd);
+        return {nullptr, reason};
+      }
+      DisplayPtr display {wl_display_connect_to_fd(fd)};
+      const auto reason = display ? UnavailableReason::None : UnavailableReason::SessionLocked;
+      return {std::move(display), reason};
     }
 
     /**
@@ -700,10 +743,9 @@ namespace virtual_display::driver {
         if (session_) {
           return UnavailableReason::None;
         }
-        // libwayland gives the private socket in WAYLAND_SOCKET to the first connection, and the application needs it.
-        DisplayPtr display {std::getenv("WAYLAND_SOCKET") ? nullptr : wl_display_connect(nullptr)};
+        auto [display, unavailable] = open_display();
         if (!display) {
-          return UnavailableReason::SessionLocked;
+          return unavailable;
         }
         session_ = std::unique_ptr<Session> {new Session {.published = published_, .display = std::move(display)}};
         session_->registry.reset(wl_display_get_registry(session_->display.get()));
