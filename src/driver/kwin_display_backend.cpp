@@ -234,15 +234,20 @@ namespace virtual_display::driver {
 
       /**
        * @brief Go back to the mode before a failed change, or remove the output if it is not at that mode afterwards.
+       * @param name Output name.
+       * @param mode The mode before the change.
+       * @return True if the output is at that mode, false if it was removed.
        */
-      void restore_mode(const std::string_view name, const DisplayMode &mode) {
+      [[nodiscard]] bool restore_mode(const std::string_view name, const DisplayMode &mode) {
         if (apply_mode(name, mode, operation_deadline()).ok()) {
-          return;
+          return true;
         }
         // KWin can reject both changes and leave the output as it was.
-        if (const auto state = system_->output(name); !state || !state->enabled || state->current_mode != mode) {
-          remove_output(name);
+        if (const auto state = system_->output(name); state && state->enabled && state->current_mode == mode) {
+          return true;
         }
+        remove_output(name);
+        return false;
       }
 
       /**
@@ -375,8 +380,9 @@ namespace virtual_display::driver {
           // Something else can have selected another mode, which a failed change must keep.
           const auto undo_mode = state->current_mode.value_or(previous_mode);
           const auto applied = backend_->apply_mode(output_name_, mode, deadline);
-          if (!applied.ok() && !is_released()) {
-            backend_->restore_mode(output_name_, undo_mode);
+          if (!applied.ok() && !is_released() && !backend_->restore_mode(output_name_, undo_mode)) {
+            // Only Failed tells the host that the display can be gone.
+            return finish_change(false, {.status = BackendStatus::Failed, .reason = UnavailableReason::None, .detail = applied.detail + " (the output was lost because its earlier mode could not be restored)"});
           }
           return finish_change(applied.ok(), applied);
         }

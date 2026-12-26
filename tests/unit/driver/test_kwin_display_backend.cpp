@@ -300,9 +300,9 @@ namespace {
       next_create_failure_ = vdd::OperationResult {.status = status, .reason = vdd::UnavailableReason::None, .detail = std::move(detail)};
     }
 
-    void fail_next_set_mode(const vdd::BackendStatus status, std::string detail) {
+    void fail_next_set_mode(const vdd::BackendStatus status, std::string detail, const vdd::UnavailableReason reason = vdd::UnavailableReason::None) {
       std::scoped_lock lock {mutex_};
-      next_set_mode_failure_ = vdd::OperationResult {.status = status, .reason = vdd::UnavailableReason::None, .detail = std::move(detail)};
+      next_set_mode_failure_ = vdd::OperationResult {.status = status, .reason = reason, .detail = std::move(detail)};
     }
 
     void fail_next_set_custom_modes(const vdd::BackendStatus status, std::string detail) {
@@ -708,6 +708,59 @@ TEST(KwinDisplayBackend, FailedChangeThatCannotBeUndoneRemovesTheOutput) {
 
   system->set_on_set_mode({});
   EXPECT_TRUE(acquired.lease->change_mode({1280, 720, 60'000}).ok());
+}
+
+TEST(KwinDisplayBackend, RollbackThatLosesTheOutputReportsFailed) {
+  struct Case {
+    vdd::BackendStatus status;
+    vdd::UnavailableReason reason;
+  };
+
+  for (const auto &[status, reason] : {Case {vdd::BackendStatus::InvalidRequest, vdd::UnavailableReason::None}, Case {vdd::BackendStatus::TemporarilyUnavailable, vdd::UnavailableReason::BackendBusy}}) {
+    SCOPED_TRACE(vdd::to_string(status));
+    const auto system = std::make_shared<FakeKwinOutputSystem>();
+    const auto backend = vdd::make_kwin_display_backend(system);
+    const auto acquired = backend->acquire(request(0x1234));
+    ASSERT_TRUE(acquired.ok()) << acquired.detail;
+
+    // KWin changes the mode before it rejects the change, then rejects the rollback too.
+    int calls = 0;
+    system->set_on_set_mode([&]() {
+      if (++calls == 1) {
+        system->select_mode_externally("Virtual-vd-1234", {640, 480, 60'000});
+        system->fail_next_set_mode(status, "selection rejected", reason);
+      } else {
+        system->fail_next_set_mode(vdd::BackendStatus::Failed, "rollback rejected");
+      }
+    });
+    const auto changed = acquired.lease->change_mode({1280, 720, 60'000});
+    EXPECT_EQ(calls, 2);
+    EXPECT_EQ(changed.status, vdd::BackendStatus::Failed);
+    EXPECT_EQ(changed.reason, vdd::UnavailableReason::None);
+    EXPECT_NE(changed.detail.find("selection rejected"), std::string::npos) << changed.detail;
+    EXPECT_EQ(system->owned_output_count(), 0u);
+    EXPECT_TRUE(acquired.lease->display().target.name.empty());
+
+    system->set_on_set_mode({});
+    EXPECT_TRUE(acquired.lease->change_mode({1280, 720, 60'000}).ok());
+  }
+}
+
+TEST(KwinDisplayBackend, RejectedChangeThatKeepsTheOutputReportsTheOriginalResult) {
+  const auto system = std::make_shared<FakeKwinOutputSystem>();
+  const auto backend = vdd::make_kwin_display_backend(system);
+  const auto acquired = backend->acquire(request(0x1234));
+  ASSERT_TRUE(acquired.ok()) << acquired.detail;
+
+  // KWin rejects the change and the rollback, but the output stays as it was.
+  system->set_on_set_mode([&system]() {
+    system->fail_next_set_mode(vdd::BackendStatus::TemporarilyUnavailable, "busy", vdd::UnavailableReason::BackendBusy);
+  });
+  const auto changed = acquired.lease->change_mode({1280, 720, 60'000});
+  EXPECT_EQ(changed.status, vdd::BackendStatus::TemporarilyUnavailable);
+  EXPECT_EQ(changed.reason, vdd::UnavailableReason::BackendBusy);
+  EXPECT_EQ(acquired.lease->display().target.name, "Virtual-vd-1234");
+  EXPECT_EQ(acquired.lease->display().active_mode, request().mode);
 }
 
 TEST(KwinDisplayBackend, DisplayStaysVisibleDuringModeChange) {
