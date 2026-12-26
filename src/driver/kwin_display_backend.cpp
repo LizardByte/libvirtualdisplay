@@ -69,6 +69,15 @@ namespace virtual_display::driver {
     }
 
     /**
+     * @brief Check a mode against the limits that this backend reports.
+     * @param mode The mode to check.
+     * @return True if a request can have this mode.
+     */
+    bool is_supported_mode(const DisplayMode &mode) {
+      return mode.width >= kKwinMinWidth && mode.width <= kKwinMaxWidth && mode.height >= kKwinMinHeight && mode.height <= kKwinMaxHeight && mode.refresh_rate_millihz >= kKwinMinRefreshRateMilliHz && mode.refresh_rate_millihz <= kKwinMaxRefreshRateMilliHz;
+    }
+
+    /**
      * @brief Check for the shape that make_mode_timings() gives. KWin saves custom modes, so an earlier process can
      *        have left one. Real CVT timings have sync pulses, which these do not.
      */
@@ -360,8 +369,9 @@ namespace virtual_display::driver {
         };
 
         auto state = backend_->output(output_name_);
-        if (state && state->enabled && mode == previous_mode && state->current_mode == mode) {
-          return finish_change(false, {.status = BackendStatus::Success, .reason = UnavailableReason::None, .detail = {}});
+        if (state && state->enabled && state->current_mode == mode && is_supported_mode(mode)) {
+          // Something else can have selected this mode, so the lease must record it.
+          return finish_change(mode != previous_mode, {.status = BackendStatus::Success, .reason = UnavailableReason::None, .detail = {}});
         }
         const auto caps = backend_->capabilities(deadline);
         if (auto reason = validate_request(next_request, caps); !reason.empty()) {

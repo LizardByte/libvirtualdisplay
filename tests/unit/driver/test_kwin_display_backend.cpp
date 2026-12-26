@@ -763,6 +763,30 @@ TEST(KwinDisplayBackend, RejectedChangeThatKeepsTheOutputReportsTheOriginalResul
   EXPECT_EQ(acquired.lease->display().active_mode, request().mode);
 }
 
+TEST(KwinDisplayBackend, ModeThatSomethingElseSelectedSucceedsWhileUnavailable) {
+  const auto system = std::make_shared<FakeKwinOutputSystem>();
+  const auto backend = vdd::make_kwin_display_backend(system);
+  const auto acquired = backend->acquire(request(0x1234));
+  ASSERT_TRUE(acquired.ok()) << acquired.detail;
+
+  const vdd::DisplayMode selected {1280, 720, 60'000};
+  system->select_mode_externally("Virtual-vd-1234", selected);
+  system->set_unavailable(vdd::UnavailableReason::SessionLocked);
+  const auto calls_before = system->call_log();
+  const auto availability_calls_before = system->availability_calls();
+  const auto changed = acquired.lease->change_mode(selected);
+  EXPECT_TRUE(changed.ok()) << changed.detail;
+  EXPECT_EQ(system->call_log(), calls_before);
+  EXPECT_EQ(system->availability_calls(), availability_calls_before);
+  EXPECT_EQ(acquired.lease->display().mode, selected);
+  EXPECT_EQ(acquired.lease->display().active_mode, selected);
+
+  const vdd::DisplayMode unsupported {1920, 1080, 360'000};
+  system->select_mode_externally("Virtual-vd-1234", unsupported);
+  EXPECT_EQ(acquired.lease->change_mode(unsupported).status, vdd::BackendStatus::InvalidRequest);
+  EXPECT_EQ(acquired.lease->display().mode, selected);
+}
+
 TEST(KwinDisplayBackend, DisplayStaysVisibleDuringModeChange) {
   const auto system = std::make_shared<FakeKwinOutputSystem>();
   const auto backend = vdd::make_kwin_display_backend(system);
