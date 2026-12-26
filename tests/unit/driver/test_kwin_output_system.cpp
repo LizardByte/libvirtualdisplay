@@ -743,6 +743,7 @@ TEST_F(KwinOutputSystemTest, UnfinishedOutputWithTheNameIsNotUnique) {
   });
   kwin_->add_output(kName);
   EXPECT_EQ(system_->unavailable_reason(soon()), vdd::UnavailableReason::None);
+  EXPECT_FALSE(system_->output(kName)) << "a capture by this name could show the other output";
   EXPECT_FALSE(system_->set_custom_modes(kName, {}, soon()).ok());
 }
 

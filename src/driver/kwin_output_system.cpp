@@ -407,7 +407,10 @@ namespace virtual_display::driver {
       .vrr_policy = kIgnore,
       .rgb_range = kIgnore,
       .name = [](void *data, kde_output_device_v2 *, const char *name) {
-        changed(data).name = name;
+        auto &device = changed(data);
+        device.name = name;
+        // A second output with the name makes the name ambiguous for a capture at once, not at the end of the group.
+        device.session->publish();
       },
       .high_dynamic_range = kIgnore,
       .sdr_brightness = kIgnore,
