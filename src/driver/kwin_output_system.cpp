@@ -312,7 +312,8 @@ namespace virtual_display::driver {
         }
         // A capture client can resize the output. KWin can then stop announcing the custom modes, but it keeps them
         // saved, and a change that leaves them out deletes them. When a user deletes modes, KWin still announces a
-        // current custom mode.
+        // current custom mode. If the output is at another mode and the user deletes all custom modes, this looks like
+        // a resize, and the deleted modes come back.
         if (device.committed.custom_modes.empty()) {
           device.committed.custom_modes = std::move(earlier_custom_modes);
         }
