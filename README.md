@@ -324,6 +324,8 @@ result.lease.reset();  // Removes the display, now or once that is safe.
   the preferred mode stays at 60 Hz. Where a compositor
   picks the active mode (Linux VKMS), `TemporaryDisplay::active_mode` says what it
   picked, if the backend knows.
+- The KWin backend selects the requested mode, then checks that it is active. It
+  is an optional Linux build (`-DBUILD_VIRTUALDISPLAY_KWIN_BACKEND=ON`).
 - `physical_size` and `hdr_max_luminance_nits` are optional; zero selects the
   platform default, and a backend that can't set them ignores them.
   `TemporaryDisplay` reports the values in effect.

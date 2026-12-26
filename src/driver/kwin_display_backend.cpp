@@ -2,6 +2,7 @@
 
   #include "virtual_display/driver/kwin_display_backend.h"
 
+  #include <algorithm>
   #include <array>
   #include <charconv>
   #include <chrono>
@@ -69,28 +70,22 @@ namespace virtual_display::driver {
     }
 
     /**
-     * @brief Check for the shape that make_mode_timings() gives. KWin saves custom modes, so an earlier process can
-     *        have left one. Real CVT timings have sync pulses, which these do not.
+     * @brief Check a mode against the limits that this backend reports.
+     * @param mode The mode to check.
+     * @return True if a request can have this mode.
+     */
+    bool is_supported_mode(const DisplayMode &mode) {
+      return mode.width >= kKwinMinWidth && mode.width <= kKwinMaxWidth && mode.height >= kKwinMinHeight && mode.height <= kKwinMaxHeight && mode.refresh_rate_millihz >= kKwinMinRefreshRateMilliHz && mode.refresh_rate_millihz <= kKwinMaxRefreshRateMilliHz;
+    }
+
+    /**
+     * @brief Check for timings that make_mode_timings() gives for a supported mode. KWin saves custom modes, so an
+     *        earlier process can have left one. Real CVT timings have sync pulses, which these do not.
+     * @param custom_mode The custom mode to check.
+     * @return True if this backend can have added the custom mode for a request.
      */
     bool is_our_custom_mode(const KwinCustomMode &custom_mode) {
-      if (!custom_mode.timings) {
-        return false;
-      }
-      const auto &t = *custom_mode.timings;
-      if (t.hdisplay == 0 || t.vdisplay == 0 || t.dot_clock_khz == 0) {
-        return false;
-      }
-      if (t.htotal != next_thousand_above(t.hdisplay) || t.vtotal != next_thousand_above(t.vdisplay)) {
-        return false;
-      }
-      if (t.hsync_start != t.hdisplay || t.hsync_end != t.hdisplay || t.hskew != 0) {
-        return false;
-      }
-      if (t.vsync_start != t.vdisplay || t.vsync_end != t.vdisplay || t.vscan != 0 || t.flags != 0) {
-        return false;
-      }
-      const auto divisor = static_cast<std::uint64_t>(t.htotal / 1000u) * (t.vtotal / 1000u);
-      return (static_cast<std::uint64_t>(t.dot_clock_khz) % divisor) == 0;
+      return custom_mode.timings && is_supported_mode(custom_mode.mode) && *custom_mode.timings == make_mode_timings(custom_mode.mode);
     }
 
     /**
@@ -98,14 +93,6 @@ namespace virtual_display::driver {
      */
     std::string describe_unavailable(const UnavailableReason reason) {
       return reason == UnavailableReason::SessionLocked ? "no active KWin Wayland session, or no connection to it" : to_string(reason);
-    }
-
-    /**
-     * @brief The custom modes that other tools set. KWin shares them between outputs without an EDID, so keep them.
-     */
-    std::vector<KwinCustomMode> filter_foreign_custom_modes(std::vector<KwinCustomMode> modes) {
-      std::erase_if(modes, is_our_custom_mode);
-      return modes;
     }
 
     class KwinDisplayBackend final: public DisplayBackend, public std::enable_shared_from_this<KwinDisplayBackend> {
@@ -185,14 +172,15 @@ namespace virtual_display::driver {
           return;
         }
         const auto foreign = filter_foreign_custom_modes(state->custom_modes);
-        if (foreign.size() == state->custom_modes.size()) {
-          return;
+        if (foreign.size() != state->custom_modes.size()) {
+          const auto result = system_->set_custom_modes(name, foreign, deadline);
+          if (!result.ok()) {
+            std::scoped_lock lock {mutex_};
+            cleanup_diagnostic_ = "KWin custom mode cleanup failed for " + std::string {name} + ": " + result.detail;
+            return;
+          }
         }
-        const auto result = system_->set_custom_modes(name, foreign, deadline);
-        if (!result.ok()) {
-          std::scoped_lock lock {mutex_};
-          cleanup_diagnostic_ = "KWin custom mode cleanup failed for " + std::string {name} + ": " + result.detail;
-        }
+        rollback_mode_.reset();
       }
 
       /**
@@ -216,7 +204,14 @@ namespace virtual_display::driver {
         }
         auto custom_modes = filter_foreign_custom_modes(state->custom_modes);
         const auto target_timings = make_mode_timings(mode);
-        custom_modes.push_back({.mode = mode, .timings = target_timings});
+        const KwinCustomMode target {.mode = mode, .timings = target_timings};
+        // A rollback can go back to a mode that another tool added.
+        if (std::ranges::find(custom_modes, target) == custom_modes.end()) {
+          if (!is_supported_mode(mode)) {
+            rollback_mode_ = target;
+          }
+          custom_modes.push_back(target);
+        }
 
         const auto result = system_->set_mode(name, custom_modes, target_timings, deadline);
         if (!result.ok()) {
@@ -234,15 +229,20 @@ namespace virtual_display::driver {
 
       /**
        * @brief Go back to the mode before a failed change, or remove the output if it is not at that mode afterwards.
+       * @param name Output name.
+       * @param mode The mode before the change.
+       * @return True if the output is at that mode, false if it was removed.
        */
-      void restore_mode(const std::string_view name, const DisplayMode &mode) {
+      [[nodiscard]] bool restore_mode(const std::string_view name, const DisplayMode &mode) {
         if (apply_mode(name, mode, operation_deadline()).ok()) {
-          return;
+          return true;
         }
         // KWin can reject both changes and leave the output as it was.
-        if (const auto state = system_->output(name); !state || !state->enabled || state->current_mode != mode) {
-          remove_output(name);
+        if (const auto state = system_->output(name); state && state->enabled && state->current_mode == mode) {
+          return true;
         }
+        remove_output(name);
+        return false;
       }
 
       /**
@@ -275,10 +275,23 @@ namespace virtual_display::driver {
       }
 
     private:
+      /**
+       * @brief The custom modes that other tools set. KWin shares them between outputs without an EDID, so keep them.
+       * @param modes All custom modes of the output.
+       * @return The modes that this backend did not add.
+       */
+      std::vector<KwinCustomMode> filter_foreign_custom_modes(std::vector<KwinCustomMode> modes) const {
+        std::erase_if(modes, [this](const KwinCustomMode &custom_mode) {
+          return custom_mode == rollback_mode_ || is_our_custom_mode(custom_mode);
+        });
+        return modes;
+      }
+
       std::shared_ptr<KwinOutputSystem> system_;
       DisplayBackendOptions options_;
       mutable std::mutex mutex_;
       std::string cleanup_diagnostic_;  ///< Not reported yet.
+      std::optional<KwinCustomMode> rollback_mode_ {};  ///< A mode outside the limits that a rollback added, until a cleanup removes it. Only the operation in progress on the output uses it, without the lock.
       std::optional<std::uint64_t> leased_id_ {};
       bool closing_ {false};  ///< Whether the lease was released, but its output is still being removed.
     };
@@ -355,8 +368,9 @@ namespace virtual_display::driver {
         };
 
         auto state = backend_->output(output_name_);
-        if (state && state->enabled && mode == previous_mode && state->current_mode == mode) {
-          return finish_change(false, {.status = BackendStatus::Success, .reason = UnavailableReason::None, .detail = {}});
+        if (state && state->enabled && state->current_mode == mode && is_supported_mode(mode)) {
+          // Something else can have selected this mode, so the lease must record it.
+          return finish_change(mode != previous_mode, {.status = BackendStatus::Success, .reason = UnavailableReason::None, .detail = {}});
         }
         const auto caps = backend_->capabilities(deadline);
         if (auto reason = validate_request(next_request, caps); !reason.empty()) {
@@ -375,8 +389,9 @@ namespace virtual_display::driver {
           // Something else can have selected another mode, which a failed change must keep.
           const auto undo_mode = state->current_mode.value_or(previous_mode);
           const auto applied = backend_->apply_mode(output_name_, mode, deadline);
-          if (!applied.ok() && !is_released()) {
-            backend_->restore_mode(output_name_, undo_mode);
+          if (!applied.ok() && !is_released() && !backend_->restore_mode(output_name_, undo_mode)) {
+            // Only Failed tells the host that the display can be gone.
+            return finish_change(false, {.status = BackendStatus::Failed, .reason = UnavailableReason::None, .detail = applied.detail + " (the output was lost because its earlier mode could not be restored)"});
           }
           return finish_change(applied.ok(), applied);
         }

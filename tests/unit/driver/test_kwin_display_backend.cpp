@@ -300,9 +300,9 @@ namespace {
       next_create_failure_ = vdd::OperationResult {.status = status, .reason = vdd::UnavailableReason::None, .detail = std::move(detail)};
     }
 
-    void fail_next_set_mode(const vdd::BackendStatus status, std::string detail) {
+    void fail_next_set_mode(const vdd::BackendStatus status, std::string detail, const vdd::UnavailableReason reason = vdd::UnavailableReason::None) {
       std::scoped_lock lock {mutex_};
-      next_set_mode_failure_ = vdd::OperationResult {.status = status, .reason = vdd::UnavailableReason::None, .detail = std::move(detail)};
+      next_set_mode_failure_ = vdd::OperationResult {.status = status, .reason = reason, .detail = std::move(detail)};
     }
 
     void fail_next_set_custom_modes(const vdd::BackendStatus status, std::string detail) {
@@ -456,6 +456,27 @@ namespace {
 
   vdd::TemporaryDisplayRequest request(const std::uint64_t display_id = 0x1234) {
     return {.display_id = display_id, .mode = {1920, 1080, 60'000}, .display_name = "Test", .physical_size = {}, .hdr_max_luminance_nits = 0};
+  }
+
+  /// A mode above the refresh rate limit, with the timings that this backend would make for it.
+  vdd::KwinCustomMode mode_above_limit() {
+    return {
+      .mode = {1920, 1080, 360'000},
+      .timings = vdd::KwinModeTimings {
+        .dot_clock_khz = 1'440'000,
+        .hdisplay = 1920,
+        .hsync_start = 1920,
+        .hsync_end = 1920,
+        .htotal = 2000,
+        .hskew = 0,
+        .vdisplay = 1080,
+        .vsync_start = 1080,
+        .vsync_end = 1080,
+        .vtotal = 2000,
+        .vscan = 0,
+        .flags = 0,
+      },
+    };
   }
 }  // namespace
 
@@ -710,6 +731,83 @@ TEST(KwinDisplayBackend, FailedChangeThatCannotBeUndoneRemovesTheOutput) {
   EXPECT_TRUE(acquired.lease->change_mode({1280, 720, 60'000}).ok());
 }
 
+TEST(KwinDisplayBackend, RollbackThatLosesTheOutputReportsFailed) {
+  struct Case {
+    vdd::BackendStatus status;
+    vdd::UnavailableReason reason;
+  };
+
+  for (const auto &[status, reason] : {Case {vdd::BackendStatus::InvalidRequest, vdd::UnavailableReason::None}, Case {vdd::BackendStatus::TemporarilyUnavailable, vdd::UnavailableReason::BackendBusy}}) {
+    SCOPED_TRACE(vdd::to_string(status));
+    const auto system = std::make_shared<FakeKwinOutputSystem>();
+    const auto backend = vdd::make_kwin_display_backend(system);
+    const auto acquired = backend->acquire(request(0x1234));
+    ASSERT_TRUE(acquired.ok()) << acquired.detail;
+
+    // KWin changes the mode before it rejects the change, then rejects the rollback too.
+    int calls = 0;
+    system->set_on_set_mode([&]() {
+      if (++calls == 1) {
+        system->select_mode_externally("Virtual-vd-1234", {640, 480, 60'000});
+        system->fail_next_set_mode(status, "selection rejected", reason);
+      } else {
+        system->fail_next_set_mode(vdd::BackendStatus::Failed, "rollback rejected");
+      }
+    });
+    const auto changed = acquired.lease->change_mode({1280, 720, 60'000});
+    EXPECT_EQ(calls, 2);
+    EXPECT_EQ(changed.status, vdd::BackendStatus::Failed);
+    EXPECT_EQ(changed.reason, vdd::UnavailableReason::None);
+    EXPECT_NE(changed.detail.find("selection rejected"), std::string::npos) << changed.detail;
+    EXPECT_EQ(system->owned_output_count(), 0u);
+    EXPECT_TRUE(acquired.lease->display().target.name.empty());
+
+    system->set_on_set_mode({});
+    EXPECT_TRUE(acquired.lease->change_mode({1280, 720, 60'000}).ok());
+  }
+}
+
+TEST(KwinDisplayBackend, RejectedChangeThatKeepsTheOutputReportsTheOriginalResult) {
+  const auto system = std::make_shared<FakeKwinOutputSystem>();
+  const auto backend = vdd::make_kwin_display_backend(system);
+  const auto acquired = backend->acquire(request(0x1234));
+  ASSERT_TRUE(acquired.ok()) << acquired.detail;
+
+  // KWin rejects the change and the rollback, but the output stays as it was.
+  system->set_on_set_mode([&system]() {
+    system->fail_next_set_mode(vdd::BackendStatus::TemporarilyUnavailable, "busy", vdd::UnavailableReason::BackendBusy);
+  });
+  const auto changed = acquired.lease->change_mode({1280, 720, 60'000});
+  EXPECT_EQ(changed.status, vdd::BackendStatus::TemporarilyUnavailable);
+  EXPECT_EQ(changed.reason, vdd::UnavailableReason::BackendBusy);
+  EXPECT_EQ(acquired.lease->display().target.name, "Virtual-vd-1234");
+  EXPECT_EQ(acquired.lease->display().active_mode, request().mode);
+}
+
+TEST(KwinDisplayBackend, ModeThatSomethingElseSelectedSucceedsWhileUnavailable) {
+  const auto system = std::make_shared<FakeKwinOutputSystem>();
+  const auto backend = vdd::make_kwin_display_backend(system);
+  const auto acquired = backend->acquire(request(0x1234));
+  ASSERT_TRUE(acquired.ok()) << acquired.detail;
+
+  const vdd::DisplayMode selected {1280, 720, 60'000};
+  system->select_mode_externally("Virtual-vd-1234", selected);
+  system->set_unavailable(vdd::UnavailableReason::SessionLocked);
+  const auto calls_before = system->call_log();
+  const auto availability_calls_before = system->availability_calls();
+  const auto changed = acquired.lease->change_mode(selected);
+  EXPECT_TRUE(changed.ok()) << changed.detail;
+  EXPECT_EQ(system->call_log(), calls_before);
+  EXPECT_EQ(system->availability_calls(), availability_calls_before);
+  EXPECT_EQ(acquired.lease->display().mode, selected);
+  EXPECT_EQ(acquired.lease->display().active_mode, selected);
+
+  const vdd::DisplayMode unsupported {1920, 1080, 360'000};
+  system->select_mode_externally("Virtual-vd-1234", unsupported);
+  EXPECT_EQ(acquired.lease->change_mode(unsupported).status, vdd::BackendStatus::InvalidRequest);
+  EXPECT_EQ(acquired.lease->display().mode, selected);
+}
+
 TEST(KwinDisplayBackend, DisplayStaysVisibleDuringModeChange) {
   const auto system = std::make_shared<FakeKwinOutputSystem>();
   const auto backend = vdd::make_kwin_display_backend(system);
@@ -880,6 +978,64 @@ TEST(KwinDisplayBackend, PreservesOtherToolsCustomModesAcrossAcquireChangeModeAn
   ASSERT_GE(log.size(), 2u);
   EXPECT_EQ(log[log.size() - 2], "set_custom_modes:Virtual-vd-1234");
   EXPECT_EQ(log[log.size() - 1], "close_output:Virtual-vd-1234");
+}
+
+TEST(KwinDisplayBackend, KeepsSavedModeAboveTheRequestLimits) {
+  const auto system = std::make_shared<FakeKwinOutputSystem>();
+  system->set_saved_state(std::nullopt, {mode_above_limit()});
+  const auto backend = vdd::make_kwin_display_backend(system);
+
+  const auto acquired = backend->acquire(request(0x1234));
+  ASSERT_TRUE(acquired.ok()) << acquired.detail;
+  acquired.lease->release();
+  EXPECT_EQ(system->saved_custom_modes(), std::vector {mode_above_limit()});
+}
+
+TEST(KwinDisplayBackend, RollbackReusesSavedModeAboveTheRequestLimits) {
+  const auto system = std::make_shared<FakeKwinOutputSystem>();
+  system->set_saved_state(std::nullopt, {mode_above_limit()});
+  const auto backend = vdd::make_kwin_display_backend(system);
+
+  const auto acquired = backend->acquire(request(0x1234));
+  ASSERT_TRUE(acquired.ok()) << acquired.detail;
+  system->select_mode_externally("Virtual-vd-1234", mode_above_limit().mode);
+  system->fail_next_set_mode(vdd::BackendStatus::Failed, "apply failed");
+  EXPECT_FALSE(acquired.lease->change_mode({1280, 720, 60'000}).ok());
+  EXPECT_EQ(acquired.lease->display().active_mode, mode_above_limit().mode);
+  EXPECT_EQ(system->saved_custom_modes(), std::vector {mode_above_limit()});
+
+  acquired.lease->release();
+  EXPECT_EQ(system->saved_custom_modes(), std::vector {mode_above_limit()});
+}
+
+TEST(KwinDisplayBackend, RemovesTheModeThatRollbackAdded) {
+  const auto system = std::make_shared<FakeKwinOutputSystem>();
+  const auto backend = vdd::make_kwin_display_backend(system);
+
+  auto acquired = backend->acquire(request(0x1234));
+  ASSERT_TRUE(acquired.ok()) << acquired.detail;
+  const auto roll_back_above_limit = [&]() {
+    system->select_mode_externally("Virtual-vd-1234", mode_above_limit().mode);
+    system->fail_next_set_mode(vdd::BackendStatus::Failed, "apply failed");
+    EXPECT_FALSE(acquired.lease->change_mode({1280, 720, 60'000}).ok());
+    EXPECT_EQ(acquired.lease->display().active_mode, mode_above_limit().mode);
+    EXPECT_EQ(system->saved_custom_modes(), std::vector {mode_above_limit()});
+  };
+  roll_back_above_limit();
+  acquired.lease->release();
+  EXPECT_TRUE(system->saved_custom_modes().empty());
+
+  // KWin keeps the mode if the cleanup fails. The next lease removes it.
+  acquired = backend->acquire(request(0x1234));
+  ASSERT_TRUE(acquired.ok()) << acquired.detail;
+  roll_back_above_limit();
+  system->fail_next_set_custom_modes(vdd::BackendStatus::Failed, "cleanup rejected");
+  acquired.lease->release();
+  EXPECT_EQ(system->saved_custom_modes(), std::vector {mode_above_limit()});
+  acquired = backend->acquire(request(0x1234));
+  ASSERT_TRUE(acquired.ok()) << acquired.detail;
+  acquired.lease->release();
+  EXPECT_TRUE(system->saved_custom_modes().empty());
 }
 
 TEST(KwinDisplayBackend, FailedCleanupApplyStillReleasesOutput) {
