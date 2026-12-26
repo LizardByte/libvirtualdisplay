@@ -300,9 +300,13 @@ result.lease.reset();  // Removes the display, now or once that is safe.
   what each platform's capture code needs: a display name, the DRM device on
   Linux, the `CGDirectDisplayID` on macOS, and the adapter LUID and target id on
   Windows.
-- The display advertises the requested mode as preferred. Where a compositor
-  picks the active mode (Linux), `TemporaryDisplay::active_mode` says what it
-  picked, if the backend knows.
+- The display advertises the requested mode as preferred, except on KWin. Where
+  a compositor picks the active mode (Linux), `TemporaryDisplay::active_mode`
+  says what it picked, if the backend knows.
+- The KWin backend selects the requested mode, then checks that it is active. It
+  is an optional Linux build (`-DBUILD_VIRTUALDISPLAY_KWIN_BACKEND=ON`). The
+  caller gives a `KwinOutputSystem` to `make_kwin_display_backend()`.
+  `make_display_backend()` still returns nullptr on Linux.
 - `physical_size` and `hdr_max_luminance_nits` are optional; zero selects the
   platform default, and a backend that can't set them ignores them.
   `TemporaryDisplay` reports the values in effect.
