@@ -297,6 +297,7 @@ namespace virtual_display::driver {
 
       void commit(Device &device) {
         device.changing = false;
+        auto earlier_custom_modes = std::move(device.committed.custom_modes);
         device.committed = {.enabled = device.enabled, .physical_size = device.physical_size};
         for (const auto &mode : device.modes) {
           if (!mode.complete()) {
@@ -308,6 +309,12 @@ namespace virtual_display::driver {
           if (mode.custom) {
             device.committed.custom_modes.push_back(mode.value);
           }
+        }
+        // A capture client can resize the output. KWin can then stop announcing the custom modes, but it keeps them
+        // saved, and a change that leaves them out deletes them. When a user deletes modes, KWin still announces a
+        // current custom mode.
+        if (device.committed.custom_modes.empty()) {
+          device.committed.custom_modes = std::move(earlier_custom_modes);
         }
         if (const auto stream = streams.find(device.name); stream != streams.end() && stream->second.first_number && device.number >= *stream->second.first_number && !stream->second.had_device) {
           stream->second.device = &device;
@@ -657,9 +664,15 @@ namespace virtual_display::driver {
             kde_mode_list_v2_add_mode(list.get());
           }
         }
-        return apply(name, [&](kde_output_configuration_v2 *configuration) {
+        auto result = apply(name, [&](kde_output_configuration_v2 *configuration) {
           kde_output_configuration_v2_set_custom_modes(configuration, device->proxy.get(), list.get());
         });
+        if (result.ok() && custom_modes.empty()) {
+          // commit() cannot tell this from a resize that hides the modes.
+          session_->streams.at(name).device->committed.custom_modes.clear();
+          session_->publish();
+        }
+        return result;
       }
 
       OperationResult set_mode(const std::string &name, const std::vector<KwinCustomMode> &custom_modes, const KwinModeTimings &target) {

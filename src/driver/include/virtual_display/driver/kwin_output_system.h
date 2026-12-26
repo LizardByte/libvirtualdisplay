@@ -64,7 +64,7 @@ namespace virtual_display::driver {
   struct KwinOutputState {
     bool enabled {false};  ///< Whether the output device is enabled.
     std::optional<DisplayMode> current_mode {};  ///< Current active mode, if reported.
-    std::vector<KwinCustomMode> custom_modes {};  ///< Custom modes currently registered on the output.
+    std::vector<KwinCustomMode> custom_modes {};  ///< Custom modes that KWin has for the output, also while a capture resize hides them.
     PhysicalSize physical_size {};  ///< Size KWin gives to applications.
 
     friend bool operator==(const KwinOutputState &lhs, const KwinOutputState &rhs) = default;

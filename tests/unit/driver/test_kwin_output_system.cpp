@@ -200,6 +200,36 @@ namespace {
       });
     }
 
+    /**
+     * @brief Resize an output like a capture client that negotiates another size, when KWin cannot apply its saved
+     *        configuration again afterwards. KWin then announces one 60 Hz mode, but keeps the saved custom modes.
+     * @param name The output to resize.
+     * @param width New width in pixels.
+     * @param height New height in pixels.
+     */
+    void resize_output(const std::string &name, const std::uint32_t width, const std::uint32_t height) {
+      on_thread([this, &name, width, height]() {
+        auto &output = *std::ranges::find(outputs_, name, &Output::name);
+        const auto old_modes = std::exchange(output.modes, {});
+        add_mode(output, {.mode = {width, height, 60'000}}, false);
+        select(output, output.modes.front().resource);
+        for (const auto &mode : old_modes) {
+          kde_output_device_mode_v2_send_removed(mode.resource);
+        }
+      });
+    }
+
+    /**
+     * @brief Replace the custom modes of an output, like the display settings of the user.
+     * @param name The output to change.
+     * @param modes All custom modes that the output has afterwards.
+     */
+    void edit_custom_modes(const std::string &name, const std::vector<vdd::KwinCustomMode> &modes) {
+      on_thread([this, &name, &modes]() {
+        replace_custom_modes(*std::ranges::find(outputs_, name, &Output::name), modes);
+      });
+    }
+
     void disable_output(const std::string &name) {
       on_thread([this, &name]() {
         for (auto &output : outputs_) {
@@ -621,6 +651,54 @@ TEST_F(KwinOutputSystemTest, BackendHoldsAnOutputForItsLease) {
   acquired.lease.reset();
   EXPECT_EQ(kwin_->output_names(), (std::vector<std::string> {"DP-1"}));
   EXPECT_EQ(kwin_->saved_modes(), (std::vector<vdd::KwinCustomMode> {foreign}));
+}
+
+TEST_F(KwinOutputSystemTest, ModeChangeAfterAResizeKeepsOtherToolsCustomModes) {
+  start();
+  const vdd::KwinCustomMode foreign {.mode = {1920, 1080, 60'000}, .timings = vdd::KwinModeTimings {148'500, 1920, 2008, 2052, 2200, 0, 1080, 1084, 1089, 1125, 0, 0}};
+  kwin_->save_modes({foreign});
+  const auto backend = vdd::make_kwin_display_backend(system_);
+  auto acquired = backend->acquire({.display_id = 1, .mode = {1920, 1080, 120'000}});
+  ASSERT_TRUE(acquired.ok()) << acquired.detail;
+
+  kwin_->resize_output(kName, 1280, 720);
+  settle();
+  ASSERT_EQ(acquired.lease->display().active_mode, (vdd::DisplayMode {1280, 720, 60'000}));
+  const auto changed = acquired.lease->change_mode({2560, 1440, 60'000});
+  ASSERT_TRUE(changed.ok()) << changed.detail;
+  ASSERT_EQ(kwin_->saved_modes().size(), 2u);
+  EXPECT_EQ(kwin_->saved_modes().front(), foreign);
+
+  acquired.lease.reset();
+  EXPECT_EQ(kwin_->saved_modes(), (std::vector<vdd::KwinCustomMode> {foreign}));
+}
+
+TEST_F(KwinOutputSystemTest, ReleaseAfterAResizeKeepsTheLatestCustomModesOfOtherTools) {
+  start();
+  const vdd::KwinCustomMode deleted {.mode = {1280, 720, 59'000}};
+  const vdd::KwinCustomMode added {.mode = {1600, 900, 59'000}};
+  kwin_->save_modes({deleted});
+  const auto backend = vdd::make_kwin_display_backend(system_);
+  auto acquired = backend->acquire({.display_id = 1, .mode = {1920, 1080, 120'000}});
+  ASSERT_TRUE(acquired.ok()) << acquired.detail;
+
+  kwin_->edit_custom_modes(kName, {added, kwin_->saved_modes().back()});
+  settle();
+  kwin_->resize_output(kName, 1280, 720);
+  settle();
+  acquired.lease.reset();
+  EXPECT_EQ(kwin_->saved_modes(), (std::vector<vdd::KwinCustomMode> {added}));
+}
+
+TEST_F(KwinOutputSystemTest, ReportsNoCustomModesAfterTheyAreCleared) {
+  start();
+  ASSERT_TRUE(create().ok());
+  ASSERT_TRUE(system_->set_custom_modes(kName, {{.timings = timings(480'000)}}, soon()).ok());
+  ASSERT_TRUE(system_->output(kName));
+  EXPECT_EQ(system_->output(kName)->custom_modes.size(), 1u);
+  ASSERT_TRUE(system_->set_custom_modes(kName, {}, soon()).ok());
+  ASSERT_TRUE(system_->output(kName));
+  EXPECT_TRUE(system_->output(kName)->custom_modes.empty());
 }
 
 TEST_F(KwinOutputSystemTest, NoSessionIsTemporary) {
