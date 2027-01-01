@@ -32,6 +32,15 @@ add_test(NAME driver_inf_in_sync
             "${PROJECT_SOURCE_DIR}/src/driver/windows_driver/LizardByteVirtualDisplay.inf.in"
             "${PROJECT_SOURCE_DIR}/src/driver/windows_driver/LizardByteVirtualDisplay.inf")
 
+if(WIN32)
+    find_program(LIBVIRTUALDISPLAY_PWSH_EXECUTABLE pwsh)
+    if(LIBVIRTUALDISPLAY_PWSH_EXECUTABLE)
+        add_test(NAME windows_driver_package
+                COMMAND "${LIBVIRTUALDISPLAY_PWSH_EXECUTABLE}" -NoProfile -NonInteractive
+                    -File "${CMAKE_CURRENT_SOURCE_DIR}/windows/test-driver-package.ps1")
+    endif()
+endif()
+
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_executable(test_kwin_native_abi "${PROJECT_SOURCE_DIR}/tests/linux/test-kwin-native-abi.cpp")
     target_link_libraries(test_kwin_native_abi PRIVATE ${CMAKE_DL_LIBS})

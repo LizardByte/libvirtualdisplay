@@ -92,6 +92,13 @@ The ZIP contains:
 - `vulkan-layer/VkLayer_lizardbyte_hdr.dll` and `vulkan-layer/VkLayer_lizardbyte_hdr.json`
 - `README.md` and `LICENSE`
 
+CI also includes `driver/LizardByteVirtualDisplay.cer`, the catalog signer's
+public certificate. Before uploading the ZIP, CI checks the exact file list
+and compares the SHA-256 digest of each file with its build input. For
+releases, SignTool also verifies the INF and DLL against the signed catalog.
+Pull request builds use a temporary test certificate and do not establish
+release trust.
+
 Support traces and Event Log capture should follow
 `docs/support-diagnostics.md`.
 
